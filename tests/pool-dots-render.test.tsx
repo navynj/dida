@@ -18,6 +18,8 @@ vi.mock('next/navigation', () => ({
 import { GroundFoot } from '@/features/home/ground-foot';
 import { PoolActivityProvider } from '@/features/pool/activity';
 import { rememberVisit } from '@/features/pool/remembered';
+import type { PoolActivityItem } from '@/features/pool/activity-model';
+import { rememberSeen } from '@/features/responses/seen';
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -25,12 +27,14 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const ACTIVITY = { 'p-a': '2026-10-23T10:00:00.000Z', 'p-b': null };
+const ACTIVITY: PoolActivityItem[] = [
+  { poolId: 'p-a', splashId: 's-1', at: '2026-10-23T10:00:00.000Z' },
+];
 
-function foot(activity: Record<string, string | null> = ACTIVITY) {
+function foot(items: PoolActivityItem[] = ACTIVITY) {
   return render(
     <PoolActivityProvider
-      activity={activity}
+      items={items}
       pools={[
         { id: 'p-a', name: 'Sarang' },
         { id: 'p-b', name: 'Study Crew' },
@@ -56,11 +60,37 @@ describe('a pool’s dot on the strip (review)', () => {
     expect(dot(container)).toBeNull();
     cleanup();
     // Someone writes after my visit.
-    expect(dot(foot({ 'p-a': '2026-10-23T12:00:00.000Z' }).container)).not.toBeNull();
+    expect(
+      dot(foot([{ poolId: 'p-a', splashId: 's-1', at: '2026-10-23T12:00:00.000Z' }]).container),
+    ).not.toBeNull();
   });
 
   it('stays off when no pool has anything by anyone else', () => {
-    expect(dot(foot({ 'p-a': null, 'p-b': null }).container)).toBeNull();
+    expect(dot(foot([]).container)).toBeNull();
+  });
+
+  it('stays off for what I already saw on the record itself, anywhere (H86)', () => {
+    // Seen on Home or in the bell after it was written, the pool never visited.
+    act(() => rememberSeen('s-1', new Date('2026-10-23T11:00:00.000Z')));
+    expect(dot(foot().container)).toBeNull();
+    cleanup();
+    // Something newer on that record lights it again.
+    expect(
+      dot(foot([{ poolId: 'p-a', splashId: 's-1', at: '2026-10-23T12:00:00.000Z' }]).container),
+    ).not.toBeNull();
+  });
+
+  it('takes in what the server says I saw on another device (H86)', () => {
+    const { container } = render(
+      <PoolActivityProvider
+        items={ACTIVITY}
+        seen={{ splashes: {}, pools: { 'p-a': '2026-10-23T11:00:00.000Z' } }}
+        pools={[{ id: 'p-a', name: 'Sarang' }]}
+      >
+        <GroundFoot here="home" onCompose={() => {}} />
+      </PoolActivityProvider>,
+    );
+    expect(dot(container)).toBeNull();
   });
 });
 
@@ -68,7 +98,7 @@ describe('a pool’s photo on the strip (0024)', () => {
   it('draws the photo in the pool’s rounded square; a pool without one keeps its letters', () => {
     const { container } = render(
       <PoolActivityProvider
-        activity={{}}
+        items={[]}
         pools={[
           { id: 'p-a', name: 'Sarang', photo: 'https://signed/p-a' },
           { id: 'p-b', name: 'Study Crew', photo: null },
@@ -101,7 +131,7 @@ describe('switching places', () => {
   function strip() {
     return render(
       <PoolActivityProvider
-        activity={{}}
+        items={[]}
         pools={[
           { id: 'p-a', name: 'Sarang' },
           { id: 'p-b', name: 'Study Crew' },

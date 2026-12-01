@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSeenOnTop } from '@/features/responses/seen';
 import { useRouter } from 'next/navigation';
 
 import { useInputSheet } from '@/features/input-sheet/sheet-provider';
@@ -241,6 +242,8 @@ export function HomeGround({
   // The recipe the board drew each piece with: what Inline shows while it is the recipe's.
   const [recipes, setRecipes] = useState<Record<string, Recipe>>({});
   const wide = useWide();
+  // The card on top, read there, is seen once left (H86).
+  useSeenOnTop(heading, wide);
   // A phone writes in the page sheet; a wide screen on the stack (H80).
   // From a day on the calendar, on that day (H84).
   const startCompose = (day: IsoDate | null = null): void =>

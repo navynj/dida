@@ -1,39 +1,51 @@
 'use client';
 
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, type ReactNode } from 'react';
 
-import { isNewSince, usePoolVisits } from './remembered';
+import { adoptSeen, useSeen } from '@/features/responses/seen';
+
+import type { PoolActivityItem, SeenMarks } from './activity-model';
+import { adoptVisits, isNewIn, usePoolVisits } from './remembered';
 
 type MyPoolName = { id: string; name: string; photo?: string | null };
-type Activity = { activity: Record<string, string | null>; pools: MyPoolName[] };
+type Activity = { items: PoolActivityItem[]; pools: MyPoolName[] };
 
-/** My pools, and each one's latest activity by someone else, loaded once by the shell. */
-const Context = createContext<Activity>({ activity: {}, pools: [] });
+/** My pools, and what others did in each that I may not have seen, loaded once by the shell. */
+const Context = createContext<Activity>({ items: [], pools: [] });
 
 export function PoolActivityProvider({
-  activity,
+  items,
+  seen = null,
   pools = [],
   children,
 }: {
-  activity: Record<string, string | null>;
+  items: PoolActivityItem[];
+  /** The server's seen marks, taken into this device's copy (H86). */
+  seen?: SeenMarks | null;
   pools?: MyPoolName[];
   children: ReactNode;
 }) {
-  return <Context.Provider value={{ activity, pools }}>{children}</Context.Provider>;
+  useEffect(() => {
+    if (!seen) return;
+    adoptSeen(seen.splashes);
+    adoptVisits(seen.pools);
+  }, [seen]);
+  return <Context.Provider value={{ items, pools }}>{children}</Context.Provider>;
 }
 
 /**
  * The pool strip's pools (review): every pool I am in now, in a fixed order —
  * the one I joined most recently first — so a place never moves when it is
- * tapped; each with whether it has something new for me, known only once
- * this device's visits are (never on the server).
+ * tapped; each with whether it has something new for me: nothing seen in
+ * the pool or on the record itself since (H86), known only in the browser.
  */
 export function useStripPools(): (MyPoolName & { fresh: boolean })[] {
-  const { activity, pools } = useContext(Context);
+  const { items, pools } = useContext(Context);
   const visits = usePoolVisits();
+  const seen = useSeen();
   return pools.map((pool) => ({
     ...pool,
-    fresh: visits !== null && isNewSince(pool.id, activity[pool.id] ?? null),
+    fresh: visits !== null && seen !== null && isNewIn(pool.id, items, visits, seen),
   }));
 }
 

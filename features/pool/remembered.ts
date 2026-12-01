@@ -2,9 +2,15 @@
 
 import { useSyncExternalStore } from 'react';
 
+import { markSeen } from '@/features/responses/seen-sync';
+
+import type { PoolActivityItem } from './activity-model';
+
 /**
- * Per device (H23): the pool I looked at last, and when I last visited each
- * pool (for the switcher's "new since my last visit" dot). The view a pool
+ * Per device (H23): the pool I looked at last. When I last visited each
+ * pool (for the switcher's "new since my last visit" dot) is on the server
+ * too (H86, 0078), every device reading it back (`adoptVisits`); this copy
+ * is what the dot reads the moment a pool is opened. The view a pool
  * shows is no longer kept: every visit opens on the Calendar (review).
  * Browser storage only — a convenience, never a record — so
  * every read and write survives storage being unavailable.
@@ -48,6 +54,22 @@ export function rememberVisit(poolId: string, at: Date = new Date()): void {
   write(VISITS, JSON.stringify({ ...visits(), [poolId]: at.toISOString() }));
   // The dots clear the moment a pool is opened.
   window.dispatchEvent(new Event(VISIT_EVENT));
+  markSeen({ pools: [poolId] });
+}
+
+/** The server's visits (H86), from any device: taken in wherever newer. */
+export function adoptVisits(server: Record<string, string>): void {
+  const all = visits();
+  let changed = false;
+  for (const [id, at] of Object.entries(server)) {
+    if (!all[id] || at > all[id]) {
+      all[id] = at;
+      changed = true;
+    }
+  }
+  if (!changed) return;
+  write(VISITS, JSON.stringify(all));
+  window.dispatchEvent(new Event(VISIT_EVENT));
 }
 
 function subscribeVisits(onChange: () => void): () => void {
@@ -80,9 +102,23 @@ export function usePoolVisits(): Record<string, string> | null {
   }
 }
 
-/** Something new since my last visit on this device; never-visited counts as new when anything is there. */
-export function isNewSince(poolId: string, latestActivity: string | null): boolean {
-  if (!latestActivity) return false;
-  const seen = visits()[poolId];
-  return !seen || latestActivity > seen;
+/**
+ * Something new in a pool (H86): an item newer than my last visit to the
+ * pool and than the last time I saw its splash anywhere — its page, its
+ * card on top on Home, its notification in the bell. Never visited counts
+ * as new when anything is there.
+ */
+export function isNewIn(
+  poolId: string,
+  items: PoolActivityItem[],
+  visited: Record<string, string>,
+  seen: Record<string, string>,
+): boolean {
+  const visit = visited[poolId];
+  return items.some(
+    (item) =>
+      item.poolId === poolId &&
+      (!visit || item.at > visit) &&
+      (!seen[item.splashId] || item.at > seen[item.splashId]),
+  );
 }

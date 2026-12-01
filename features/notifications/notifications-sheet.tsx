@@ -16,6 +16,8 @@ import { EMPTY } from '@/lib/empty-states';
 import { notificationPath, notificationText } from '@/lib/notifications/model';
 import type { NotificationItem } from '@/lib/queries/notifications';
 
+import { rememberSeen } from '@/features/responses/seen';
+
 import { loadNotifications, markNotificationsRead } from './actions';
 import { useNotifications } from './notifications-provider';
 
@@ -56,6 +58,13 @@ export function NotificationsSheet({
         setItems(rows);
         setUnread(rows.filter((n) => !n.read).length);
         for (const n of rows) if (n.splashId) rememberHeader(notificationPath(n), headerOf(n));
+        // What the list shows is seen (H86): no diary dot for it after. Its
+        // notifications stay unread until tapped or Mark all read.
+        rememberSeen(
+          [...new Set(rows.flatMap((n) => (n.splashId ? [n.splashId] : [])))],
+          new Date(),
+          true,
+        );
         rows
           .filter((n) => !n.read)
           .slice(0, PREFETCH_UNREAD)

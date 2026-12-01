@@ -192,11 +192,13 @@ const POOLS: MyPool[] = [
 ];
 
 /** As the shell provides them: my pools and what is new in each (review). */
-const ACTIVITY = Object.fromEntries(POOLS.map((p) => [p.id, p.latestActivity]));
+const ACTIVITY = POOLS.flatMap((p) =>
+  p.latestActivity ? [{ poolId: p.id, splashId: `s-${p.id}`, at: p.latestActivity }] : [],
+);
 
 function ground(view: PoolView) {
   return render(
-    <PoolActivityProvider activity={ACTIVITY} pools={POOLS}>
+    <PoolActivityProvider items={ACTIVITY} pools={POOLS}>
       <InputSheetProvider>
         <PoolGround view={view} me={ME} today="2026-10-23" timeZone={TZ} initialView={startView} />
       </InputSheetProvider>
@@ -288,7 +290,7 @@ describe('a joint splash on the grid (H23)', () => {
     // As the shell gives it: who I am.
     const { container } = render(
       <PeopleProvider me={ME} people={{}}>
-        <PoolActivityProvider activity={ACTIVITY} pools={POOLS}>
+        <PoolActivityProvider items={ACTIVITY} pools={POOLS}>
           <InputSheetProvider>
             <PoolGround
               view={waiting}
@@ -691,7 +693,7 @@ describe('a diary’s views (review, H78g)', () => {
     // A view chosen on an earlier visit, as the old build kept it: no longer read.
     window.localStorage.setItem('weming.pool-view', 'members');
     const { container } = render(
-      <PoolActivityProvider activity={ACTIVITY} pools={POOLS}>
+      <PoolActivityProvider items={ACTIVITY} pools={POOLS}>
         <InputSheetProvider>
           <PoolGround view={A} me={ME} today="2026-10-23" timeZone={TZ} />
         </InputSheetProvider>

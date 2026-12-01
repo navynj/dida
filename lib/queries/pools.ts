@@ -6,6 +6,7 @@ import type { Database } from '@/lib/database.types';
 import type { BoardLayoutJson } from '@/features/month-board/board-layout';
 import { getPoolLayouts } from '@/lib/queries/layouts';
 import type { DuringClient } from '@/lib/queries/profile';
+import type { PoolActivityItem, SeenMarks } from '@/features/pool/activity-model';
 import type { RippleWithSplash } from '@/lib/queries/ripples';
 import type { RippleResponsesValue } from '@/features/responses/model';
 import {
@@ -183,18 +184,18 @@ export async function getMyPools(supabase: DuringClient, me: string): Promise<My
 }
 
 /**
- * What happened in each pool: the newest ripple someone else wrote on
- * anything placed or joint there, or the newest reaction or reply someone
- * else left on a ripple of mine there (H25), by pool (for the "new since my
- * last visit" dots).
+ * What happened in each pool: every ripple someone else wrote on anything
+ * placed or joint there, and every reaction or reply someone else left on a
+ * ripple of mine there (H25), each with its pool and splash (H86: the dot
+ * asks whether I saw that splash since, anywhere).
  */
-export async function getPoolActivity(
+export async function getPoolActivityItems(
   supabase: DuringClient,
   me: string,
   ids: string[],
-): Promise<Map<string, string>> {
-  const latest = new Map<string, string>();
-  if (ids.length === 0) return latest;
+): Promise<PoolActivityItem[]> {
+  const items: PoolActivityItem[] = [];
+  if (ids.length === 0) return items;
   const [placements, joints] = await Promise.all([
     supabase
       .from('splash_placements')
@@ -211,11 +212,7 @@ export async function getPoolActivity(
     (poolsOf.get(splashId) ?? poolsOf.set(splashId, new Set()).get(splashId)!).add(pool);
   for (const p of placements.data) place(p.splash_id, p.pool_id);
   for (const j of joints.data) if (j.pool_id) place(j.id, j.pool_id);
-  if (poolsOf.size === 0) return latest;
-  const note = (pool: string, at: string) => {
-    const seen = latest.get(pool);
-    if (!seen || at > seen) latest.set(pool, at);
-  };
+  if (poolsOf.size === 0) return items;
   const splashIds = [...poolsOf.keys()];
   const [{ data: ripples, error }, responded] = await Promise.all([
     supabase
@@ -228,12 +225,61 @@ export async function getPoolActivity(
   ]);
   if (error) throw error;
   for (const r of ripples) {
-    for (const pool of (r.splash_id && poolsOf.get(r.splash_id)) || []) note(pool, r.created_at);
+    if (!r.splash_id) continue;
+    for (const pool of poolsOf.get(r.splash_id) ?? [])
+      items.push({ poolId: pool, splashId: r.splash_id, at: r.created_at });
   }
   for (const r of responded) {
-    if (r.pool && poolsOf.get(r.splashId)?.has(r.pool)) note(r.pool, r.at);
+    if (r.pool && poolsOf.get(r.splashId)?.has(r.pool))
+      items.push({ poolId: r.pool, splashId: r.splashId, at: r.at });
+  }
+  return items;
+}
+
+/** The newest of each pool's activity, by pool (the pool list's "latest"). */
+export async function getPoolActivity(
+  supabase: DuringClient,
+  me: string,
+  ids: string[],
+): Promise<Map<string, string>> {
+  const latest = new Map<string, string>();
+  for (const item of await getPoolActivityItems(supabase, me, ids)) {
+    const seen = latest.get(item.poolId);
+    if (!seen || item.at > seen) latest.set(item.poolId, item.at);
   }
   return latest;
+}
+
+/** What I have seen, by splash and by pool (H86, 0078): mine alone, by RLS. */
+export async function getSeenMarks(supabase: DuringClient): Promise<SeenMarks> {
+  const [splashes, pools] = await Promise.all([
+    supabase.from('splash_seen').select('splash_id, seen_at'),
+    supabase.from('pool_seen').select('pool_id, seen_at'),
+  ]);
+  if (splashes.error) throw splashes.error;
+  if (pools.error) throw pools.error;
+  return {
+    splashes: Object.fromEntries(splashes.data.map((r) => [r.splash_id, r.seen_at])),
+    pools: Object.fromEntries(pools.data.map((r) => [r.pool_id, r.seen_at])),
+  };
+}
+
+/**
+ * Only what may still be new (H86): newer than my visit to its pool and
+ * than my last sight of its splash, the newest per pool and splash, so the
+ * shell carries a handful, never the pools' whole history.
+ */
+export function unseenActivity(items: PoolActivityItem[], seen: SeenMarks): PoolActivityItem[] {
+  const newest = new Map<string, PoolActivityItem>();
+  for (const item of items) {
+    const visit = seen.pools[item.poolId];
+    const sight = seen.splashes[item.splashId];
+    if ((visit && item.at <= visit) || (sight && item.at <= sight)) continue;
+    const key = `${item.poolId}:${item.splashId}`;
+    const kept = newest.get(key);
+    if (!kept || item.at > kept.at) newest.set(key, item);
+  }
+  return [...newest.values()];
 }
 
 /** One pool as its home reads it. Null when I am not a current member (RLS shows nothing). */

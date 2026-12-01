@@ -915,6 +915,39 @@ export type Database = {
           },
         ]
       }
+      pool_seen: {
+        Row: {
+          pool_id: string
+          seen_at: string
+          user_id: string
+        }
+        Insert: {
+          pool_id: string
+          seen_at?: string
+          user_id: string
+        }
+        Update: {
+          pool_id?: string
+          seen_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pool_seen_pool_id_fkey"
+            columns: ["pool_id"]
+            isOneToOne: false
+            referencedRelation: "pools"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pool_seen_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pools: {
         Row: {
           born_from_splash: string | null
@@ -1508,6 +1541,39 @@ export type Database = {
           },
         ]
       }
+      splash_seen: {
+        Row: {
+          splash_id: string
+          seen_at: string
+          user_id: string
+        }
+        Insert: {
+          splash_id: string
+          seen_at?: string
+          user_id: string
+        }
+        Update: {
+          splash_id?: string
+          seen_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "splash_seen_splash_id_fkey"
+            columns: ["splash_id"]
+            isOneToOne: false
+            referencedRelation: "splashes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "splash_seen_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       splashes: {
         Row: {
           created_at: string
@@ -1952,6 +2018,10 @@ export type Database = {
       log_app_open: {
         Args: { p_notification?: string; p_platform: string; p_source: string }
         Returns: undefined
+      }
+      mark_seen: {
+        Args: { p_pools?: string[]; p_read?: boolean; p_splashes?: string[] }
+        Returns: number
       }
       mark_notifications_read: {
         Args: { p_ids?: string[] }

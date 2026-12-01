@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSeenOnTop } from '@/features/responses/seen';
 import { useRouter } from 'next/navigation';
 
 import { Monogram } from '@/components/ui/monogram';
@@ -239,6 +240,8 @@ export function PoolGround({
   // The recipe the board drew each piece with: what Inline shows while it is the recipe's.
   const [recipes, setRecipes] = useState<Record<string, Recipe>>({});
   const wide = useWide();
+  // The card on top, read there, is seen once left (H86).
+  useSeenOnTop(heading, wide);
   const laneKind = kind === 'lane';
   const membersKind = kind === 'members';
   const viewDrafts = laneKind ? laneDrafts : membersKind ? membersDrafts : drafts;

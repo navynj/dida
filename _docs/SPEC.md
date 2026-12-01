@@ -134,6 +134,7 @@ Three types, set per pool: **New posts** (All · Only when I'm invited · Off), 
 
 - **One pool per notification:** the ripple's thread pool (a joint record's own pool); else the pool the actor and I share where the record is placed, the one I joined first. Its settings decide, and it is named in the text.
 - **In the app:** a bell in Home's and each pool's header row with the unread dot; its sheet lists notifications newest first, each opening the record at the ripple or reply and marking it read; *Mark all read*.
+- **Seen is one thing, on every device** (H86): a record is seen when its page opens (which also reads its notifications), when its card has been read on top of the stack (a wide screen's card reads its notifications too; a phone's one-line card does not), or when the bell's list shows it (its notifications stay unread until tapped or *Mark all read*). A diary's dot is something someone else did there after my last visit to the diary and after I last saw that record. The marks live on the server, so what I saw on the PC is seen on the phone.
 - **Web push:** "Mina replied in Our Pool", "Mina invited you to add your side in Our Pool" — never the words, and the title only with *Show titles* on. A click focuses an open window or opens one at the record. The app badge carries the unread count where supported.
 - **Install:** *Install Weming* on Chromium; on iOS Safari a guide sheet (Share, then Add to Home Screen); permission only after a button press. Offered the first time I open a record I'm invited to, and in profile settings; never on a first visit; dismissed for 14 days.
 
@@ -228,6 +229,8 @@ push_subscriptions(user, endpoint, p256dh, auth,      -- owner-only; 404/410 del
 pool_notification_defaults(pool, type, value)  -- the creator writes; members read; none = app default
 member_notification_prefs(pool, user, type, value) -- owner-only; none = Use pool default
 notification_settings(user, paused, show_titles) -- owner-only
+splash_seen(user, splash, seen_at)            -- H86 (0078): when I last saw a record, on any device; owner-only, written by mark_seen
+pool_seen(user, pool, seen_at)                -- H86 (0078): when I last visited a pool, on any device; owner-only, written by mark_seen
 sessions(owner, kind monthly|custom, title,   -- a shelf (H21e); owner-only RLS
          month? date,                         -- monthly: the first of the month; unique per owner; a row only once titled
          declared_start?, declared_end?, lane?)   -- custom only

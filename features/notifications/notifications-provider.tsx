@@ -9,6 +9,8 @@ import { useSplashOpening } from '@/features/splash/opening-context';
 import { takeOpenMarker } from '@/lib/app-opens';
 import { setBadge } from '@/lib/notifications/badge';
 
+import { UNREAD_EVENT } from '@/features/responses/seen-sync';
+
 import { loadUnreadCount } from './actions';
 import { NotificationsSheet } from './notifications-sheet';
 import { NotificationSettingsSheet, type BellPlace } from './notification-settings-sheet';
@@ -55,6 +57,16 @@ export function NotificationsProvider({
     }
     document.addEventListener('visibilitychange', refresh);
     return () => document.removeEventListener('visibilitychange', refresh);
+  }, []);
+
+  // A record seen anywhere reads its notifications (H86): the count it left.
+  useEffect(() => {
+    const onUnread = (event: Event): void => {
+      const count = (event as CustomEvent<unknown>).detail;
+      if (typeof count === 'number') setUnread(count);
+    };
+    window.addEventListener(UNREAD_EVENT, onUnread);
+    return () => window.removeEventListener(UNREAD_EVENT, onUnread);
   }, []);
 
   useEffect(() => setBadge(unread), [unread]);

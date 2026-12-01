@@ -12,7 +12,12 @@ import { NotificationsProvider } from '@/features/notifications/notifications-pr
 import { SplashOpeningHost, SplashOpeningProvider } from '@/features/splash/splash-opening';
 import { getPeople } from '@/lib/queries/people';
 import { getMyCategories, getMyProfile } from '@/lib/queries/profile';
-import { getMyPoolNames, getPoolActivity } from '@/lib/queries/pools';
+import {
+  getMyPoolNames,
+  getPoolActivityItems,
+  getSeenMarks,
+  unseenActivity,
+} from '@/lib/queries/pools';
 import { getUnreadCount } from '@/lib/queries/notifications';
 import { createClient } from '@/lib/supabase/server';
 import { todayIn } from '@/lib/time';
@@ -52,32 +57,33 @@ export default async function ShellLayout({ children, modal }: LayoutProps<'/'>)
         initials: initialsOf(profile.display_name),
       }
     : null;
-  const [latest, poolPhotos] = context
+  const [activityItems, seen, poolPhotos] = context
     ? await Promise.all([
-        // What is new in each pool, for the Pool tab's dot (review).
-        getPoolActivity(
+        // What others did in each pool, for the Pool tab's dot (review).
+        getPoolActivityItems(
           supabase,
           profile!.id,
           pools.map((p) => p.id),
         ),
+        // What I have seen on any device (H86); none is every dot, never a broken shell.
+        getSeenMarks(supabase).catch(() => null),
         // Each pool's photo for the strip (0024), signed once here.
         signPoolPhotos(
           supabase,
           pools.map((p) => ({ id: p.id, version: p.photoVersion })),
         ),
       ])
-    : [new Map<string, string>(), {} as Record<string, string | null>];
+    : [[], null, {} as Record<string, string | null>];
   const stripPools = pools.map((p) => ({
     id: p.id,
     name: p.name,
     photo: poolPhotos[p.id] ?? null,
   }));
-  const activity: Record<string, string | null> = Object.fromEntries(
-    (context?.pools ?? []).map((p) => [p.id, latest.get(p.id) ?? null]),
-  );
+  // Only what may still be new travels to the browser (H86).
+  const activity = seen ? unseenActivity(activityItems, seen) : activityItems;
   return (
     <PeopleProvider me={profile?.id ?? null} people={people}>
-      <PoolActivityProvider activity={activity} pools={stripPools}>
+      <PoolActivityProvider items={activity} seen={seen} pools={stripPools}>
         <SplashOpeningProvider>
           <NotificationsProvider initialUnread={unread}>
             <InputSheetProvider>
