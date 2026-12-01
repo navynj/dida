@@ -406,7 +406,7 @@ function CardDiaryChip({ pools }: { pools: { name: string; photo: string | null 
       ) : (
         <>
           <Users aria-hidden size={10} className="shrink-0 opacity-70" />
-          <span className="truncate">{pools.length} diaries</span>
+          <span className="truncate">{pools.length} groups</span>
         </>
       )}
     </span>

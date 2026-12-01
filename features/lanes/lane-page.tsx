@@ -151,7 +151,7 @@ export function LanePage({
         <header data-lane-tabs className="flex shrink-0 items-center gap-3 px-4 pt-3 pb-6">
           <Link
             href={pool ? poolPath(pool.poolId) : '/?settings=home'}
-            aria-label={pool ? 'Diary categories' : 'Categories'}
+            aria-label={pool ? 'Group categories' : 'Categories'}
             className="flex h-9 w-9 shrink-0 items-center justify-center text-white"
           >
             <LaneIcon size={20} />
@@ -168,7 +168,7 @@ export function LanePage({
           {pool ? (
             <Link
               href={`${poolPath(pool.poolId)}?settings=pool`}
-              aria-label="Diary settings"
+              aria-label="Group settings"
               className="flex h-9 w-9 shrink-0 items-center justify-center text-white"
             >
               <Settings aria-hidden size={20} />

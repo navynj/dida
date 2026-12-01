@@ -183,7 +183,7 @@ function EditForm({
   const [annotation, setAnnotation] = useState<Annotation | null>(initial.annotation);
   const mine = initial.kind === 'mine';
   const joint = initial.kind === 'joint';
-  const poolName = pools.find((p) => p.id === initial.poolId)?.name ?? 'its diary';
+  const poolName = pools.find((p) => p.id === initial.poolId)?.name ?? 'its group';
   const laneId = mine && lanes.laneId !== null ? lanes.laneId : initial.declaredLaneId;
   const shared = lanes.shared;
 

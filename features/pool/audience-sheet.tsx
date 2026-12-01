@@ -165,7 +165,7 @@ export function chipLabel(shared: AudiencePick[], pools: AudiencePool[]): string
     if (pool && lane) return `${pool.name} · ${lane.icon ? `${lane.icon} ` : ''}${lane.name}`;
   }
   return audienceLabel(
-    shared.map((pick) => pools.find((p) => p.id === pick.poolId)?.name ?? 'A diary'),
+    shared.map((pick) => pools.find((p) => p.id === pick.poolId)?.name ?? 'A group'),
   );
 }
 
@@ -209,7 +209,7 @@ export function AudienceHead({ title, moveHome }: { title: ReactNode; moveHome: 
               >
                 <span>Move to Home</span>
                 <span className="text-xs text-white/70">
-                  Keeps it shared here, and lets you turn this diary off later.
+                  Keeps it shared here, and lets you turn this group off later.
                 </span>
               </button>
             </li>
@@ -261,7 +261,7 @@ export function AudienceRows({
   locked,
   named = 'shared-to',
   face = null,
-  empty = 'You are in no diary yet.',
+  empty = 'You are in no group yet.',
 }: AudienceRowsProps & {
   /** Said when there is no row: no diary, or none matching the search. */
   empty?: string;
@@ -378,8 +378,8 @@ function AudienceSheet({
     <PoolSheet label="Audience" onClose={onClose}>
       <AudienceHead title={<SheetTitle>Audience</SheetTitle>} moveHome={moveHome} />
       <p className="text-pool-500 -mt-2 mb-5 text-sm">{AUDIENCE_HELP}</p>
-      <section data-audience-section="Diaries" className="mb-6">
-        <h3 className="text-pool-500 mb-1 text-xs">Diaries</h3>
+      <section data-audience-section="Groups" className="mb-6">
+        <h3 className="text-pool-500 mb-1 text-xs">Groups</h3>
         <AudienceRows {...rows} />
       </section>
       {/* Each switch and chip applies as it is touched, so this only closes:

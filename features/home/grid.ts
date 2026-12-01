@@ -278,7 +278,7 @@ export function ownPoolColumn(poolId: string): string {
  * pool's column, never laneless (H24 release 2 leaves it no lane of its own).
  */
 export function inLeftPool(card: Card, poolId: string): Card {
-  return { ...card, column: ownPoolColumn(poolId), lane: { icon: null, name: 'A diary you left' } };
+  return { ...card, column: ownPoolColumn(poolId), lane: { icon: null, name: 'A group you left' } };
 }
 
 /** True when the card sits in a pool's column on Home: no lane of mine names it. */

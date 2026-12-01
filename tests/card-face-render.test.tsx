@@ -165,7 +165,7 @@ describe('a card face is the page’s skeleton (H80, tenth pass)', () => {
         { name: 'Family', photo: null },
       ],
     });
-    expect(container.querySelector('[data-card-diary-chip]')!.textContent).toBe('3 diaries');
+    expect(container.querySelector('[data-card-diary-chip]')!.textContent).toBe('3 groups');
   });
 
   it('has no "Pool · lane" line and no lone avatar: the chip and the meta row carry them', () => {

@@ -219,7 +219,7 @@ async function homeFiling(
     ? await signPoolPhotos(supabase, [{ id: pool.id, version: pool.photo_version }])
     : {};
   return {
-    pool: { id: poolId, name: pool?.name ?? 'A diary you left', photo: photos[poolId] ?? null },
+    pool: { id: poolId, name: pool?.name ?? 'A group you left', photo: photos[poolId] ?? null },
     poolLane: lane ? { name: lane.name, icon: lane.icon } : null,
     filed,
   };

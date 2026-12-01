@@ -81,7 +81,7 @@ export function byThread(value: RippleResponsesValue, labels: ThreadLabels): Thr
     let found = groups.get(key);
     if (!found) {
       const label =
-        key === 'closed' ? 'in a deleted diary' : `in ${labels.pools[key] ?? 'a diary'}`;
+        key === 'closed' ? 'in a deleted group' : `in ${labels.pools[key] ?? 'a group'}`;
       found = { key, label, value: { reactions: [], replies: [] } };
       groups.set(key, found);
     }

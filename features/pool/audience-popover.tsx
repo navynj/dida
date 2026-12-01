@@ -105,14 +105,14 @@ export function AudiencePopover({
       />
       {searchable ? (
         <div className="pt-2">
-          <PickerSearch value={query} onChange={setQuery} placeholder="Search diaries" pill />
+          <PickerSearch value={query} onChange={setQuery} placeholder="Search groups" pill />
         </div>
       ) : null}
       <AudienceRows
         {...rows}
         pools={shown}
         named="name"
-        empty={searchable && rows.pools.length > 0 ? 'No diary matches' : undefined}
+        empty={searchable && rows.pools.length > 0 ? 'No group matches' : undefined}
         face={(pool) => (
           <Monogram
             name={pool.name}

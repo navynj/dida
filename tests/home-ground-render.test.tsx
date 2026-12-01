@@ -1246,9 +1246,9 @@ describe('Just mine on Home (0014)', () => {
   });
 
   it('reads "A pool you left" with a neutral tile once the pool is gone from me', () => {
-    const { container } = homeWith([{ id: 'pool:p-ours', name: 'A diary you left', monogram: '' }]);
+    const { container } = homeWith([{ id: 'pool:p-ours', name: 'A group you left', monogram: '' }]);
     const header = container.querySelector('[data-lane-header="pool:p-ours"]')!;
-    expect(header.textContent).toContain('A diary you left');
+    expect(header.textContent).toContain('A group you left');
     expect(header.querySelector('[data-monogram=""]')).not.toBeNull();
   });
 });

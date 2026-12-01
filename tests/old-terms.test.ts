@@ -23,6 +23,17 @@ const SKIP_FILES = ['lib/database.types.ts'];
 
 const RETIRED = /\b(pools?|lanes?|splash(es)?|ripples?|weming|wemeing)\b/i;
 
+/**
+ * A pool is a *group* on screen, in full a *group diary* (H87): "diary"
+ * alone is retired, kept only in the app's own name and its tagline.
+ */
+const DIARY_KEPT = /\b(group diar(y|ies)|digital diary|Dida Diary)\b/gi;
+const BARE_DIARY = /\bdiar(y|ies)\b/i;
+
+function retired(raw: string): boolean {
+  return RETIRED.test(raw) || BARE_DIARY.test(raw.replace(DIARY_KEPT, ''));
+}
+
 // file:line → why it is not rendered text. Keep each one justified.
 const ALLOWED: Record<string, string> = {
   'lib/avatars.ts:125': 'a signing kind, named only in a console error',
@@ -72,7 +83,7 @@ function retiredIn(file: string): string[] {
     if (literal) {
       const raw = src.slice(node.getStart(), node.getEnd());
       const line = sf.getLineAndCharacterOfPosition(node.getStart()).line + 1;
-      if (RETIRED.test(raw) && looksRendered(raw) && !(`${file}:${line}` in ALLOWED)) {
+      if (retired(raw) && looksRendered(raw) && !(`${file}:${line}` in ALLOWED)) {
         found.push(`${file}:${line}  ${raw.replace(/\s+/g, ' ').trim()}`);
       }
     }
@@ -82,7 +93,7 @@ function retiredIn(file: string): string[] {
   return found;
 }
 
-describe('the retired words (H78)', () => {
+describe('the retired words (H78, H87)', () => {
   it('appear in no rendered string', () => {
     const found = ROOTS.flatMap(sourceFiles).flatMap(retiredIn);
     expect(found).toEqual([]);
@@ -92,7 +103,7 @@ describe('the retired words (H78)', () => {
     for (const at of Object.keys(ALLOWED)) {
       const [file, line] = at.split(':');
       const text = readFileSync(file, 'utf8').split('\n')[Number(line) - 1] ?? '';
-      expect(RETIRED.test(text), at).toBe(true);
+      expect(retired(text), at).toBe(true);
     }
   });
 });

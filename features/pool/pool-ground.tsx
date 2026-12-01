@@ -389,7 +389,7 @@ export function PoolGround({
 
           {shown.length === 0 && !boardView && !writing ? (
             <p data-pool-empty className="px-6 pt-6 text-sm/relaxed text-white/80">
-              Nothing in this diary yet. Pages in your connected categories land here, and so do
+              Nothing in this group yet. Pages in your connected categories land here, and so do
               joint pages anyone opens.
             </p>
           ) : null}

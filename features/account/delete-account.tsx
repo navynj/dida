@@ -85,13 +85,13 @@ function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
           <div>
             <h3 className="mb-1 font-semibold">What stays</h3>
             <p className="text-pool-500">
-              What others wrote on your records stays with them, as a joint record of that diary.
-              Layouts you edited in a diary stay with the diary.
+              What others wrote on your records stays with them, as a joint record of that group.
+              Layouts you edited in a group stay with the group.
             </p>
           </div>
           {handed.length > 0 || deleted.length > 0 ? (
             <div data-delete-account-pools>
-              <h3 className="mb-1 font-semibold">Diaries you own</h3>
+              <h3 className="mb-1 font-semibold">Groups you own</h3>
               <ul className="text-pool-500 flex flex-col gap-1">
                 {handed.map((pool) => (
                   <li key={pool.poolId} data-pool-heir={pool.poolId}>

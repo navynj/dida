@@ -383,9 +383,9 @@ for (const count of [1, 2, 6]) {
           // From the picker, through +N: search, then two turned on.
           await more.click();
           const picker = page.locator('[role="dialog"][aria-label="Share to"]');
-          await picker.getByPlaceholder('Search diaries').fill('cl');
+          await picker.getByPlaceholder('Search groups').fill('cl');
           await expect(picker.locator('[data-share-pool]')).toHaveCount(1);
-          await picker.getByPlaceholder('Search diaries').fill('');
+          await picker.getByPlaceholder('Search groups').fill('');
           turnedOn = ['Work friends', 'Family'];
           for (const name of turnedOn) {
             await picker.locator('[data-share-pool]', { hasText: name }).click();
@@ -397,7 +397,7 @@ for (const count of [1, 2, 6]) {
         }
         const picker = page.locator('[role="dialog"][aria-label="Share to"]');
         await expect(picker).toBeVisible();
-        await expect(picker.getByPlaceholder('Search diaries')).toBeVisible();
+        await expect(picker.getByPlaceholder('Search groups')).toBeVisible();
         const lanes = picker.locator('[data-share-lanes]');
         await lanes.getByRole('button', { name: /Food/ }).click();
         await expect(lanes).toHaveCount(0);

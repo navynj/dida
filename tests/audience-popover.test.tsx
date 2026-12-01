@@ -174,7 +174,7 @@ describe('Audience on a wide screen: a popover anchored to its trigger (H75, wid
         ]}
       />,
     );
-    const chip = getByLabelText('Audience: 2 diaries');
+    const chip = getByLabelText('Audience: 2 groups');
     fireEvent.click(chip);
     const pop = container.querySelector<HTMLElement>('[data-audience-popover]')!;
     expect(pop.parentElement!.contains(chip)).toBe(true);
@@ -187,7 +187,7 @@ describe('Audience on a wide screen: a popover anchored to its trigger (H75, wid
     fireEvent.click(getByLabelText('Share: Only me'));
     const pop = container.querySelector<HTMLElement>('[data-audience-popover]')!;
     const search = pop.querySelector<HTMLInputElement>('[aria-label="Search"]')!;
-    expect(search.placeholder).toBe('Search diaries');
+    expect(search.placeholder).toBe('Search groups');
     fireEvent.change(search, { target: { value: 'choi' } });
     expect(
       [...pop.querySelectorAll('[data-audience-row]')].map((r) =>
@@ -195,7 +195,7 @@ describe('Audience on a wide screen: a popover anchored to its trigger (H75, wid
       ),
     ).toEqual(['p6']);
     fireEvent.change(search, { target: { value: 'zz' } });
-    expect(pop.querySelector('[data-audience-empty]')!.textContent).toBe('No diary matches');
+    expect(pop.querySelector('[data-audience-empty]')!.textContent).toBe('No group matches');
   });
 
   it('stays the bottom sheet on a phone, Shared to and Done as before', () => {

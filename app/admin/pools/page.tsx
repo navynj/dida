@@ -31,7 +31,7 @@ export default async function AdminPools({ searchParams }: PageProps<'/admin/poo
       query={notIn ? { notin: '1' } : {}}
     >
       <Section
-        title={`Diaries (${shown.length} of ${all.length})`}
+        title={`Groups (${shown.length} of ${all.length})`}
         note="Sorted by last activity by others: anyone but you. Status is active when someone else wrote in the last 3 days."
       >
         <p className="mb-3 flex gap-4">
@@ -39,18 +39,18 @@ export default async function AdminPools({ searchParams }: PageProps<'/admin/poo
             href={`/admin/pools?tz=${zone}`}
             className={notIn ? 'text-pool-500' : 'font-semibold underline'}
           >
-            All diaries
+            All groups
           </Link>
           <Link
             href={`/admin/pools?tz=${zone}&notin=1`}
             className={notIn ? 'font-semibold underline' : 'text-pool-500'}
           >
-            Diaries I&apos;m not in
+            Groups I&apos;m not in
           </Link>
         </p>
         <Table
           head={[
-            'Diary',
+            'Group',
             'Members',
             'Created',
             'Pages',

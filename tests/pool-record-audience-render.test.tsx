@@ -109,7 +109,7 @@ describe('my record written in a pool: its Audience (0056, H45)', () => {
     const item = document.querySelector('[data-audience-move-home]')!;
     expect(item.textContent).toContain('Move to Home');
     expect(item.textContent).toContain(
-      'Keeps it shared here, and lets you turn this diary off later.',
+      'Keeps it shared here, and lets you turn this group off later.',
     );
     cleanup();
     audience({ pool: false });
@@ -244,6 +244,6 @@ describe('my record shared nowhere, on its header (H75)', () => {
       { poolId: 'p-alpha', poolLaneId: 'a1' },
       { poolId: 'p-beta', poolLaneId: 'b1' },
     ]);
-    expect(view.container.querySelector('[data-audience-chip]')!.textContent).toBe('2 diaries');
+    expect(view.container.querySelector('[data-audience-chip]')!.textContent).toBe('2 groups');
   });
 });

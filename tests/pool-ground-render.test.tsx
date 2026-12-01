@@ -593,8 +593,8 @@ describe('leaving (H23)', () => {
     // Another member's face opens the members (0059).
     fireEvent.click(container.querySelector('[data-place-face]:not([data-place-face="me"])')!);
     expect(container.ownerDocument.querySelector('[data-former-member]')).not.toBeNull();
-    fireEvent.click(getByText('Leave diary'));
-    expect(getByText('Keep your records in this diary?')).toBeTruthy();
+    fireEvent.click(getByText('Leave group'));
+    expect(getByText('Keep your records in this group?')).toBeTruthy();
     expect(getByText('Keep them')).toBeTruthy();
     expect(getByText('Remove them')).toBeTruthy();
   });
@@ -605,7 +605,7 @@ describe('the owner (0063)', () => {
     const { container, getByText, queryByText } = ground(A);
     fireEvent.click(container.querySelector('[data-place-face]:not([data-place-face="me"])')!);
     const doc = container.ownerDocument;
-    expect(queryByText('Leave diary')).toBeNull();
+    expect(queryByText('Leave group')).toBeNull();
     // Not on me, not on a former member: on Mina only.
     expect(
       [...doc.querySelectorAll('[data-remove-member]')].map((b) =>

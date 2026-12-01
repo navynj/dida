@@ -61,7 +61,7 @@ export default async function AdminUsers({ searchParams }: PageProps<'/admin/use
           groups={[
             { label: '', span: 1 },
             { label: 'Timing', span: 3 },
-            { label: 'Diaries', span: 1 },
+            { label: 'Groups', span: 1 },
             { label: 'Records', span: 4 },
             { label: 'Push', span: 2 },
           ]}
@@ -70,10 +70,10 @@ export default async function AdminUsers({ searchParams }: PageProps<'/admin/use
             'Signed up',
             'Last seen',
             'Last write',
-            'In diaries',
+            'In groups',
             'Total',
             'Home only',
-            'Shared to 1 diary',
+            'Shared to 1 group',
             'Shared to 2+',
             'Subscription',
             'Permission',

@@ -260,7 +260,7 @@ export function LayoutControls({
       {home && card.joint ? (
         <div className="flex items-center justify-between gap-2 text-xs">
           <span data-layout-source className={t.name}>
-            {source === 'home' ? 'Home override' : 'Using diary layout'}
+            {source === 'home' ? 'Home override' : 'Using group layout'}
           </span>
           {source === 'home' && pooled ? (
             <button
@@ -269,7 +269,7 @@ export function LayoutControls({
               onClick={onRevert}
               className={`rounded-full px-3 py-1 font-medium ${t.strong}`}
             >
-              Use diary layout
+              Use group layout
             </button>
           ) : null}
         </div>

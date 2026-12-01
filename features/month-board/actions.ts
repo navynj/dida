@@ -69,7 +69,7 @@ export async function setBoardLayout(input: z.input<typeof Write>): Promise<Layo
       ok: false,
       message:
         error.code === '42501'
-          ? 'Only a current member of this diary can change its layout.'
+          ? 'Only a current member of this group can change its layout.'
           : error.code === '23514'
             ? 'That layout is out of range.'
             : 'The layout could not be saved.',

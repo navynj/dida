@@ -155,7 +155,7 @@ export async function HomeSplash({ id }: { id: string }) {
     )
     .map((p) => ({
       poolId: p.poolId,
-      label: pools.find((x) => x.id === p.poolId)?.name ?? 'A diary you left',
+      label: pools.find((x) => x.id === p.poolId)?.name ?? 'A group you left',
       off: !p.shared,
     }));
 

@@ -146,7 +146,7 @@ export async function setPoolTheme(
       ok: false,
       message:
         error.code === '42501'
-          ? 'Only someone in this diary can change its colour.'
+          ? 'Only someone in this group can change its colour.'
           : error.message,
     };
   }

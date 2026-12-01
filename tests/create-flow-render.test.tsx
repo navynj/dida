@@ -83,7 +83,7 @@ describe('opening a new pool (review)', () => {
     expect(button(container).disabled).toBe(true);
     addLane(container, 'Trips');
     expect(button(container).disabled).toBe(false);
-    expect(button(container).textContent).toBe('Open the shared diary');
+    expect(button(container).textContent).toBe('Open the group diary');
   });
 
   it('sends the name and the pool lanes only: no lane of mine, no earlier records', async () => {

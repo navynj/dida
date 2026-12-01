@@ -72,7 +72,7 @@ export function JoinFlow({
 
   return (
     // "Join Pool" names the place before anything else: the word a Pool is learnt by (review).
-    <StepPage step={null} title="Join this shared diary" onBack={() => router.replace('/')}>
+    <StepPage step={null} title="Join this group diary" onBack={() => router.replace('/')}>
       {/* Where a first look lands (H78): the mark, no tile, the name, the tagline. */}
       <div data-invite-intro className="mb-8 flex items-center gap-3">
         <DidaMark height={32} />
@@ -107,7 +107,7 @@ export function JoinFlow({
       </ul>
       {nameMissing ? (
         <label className="mt-10 flex flex-col gap-2">
-          <span className="text-pool-500 text-sm">Your name (shown in all your diaries)</span>
+          <span className="text-pool-500 text-sm">Your name (shown in all your groups)</span>
           <input
             data-join-name
             value={name}

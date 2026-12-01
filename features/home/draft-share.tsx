@@ -67,7 +67,7 @@ function SharePicker({
   const open = pools.find((p) => p.id === choosing && laneOf(shared, p.id));
   return (
     <div data-share-picker className="flex flex-col gap-2">
-      <PickerSearch value={query} onChange={setQuery} placeholder="Search diaries" pill />
+      <PickerSearch value={query} onChange={setQuery} placeholder="Search groups" pill />
       <div role="group" aria-label="Share to" className="flex flex-wrap gap-1.5">
         {shown.map((pool) => (
           <SharePoolChip
@@ -85,7 +85,7 @@ function SharePicker({
           />
         ))}
         {shown.length === 0 ? (
-          <p className="text-pool-500 py-1 text-xs">No diary called “{query.trim()}”</p>
+          <p className="text-pool-500 py-1 text-xs">No group called “{query.trim()}”</p>
         ) : null}
       </div>
       {open ? (
@@ -231,7 +231,7 @@ export function DraftShare(props: ShareProps) {
             data-share-more
             aria-haspopup="dialog"
             aria-expanded={open !== null}
-            aria-label={`${ordered.length - shown} more diaries`}
+            aria-label={`${ordered.length - shown} more groups`}
             onClick={() => setOpen({ lanesOf: null })}
             className="bg-pool-100 hover:text-ink shrink-0 rounded-full px-2.5 py-1 text-xs text-(--text-inactive)"
           >

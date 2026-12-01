@@ -222,7 +222,7 @@ export function SplashPage({
   // Pancake", as the card stack says it (H75); a pool's own tab needs none.
   const labelOf = (poolId: string | null): string | null => {
     if (responding.length === 0 || tab !== ALL_TAB || !poolId) return null;
-    return `in ${threads.find((t) => t.poolId === poolId)?.label ?? 'a diary'}`;
+    return `in ${threads.find((t) => t.poolId === poolId)?.label ?? 'a group'}`;
   };
   // Opened at a reply from the board: its block, brought into view.
   const openedRipple = thread.replies.find((r) => `reply-${r.id}` === openedAt)?.ripple_id;

@@ -251,7 +251,7 @@ export function ActivityCharts({ data }: { data: ActivityData }) {
           {dayLabels(axisY + 15)}
           {opensRows.length > 0 ? (
             <text x={0} y={opensTop - 6} fontSize={10} fill={MUTED} pointerEvents="none">
-              App opens (any diary)
+              App opens (any group)
             </text>
           ) : null}
           {opensRows.map((row, k) => {

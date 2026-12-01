@@ -62,14 +62,14 @@ describe('the origin tag (0015)', () => {
     };
     const { container } = render(<CardFace card={card} lane={null} initials="YL" edge="full" />);
     expect(container.querySelector('[data-origin-tag]')).toBeNull();
-    expect(container.querySelector('[data-card-diary-chip]')!.textContent).toBe('2 diaries');
+    expect(container.querySelector('[data-card-diary-chip]')!.textContent).toBe('2 groups');
   });
 });
 
 describe('Delete Pool (0015)', () => {
   it('stays shut until the pool’s name is typed exactly', () => {
     const view = render(<DeletePool poolId="p" poolName="Our Pool" />);
-    fireEvent.click(view.getByText('Delete diary'));
+    fireEvent.click(view.getByText('Delete group'));
     expect(view.getByText('Delete Our Pool for everyone?')).toBeTruthy();
     expect(
       view.getByText(/Joint pages go back to each writer as their own records\./),
