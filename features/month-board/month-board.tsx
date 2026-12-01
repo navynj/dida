@@ -92,6 +92,7 @@ export function MonthBoard({
   editMode = false,
   onEditMode,
   spanScope = null,
+  onCompose,
 }: {
   cards: Card[];
   /** `YYYY-MM`: the month shown, when Month is; the week shown is the board's own. */
@@ -120,6 +121,8 @@ export function MonthBoard({
   onEditMode?: () => void;
   /** Whose Week | Month is remembered: a pool's id, or none for Home's. */
   spanScope?: string | null;
+  /** A tap on a day's empty water: a new page on that day (H84). */
+  onCompose?: (day: IsoDate) => void;
 }) {
   const [span, setSpan] = useBoardSpan(spanScope);
   // The first day shown in Week: a half's first day (halfOf), so a phone
@@ -393,6 +396,19 @@ export function MonthBoard({
     if (Math.abs(dx) >= SWIPE_PX) turn(dx < 0 ? 1 : -1);
   };
 
+  /** The day under a point on the board: its row, then its lane. */
+  const dayAt = (clientX: number, clientY: number): IsoDate | null => {
+    const box = canvas.current?.getBoundingClientRect();
+    if (!box) return null;
+    const x = clientX - box.left;
+    const y = clientY - box.top;
+    // A week is one row: its whole column is the day, header and the room
+    // under it too. A month's rows are each their week, and its header none.
+    const row =
+      span === 'week' ? layout.weeks[0] : layout.weeks.find((w) => y >= w.y && y < w.y + w.h);
+    return row?.cells.find((c) => x >= c.x && x < c.x + metrics.column)?.day ?? null;
+  };
+
   const empty = layout.pieces.length === 0 && layout.tapes.length === 0;
   const lastRow = layout.weeks[layout.weeks.length - 1];
   const gridBottom = lastRow ? lastRow.y + lastRow.h : layout.height;
@@ -439,7 +455,7 @@ export function MonthBoard({
             data-board-date-picker
             value={shownDay}
             onChange={(event) => goTo(event.target.value)}
-            className="pointer-events-none absolute inset-0 h-full w-full opacity-0"
+            className="native-picker absolute inset-0 h-full w-full opacity-0"
           />
         </h2>
         <button
@@ -511,6 +527,17 @@ export function MonthBoard({
       >
         <div
           data-board-bleed
+          // A tap on a day's empty water starts a page on that day (H84):
+          // anywhere in the board's room, down to its foot, so an empty
+          // week has somewhere to tap. Never while a piece is active or in a
+          // phone's edit mode, never on a piece, a band or a control.
+          onClick={(event) => {
+            const target = event.target as Element;
+            if (!onCompose || editMode || editing?.activeId) return;
+            if (target.closest(`${ON_PIECE}, button, a, input`)) return;
+            const day = dayAt(event.clientX, event.clientY);
+            if (day) onCompose(day);
+          }}
           className="relative min-h-full"
           style={{
             width: `calc(100% + ${bleed.left + bleed.right}px)`,

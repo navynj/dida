@@ -242,7 +242,9 @@ export function HomeGround({
   const [recipes, setRecipes] = useState<Record<string, Recipe>>({});
   const wide = useWide();
   // A phone writes in the page sheet; a wide screen on the stack (H80).
-  const startCompose = (): void => (wide ? stackDraft.open() : openSheet());
+  // From a day on the calendar, on that day (H84).
+  const startCompose = (day: IsoDate | null = null): void =>
+    wide ? stackDraft.open(null, day) : openSheet(null, day);
   const laneView = view === 'lane';
   // The panel edits the view on screen: the Calendar's layouts, or the Lane view's.
   const viewDrafts = laneView ? laneDrafts : drafts;
@@ -444,6 +446,7 @@ export function HomeGround({
             // Lane view: a tap brings the post's card to the top.
             <BoardFrame>
               <MonthBoard
+                onCompose={startCompose}
                 cards={boardCards}
                 month={boardMonth}
                 onMonth={setBoardMonth}
@@ -555,11 +558,11 @@ export function HomeGround({
 
           {/* The foot (H23): Home — each tap switches the view, Lane to
               Date and back (review) — then Pool, and compose at the right. */}
-          <GroundFoot here="home" onCompose={startCompose} />
+          <GroundFoot here="home" onCompose={() => startCompose()} />
         </div>
 
         {/* Wide: the same three, stacked at the right edge (review). */}
-        <GroundFoot slot="wide" here="home" onCompose={startCompose} />
+        <GroundFoot slot="wide" here="home" onCompose={() => startCompose()} />
       </div>
 
       {newLane ? (

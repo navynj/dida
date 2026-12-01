@@ -67,7 +67,7 @@ function DateButton({
         aria-label={label}
         value={value}
         onChange={(event) => event.target.value && onChange(event.target.value)}
-        className="pointer-events-none absolute inset-0 h-full w-full opacity-0"
+        className="native-picker absolute inset-0 h-full w-full opacity-0"
       />
     </span>
   );
@@ -153,7 +153,7 @@ export function DraftDate({ composer: c, today }: { composer: Composer; today: I
                 const endDate = event.target.value;
                 if (endDate && endDate > a.date) set({ endDate });
               }}
-              className="pointer-events-none absolute inset-0 h-full w-full opacity-0"
+              className="native-picker absolute inset-0 h-full w-full opacity-0"
             />
           </span>
         )}

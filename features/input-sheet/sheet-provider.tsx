@@ -6,6 +6,7 @@ import type { Card, GridColumn } from '@/features/home/grid';
 import type { PoolScope } from '@/features/pool/compose-scope';
 import type { SplashSummary } from '@/features/splash/summary';
 import type { ComposerSnapshot } from '@/features/splash-sheet/use-composer';
+import type { IsoDate } from '@/lib/time';
 
 /**
  * The one composer sheet (SPEC 6, H80): on a phone, compose from anywhere —
@@ -27,6 +28,8 @@ export type OpenSheet =
       /** A refused Save opened again (H80): the fields as they were, and why. */
       snapshot: ComposerSnapshot | null;
       error: string | null;
+      /** Opened from a day on the calendar (H84): the date it starts on. */
+      day?: IsoDate | null;
     }
   /** The same sheet in edit mode (review): a splash's title, icon, dates, lane, audience. */
   | { kind: 'edit'; splashId: string; pool?: PoolScope | null }
@@ -67,8 +70,11 @@ export type PendingDrop = {
 
 type SheetApi = {
   sheet: OpenSheet;
-  /** From a pool, with that pool as the default (H23); from Home, with none. */
-  openSheet: (pool?: PoolScope | null) => void;
+  /**
+   * From a pool, with that pool as the default (H23); from Home, with none.
+   * From a day on the calendar, on that day (H84).
+   */
+  openSheet: (pool?: PoolScope | null, day?: IsoDate | null) => void;
   /**
    * A refused Save (H80): the sheet opens again with its fields and photos
    * and says why — unless another has been opened since, which is left be.
@@ -106,8 +112,15 @@ export function InputSheetProvider({ children }: { children: ReactNode }) {
   );
 
   const openSheet = useCallback(
-    (pool: PoolScope | null = null) =>
-      setSheet({ kind: 'splash', pool, id: crypto.randomUUID(), snapshot: null, error: null }),
+    (pool: PoolScope | null = null, day: IsoDate | null = null) =>
+      setSheet({
+        kind: 'splash',
+        pool,
+        id: crypto.randomUUID(),
+        snapshot: null,
+        error: null,
+        day,
+      }),
     [],
   );
   const reopenSheet = useCallback(

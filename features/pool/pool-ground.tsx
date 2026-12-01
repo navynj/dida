@@ -286,8 +286,9 @@ export function PoolGround({
   // Re-tapping Pool while in a pool walks the views; the toggle follows (review).
   // Compose from here defaults to this pool, its lanes as I linked them (H23).
   // On a phone in the page sheet; on a wide screen on the stack (H80).
-  const composeHere = (): void =>
-    wide ? stackDraft.open(poolScopeOf(view)) : openSheet(poolScopeOf(view));
+  // From a day on the calendar, on that day (H84).
+  const composeHere = (day: IsoDate | null = null): void =>
+    wide ? stackDraft.open(poolScopeOf(view), day) : openSheet(poolScopeOf(view), day);
   // The Board view's month: that of the post on top, else this month.
   const [boardMonth, setBoardMonth] = useState(() => {
     const top = shown.find((c) => c.splash.id === initialTop);
@@ -393,6 +394,7 @@ export function PoolGround({
           {boardView ? (
             <BoardFrame>
               <MonthBoard
+                onCompose={composeHere}
                 spanScope={`pool.${poolId}`}
                 cards={boardCards}
                 month={boardMonth}
@@ -503,11 +505,11 @@ export function PoolGround({
               onClose={() => setSheetOpen(false)}
             />
           ) : null}
-          <GroundFoot here="pool" poolId={poolId} onCompose={composeHere} />
+          <GroundFoot here="pool" poolId={poolId} onCompose={() => composeHere()} />
         </div>
 
         {/* Wide: Home, Pool and compose stacked at the right edge. */}
-        <GroundFoot slot="wide" here="pool" poolId={poolId} onCompose={composeHere} />
+        <GroundFoot slot="wide" here="pool" poolId={poolId} onCompose={() => composeHere()} />
       </div>
 
       {sheet === 'members' ? (

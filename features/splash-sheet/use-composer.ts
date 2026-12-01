@@ -55,15 +55,23 @@ export function useComposer({
   context,
   pool = null,
   initial = null,
+  day = null,
 }: {
   context: SheetContext;
   pool?: PoolScope | null;
   /** A refused draft, opened again as it was (H80). */
   initial?: ComposerSnapshot | null;
+  /** Opened from a day on the calendar (H84): the post's date, else today. */
+  day?: IsoDate | null;
 }) {
   const { categories, timeZone, today, initials } = context;
   const { me } = usePeople();
-  const fresh = (): Annotation => ({ date: today, time: null, endDate: null, endTime: null });
+  const fresh = (): Annotation => ({
+    date: day ?? today,
+    time: null,
+    endDate: null,
+    endTime: null,
+  });
   const [titleText, setTitleText] = useState(initial?.titleText ?? '');
   // The post's own icon (0008); empty lets the lane's emoji stand for it.
   const [icon, setIcon] = useState(initial?.icon ?? '');

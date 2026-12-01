@@ -948,3 +948,19 @@ body {
     transition: none;
   }
 }
+
+/* A native date field under the words it changes (the composer's date and
+   end date, the board's title). With a mouse the words are the button and
+   open it by showPicker; a touch screen cannot be trusted to: iOS Safari
+   opens no date picker from script, so a tap on the date did nothing. There
+   the transparent field itself takes the tap and opens its own picker, at
+   16px so focusing it never zooms the page. */
+.native-picker {
+  pointer-events: none;
+}
+@media (pointer: coarse) {
+  .native-picker {
+    pointer-events: auto;
+    font-size: 16px;
+  }
+}

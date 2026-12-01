@@ -19,7 +19,7 @@ import { DraftShare } from './draft-share';
 import type { StackDraft } from './stack-draft';
 
 /** What the draft card is told of the page being written: wherever it is drawn, the stack or the sheet. */
-export type ComposeDraft = Pick<StackDraft, 'id' | 'pool' | 'snapshot' | 'error'>;
+export type ComposeDraft = Pick<StackDraft, 'id' | 'pool' | 'snapshot' | 'error' | 'day'>;
 
 /**
  * How long the date chip rests before the draft is seated again (H80): a
@@ -73,7 +73,12 @@ export function DraftCard({
   /** Set to Cancel, for the frame around it to ask the same way. */
   dismissRef?: React.RefObject<(() => void) | null>;
 }) {
-  const composer = useComposer({ context, pool: draft.pool, initial: draft.snapshot });
+  const composer = useComposer({
+    context,
+    pool: draft.pool,
+    initial: draft.snapshot,
+    day: draft.day ?? null,
+  });
   const c = composer;
   const [confirming, setConfirming] = useState(false);
   const titleField = useRef<HTMLTextAreaElement>(null);

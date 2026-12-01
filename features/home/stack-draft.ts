@@ -23,6 +23,8 @@ export type StackDraft = {
   /** A refused Save opened again (H80): the fields as they were, and why. */
   snapshot: ComposerSnapshot | null;
   error: string | null;
+  /** Opened from a day on the calendar (H84): the date it starts on. */
+  day?: IsoDate | null;
 };
 
 /**

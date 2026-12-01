@@ -15,8 +15,8 @@ export type StackDraftApi = {
   draft: StackDraft | null;
   /** The draft as a card, seated by its date; null when none is open. */
   card: Card | null;
-  /** Compose: a new draft on today, unless one is already open. */
-  open: (pool?: PoolScope | null) => void;
+  /** Compose: a new draft on today, or on a day tapped on the calendar (H84), unless one is already open. */
+  open: (pool?: PoolScope | null, day?: IsoDate | null) => void;
   /** The date committed in the chip: the draft is seated again. */
   reseat: (start: IsoDate, end: IsoDate | null) => void;
   discard: () => void;
@@ -34,12 +34,13 @@ export function useStackDraft(timeZone: string, today: IsoDate): StackDraftApi {
   const [draft, setDraft] = useState<StackDraft | null>(null);
 
   const open = useCallback(
-    (pool: PoolScope | null = null) =>
+    (pool: PoolScope | null = null, day: IsoDate | null = null) =>
       setDraft(
         (current) =>
           current ?? {
             id: crypto.randomUUID(),
-            start: today,
+            start: day ?? today,
+            day,
             end: null,
             openedAt: new Date().toISOString(),
             pool,
