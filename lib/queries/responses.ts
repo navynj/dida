@@ -23,20 +23,25 @@ export async function getRippleResponses(
   pool: string | null = null,
 ): Promise<RippleResponsesValue> {
   if (rippleIds.length === 0) return { reactions: [], replies: [] };
-  const [reactions, replies] = await Promise.all([
+  const [reactions, replies, quotes] = await Promise.all([
     supabase
       .from('ripple_reactions')
       .select('ripple_id, user_id, emoji, created_at, thread_pool_id')
       .in('ripple_id', rippleIds)
       .order('created_at'),
     supabase.rpc('ripple_replies_in', { p_ripples: rippleIds }),
+    // The words a reply answers (H83, 0077): only of replies read above.
+    supabase.rpc('ripple_reply_quotes_in', { p_ripples: rippleIds }),
   ]);
   if (reactions.error) throw reactions.error;
   if (replies.error) throw replies.error;
-  return inThread(
-    { reactions: reactions.data as ReactionRow[], replies: replies.data as ReplyRow[] },
-    pool,
-  );
+  if (quotes.error) throw quotes.error;
+  const quoteOf = new Map((quotes.data ?? []).map((q) => [q.id, q]));
+  const rows = (replies.data as ReplyRow[]).map((reply) => {
+    const quoted = quoteOf.get(reply.id);
+    return quoted ? { ...reply, quote: quoted.quote, quote_at: quoted.quote_at } : reply;
+  });
+  return inThread({ reactions: reactions.data as ReactionRow[], replies: rows }, pool);
 }
 
 /**

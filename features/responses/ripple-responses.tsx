@@ -6,7 +6,8 @@ import { usePeople } from '@/features/people/people-provider';
 
 import { byThread, chipsOf, repliesShown, type RippleResponsesValue } from './model';
 import { ReactionChips } from './reaction-chips';
-import { ReplyAgain, ReplyField, ReplyList, type ReplyHandlers } from './reply-list';
+import type { Quote } from './quotes';
+import { QuoteField, ReplyAgain, ReplyField, ReplyList, type ReplyHandlers } from './reply-list';
 
 /**
  * Where its replies are read and each Reply writes (H):
@@ -41,6 +42,8 @@ export function RippleResponses({
   onReact,
   on,
   mode = { kind: 'plain' },
+  quoting = null,
+  onQuoteDone,
 }: {
   rippleId: string;
   rippleAuthor: string;
@@ -49,6 +52,9 @@ export function RippleResponses({
   onReact: (emoji: string) => void;
   on: ReplyHandlers;
   mode?: ResponsesMode;
+  /** Words selected in this block's note, a reply to them being written (H83). */
+  quoting?: Quote | null;
+  onQuoteDone?: () => void;
 }) {
   const { me } = usePeople();
   // Which field is open: the top one, the foot of the run, or a pool's run (H).
@@ -66,6 +72,20 @@ export function RippleResponses({
     ) : null;
   const again = (key: string, pool?: string | null) =>
     canRespond && open !== key ? <ReplyAgain pool={pool} onClick={() => setOpen(key)} /> : null;
+
+  // A reply to selected words (H83): first under the reactions, written
+  // where the Reply on that row writes — to me alone on my record's All.
+  const quoteField =
+    canRespond && quoting ? (
+      <QuoteField
+        key={`${quoting.at}:${quoting.text}`}
+        quote={quoting}
+        onSubmit={(body) =>
+          mode.kind === 'all' ? on.reply(body, null, quoting) : on.reply(body, undefined, quoting)
+        }
+        onCancel={() => onQuoteDone?.()}
+      />
+    ) : null;
 
   // A pool's view with replies of its own: the Reply waits under the last one.
   const topReply = canRespond && !(mode.kind === 'pool' && shown.length > 0);
@@ -90,6 +110,7 @@ export function RippleResponses({
           ) : null
         }
       />
+      {quoteField}
       {mode.kind === 'all' ? (
         <>
           {/* To me alone: written above every run, and read first. */}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { CommitResult } from '@/features/input-sheet/commit';
 import { useInputSheet } from '@/features/input-sheet/sheet-provider';
@@ -23,6 +23,9 @@ import { inThread, latestFromOthers, type RippleResponsesValue } from '@/feature
 import { RippleResponses, type ResponsesMode } from '@/features/responses/ripple-responses';
 import { isUnseen, rememberSeen, useSeenBefore } from '@/features/responses/seen';
 import { useOpenedAt, useRippleResponses } from '@/features/responses/use-ripple-responses';
+import { quotable, quoteMarks, type Quote } from '@/features/responses/quotes';
+import { QuoteReplies } from '@/features/responses/quote-replies';
+import { QuoteSelect } from '@/features/responses/quote-select';
 import { authorClock } from '@/features/pool/times';
 
 import { deleteSplash, setSplashPinned, updateSplashHeader, setSplashDescription } from './actions';
@@ -251,6 +254,26 @@ export function SplashPage({
   }, [openedAt, openedRipple]);
   // A block being edited in place; a new one is written in the add row.
   const [editor, setEditor] = useState<EditorTarget | null>(null);
+  // Replies to words in a note (H83): the words being replied to, and the
+  // mark whose replies are open beside it (found by one reply it holds).
+  const [pageRoot, setPageRoot] = useState<HTMLDivElement | null>(null);
+  const [quoting, setQuoting] = useState<{ rippleId: string; quote: Quote } | null>(null);
+  const [openQuote, setOpenQuote] = useState<{ rippleId: string; markId: string } | null>(null);
+  const closeQuote = useCallback(() => setOpenQuote(null), []);
+  const lockedNow = page.lockedIds;
+  const canQuote = useCallback(
+    (rippleId: string) => respondable && !lockedNow.includes(rippleId),
+    [respondable, lockedNow],
+  );
+  const startQuote = useCallback((rippleId: string, quote: Quote) => {
+    setOpenQuote(null);
+    setQuoting({ rippleId, quote });
+  }, []);
+  const marksOf = (block: RippleWithSplash) =>
+    quoteMarks(
+      block.note ?? '',
+      thread.replies.filter((r) => r.ripple_id === block.id),
+    );
   const showsBlock = (block: RippleWithSplash): boolean =>
     !block.thread_pool_id || shownPool === null || block.thread_pool_id === shownPool;
 
@@ -545,6 +568,13 @@ export function SplashPage({
                   : null
               }
               timeZone={timeZone}
+              marks={marksOf(block)}
+              openMark={openQuote?.rippleId === block.id ? openQuote.markId : null}
+              onOpenQuote={(ids) =>
+                setOpenQuote((open) =>
+                  open && ids.includes(open.markId) ? null : { rippleId: block.id, markId: ids[0] },
+                )
+              }
               onEdit={
                 editable(block)
                   ? () =>
@@ -565,11 +595,34 @@ export function SplashPage({
                 onReact={(emoji) => answered.react(block.id, emoji)}
                 on={answered.handlers(block.id)}
                 mode={responsesMode}
+                quoting={quoting?.rippleId === block.id ? quoting.quote : null}
+                onQuoteDone={() => setQuoting(null)}
               />
             </div>
           </>
         )}
       </div>
+    );
+  }
+
+  /** The replies on the open mark, beside its words (H83). */
+  function quotesOpen(): ReactNode {
+    if (!openQuote) return null;
+    const block = page.blocks.find((b) => b.id === openQuote.rippleId);
+    if (!block?.author_id) return null;
+    const note = block.note ?? '';
+    const mark = marksOf(block).find((m) => m.ids.includes(openQuote.markId));
+    if (!mark) return null;
+    const again = quotable(note, mark.start, mark.end);
+    return (
+      <QuoteReplies
+        markId={openQuote.markId}
+        replies={thread.replies.filter((r) => mark.ids.includes(r.id))}
+        rippleAuthor={block.author_id}
+        on={answered.handlers(block.id)}
+        onReplyAgain={canQuote(block.id) && again ? () => startQuote(block.id, again) : null}
+        onClose={closeQuote}
+      />
     );
   }
 
@@ -596,7 +649,13 @@ export function SplashPage({
   return (
     // At least the panel's height on a wide screen, so a short page's add
     // row sits at the foot with the room above it (H80, twelfth pass).
-    <div data-splash-page className="flex flex-1 flex-col bg-white pt-1 lg:min-h-full">
+    <div
+      ref={setPageRoot}
+      data-splash-page
+      className="flex flex-1 flex-col bg-white pt-1 lg:min-h-full"
+    >
+      <QuoteSelect root={pageRoot} canQuote={canQuote} onQuote={startQuote} />
+      {quotesOpen()}
       {/* The header in one line once its title is gone (H75). */}
       <CompactBar
         shown={compact}

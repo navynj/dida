@@ -37,6 +37,10 @@ export type ReplyRow = {
   former: boolean;
   /** The pool it was written in (0053); null for the record's owner from no pool. */
   thread_pool_id: string | null;
+  /** The words of the note it answers (H83, 0077); absent or null for the whole note. */
+  quote?: string | null;
+  /** Where those words stood in the note when it was written (0077). */
+  quote_at?: number | null;
 };
 
 /**

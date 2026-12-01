@@ -62,6 +62,7 @@ export const NEEDS_LOCAL_STACK = [
   'tests/media-discard-db.test.ts',
   'tests/media-sweep-db.test.ts',
   'tests/admin-analytics-db.test.ts',
+  'tests/reply-quotes-db.test.ts',
 ];
 
 /**

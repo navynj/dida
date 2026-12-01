@@ -922,3 +922,29 @@ body {
 [data-keyboard] .writing-field:focus-visible {
   outline: none;
 }
+
+/* Words a reply answers (H83): a faint wash of the accent and an underline,
+   so a marked passage reads as answered without reading as selected. Lit a
+   moment when a reply's "from" brings it into view, and while its replies
+   are open beside it. */
+.quote-mark {
+  color: inherit;
+  cursor: pointer;
+  border-radius: 2px;
+  background-color: color-mix(in srgb, var(--accent) 10%, transparent);
+  box-shadow: inset 0 -1.5px color-mix(in srgb, var(--accent) 55%, transparent);
+  transition: background-color 0.3s ease;
+}
+.quote-mark[data-flash],
+.quote-mark[aria-expanded='true'] {
+  background-color: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+/* A reply's "from": the quote's own rule at its left. */
+.quote-from {
+  border-left: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .quote-mark {
+    transition: none;
+  }
+}

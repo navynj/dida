@@ -9,6 +9,7 @@ import { getAuthUser } from '@/lib/queries/profile';
 import { pushAfter } from '@/lib/notifications/after';
 
 import { isOneEmoji, REPLY_MAX } from './model';
+import { QUOTE_MAX } from './quotes';
 
 /**
  * Reactions and replies (H25). Each is one call the database checks in full
@@ -63,7 +64,19 @@ export async function setReaction(input: z.input<typeof Reaction>): Promise<Acti
 
 const Body = z.string().trim().min(1, 'Write something first.').max(REPLY_MAX);
 
-const NewReply = z.object({ id: z.uuid(), rippleId: z.uuid(), body: Body, poolId: Pool });
+// The words of the note it answers (H83, 0077); the database checks they are the note's.
+const QuoteInput = z
+  .object({ text: z.string().min(1).max(QUOTE_MAX), at: z.number().int().min(0) })
+  .nullable()
+  .default(null);
+
+const NewReply = z.object({
+  id: z.uuid(),
+  rippleId: z.uuid(),
+  body: Body,
+  poolId: Pool,
+  quote: QuoteInput,
+});
 
 /** A reply, its id minted in the browser so the one on screen is the real one. */
 export async function addReply(input: z.input<typeof NewReply>): Promise<ActionOutcome> {
@@ -71,12 +84,22 @@ export async function addReply(input: z.input<typeof NewReply>): Promise<ActionO
   const parsed = NewReply.safeParse(input);
   if (!parsed.success) return refused(parsed.error.issues[0]?.message);
   const supabase = await createClient();
-  const { error } = await supabase.rpc('add_reply', {
-    p_ripple: parsed.data.rippleId,
-    p_body: parsed.data.body,
-    p_id: parsed.data.id,
-    p_pool: parsed.data.poolId as string,
-  });
+  const { quote } = parsed.data;
+  const { error } = quote
+    ? await supabase.rpc('add_quoted_reply', {
+        p_ripple: parsed.data.rippleId,
+        p_body: parsed.data.body,
+        p_id: parsed.data.id,
+        p_pool: parsed.data.poolId as string,
+        p_quote: quote.text,
+        p_quote_at: quote.at,
+      })
+    : await supabase.rpc('add_reply', {
+        p_ripple: parsed.data.rippleId,
+        p_body: parsed.data.body,
+        p_id: parsed.data.id,
+        p_pool: parsed.data.poolId as string,
+      });
   if (error) return refused(error.message);
   revalidate();
   return { ok: true };

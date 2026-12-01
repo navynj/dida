@@ -6,7 +6,9 @@ import { Avatar, PersonName } from '@/features/people/avatar';
 import { usePeople } from '@/features/people/people-provider';
 
 import { relativeTime, type ReplyRow } from './model';
+import { quoteLine, type Quote } from './quotes';
 import { ReplyInput } from './reply-input';
+import { QuoteFrom } from './quote-marks';
 import { ThreadLabel } from './thread-label';
 import { LinkedText } from '@/components/ui/linked-text';
 
@@ -14,8 +16,11 @@ import { LinkedText } from '@/components/ui/linked-text';
 const FACE_PX = 16;
 
 export type ReplyHandlers = {
-  /** A new reply; `pool` the thread it goes to, else the one the page writes in (H75, H). */
-  reply: (body: string, pool?: string | null) => void;
+  /**
+   * A new reply; `pool` the thread it goes to, else the one the page writes
+   * in (H75, H); `quote` the words of the note it answers (H83).
+   */
+  reply: (body: string, pool?: string | null, quote?: Quote | null) => void;
   edit: (id: string, body: string) => void;
   remove: (id: string) => void;
   hide: (id: string, hidden: boolean) => void;
@@ -33,11 +38,17 @@ export function ReplyList({
   rippleAuthor,
   on,
   label = null,
+  inQuote = false,
 }: {
   replies: ReplyRow[];
   rippleAuthor: string;
   on: ReplyHandlers;
   label?: string | null;
+  /**
+   * Read beside the marked words (H83): the words are right there, so no
+   * "from" line, and no `reply-<id>` anchor the run under the block holds.
+   */
+  inQuote?: boolean;
 }) {
   const { me } = usePeople();
   const [editing, setEditing] = useState<string | null>(null);
@@ -52,7 +63,7 @@ export function ReplyList({
       {replies.map((reply) => (
         <li
           key={reply.id}
-          id={`reply-${reply.id}`}
+          id={inQuote ? undefined : `reply-${reply.id}`}
           data-reply={reply.id}
           data-hidden={reply.hidden ? '' : undefined}
           className="grid gap-x-2"
@@ -73,6 +84,9 @@ export function ReplyList({
               {reply.edited_at ? <span data-reply-edited>· edited</span> : null}
               {reply.former ? <span data-reply-former>· Former member</span> : null}
             </p>
+            {reply.quote && !inQuote ? (
+              <QuoteFrom replyId={reply.id} rippleId={reply.ripple_id} quote={reply.quote} />
+            ) : null}
             {editing === reply.id ? (
               <ReplyInput
                 initial={reply.body ?? ''}
@@ -127,6 +141,42 @@ export function ReplyField({
     <div ref={field} data-reply-field>
       <ReplyInput
         label="Reply"
+        autoFocus
+        onSubmit={(body) => {
+          onSubmit(body);
+          onCancel();
+        }}
+        onCancel={onCancel}
+      />
+    </div>
+  );
+}
+
+/**
+ * The field a reply to selected words is written in (H83): the words above
+ * it, as the reply will show them, and an × that drops the reply.
+ */
+export function QuoteField({
+  quote,
+  onSubmit,
+  onCancel,
+}: {
+  quote: Quote;
+  onSubmit: (body: string) => void;
+  onCancel: () => void;
+}) {
+  const field = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    field.current?.scrollIntoView?.({ block: 'nearest' });
+  }, []);
+  return (
+    <div ref={field} data-quote-field className="flex flex-col gap-1.5">
+      <p className="quote-from flex min-w-0 items-baseline gap-1 py-0.5 pl-2 text-xs">
+        <span className="text-pool-500 shrink-0">from</span>
+        <span className="text-ink min-w-0 truncate">“{quoteLine(quote.text)}”</span>
+      </p>
+      <ReplyInput
+        label="Reply to these words"
         autoFocus
         onSubmit={(body) => {
           onSubmit(body);

@@ -1165,6 +1165,8 @@ export type Database = {
           hidden_at: string | null
           hidden_by: string | null
           id: string
+          quote: string | null
+          quote_at: number | null
           ripple_id: string
           thread_closed: boolean
           thread_pool_id: string | null
@@ -1177,6 +1179,8 @@ export type Database = {
           hidden_at?: string | null
           hidden_by?: string | null
           id?: string
+          quote?: string | null
+          quote_at?: number | null
           ripple_id: string
           thread_closed?: boolean
           thread_pool_id?: string | null
@@ -1189,6 +1193,8 @@ export type Database = {
           hidden_at?: string | null
           hidden_by?: string | null
           id?: string
+          quote?: string | null
+          quote_at?: number | null
           ripple_id?: string
           thread_closed?: boolean
           thread_pool_id?: string | null
@@ -1710,6 +1716,17 @@ export type Database = {
         Args: { p_everyone?: boolean; p_splash: string; p_users: string[] }
         Returns: undefined
       }
+      add_quoted_reply: {
+        Args: {
+          p_body: string
+          p_id: string
+          p_pool: string
+          p_quote: string
+          p_quote_at: number
+          p_ripple: string
+        }
+        Returns: string
+      }
       add_reply:
         | {
             Args: { p_body: string; p_id?: string; p_ripple: string }
@@ -2049,6 +2066,14 @@ export type Database = {
           id: string
           ripple_id: string
           thread_pool_id: string
+        }[]
+      }
+      ripple_reply_quotes_in: {
+        Args: { p_ripples: string[] }
+        Returns: {
+          id: string
+          quote: string
+          quote_at: number
         }[]
       }
       ripple_span: {

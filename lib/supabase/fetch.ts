@@ -37,6 +37,7 @@ export const READ_RPCS: ReadonlySet<string> = new Set([
   'my_thread_ripples',
   'placement_together',
   'ripple_replies_in',
+  'ripple_reply_quotes_in',
   'visible_avatars',
   'visible_pool_photos',
 ]);

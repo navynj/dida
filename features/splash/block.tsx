@@ -12,7 +12,8 @@ import type { IsoDate } from '@/lib/time';
 
 import { blockDay, isRange } from './block-day';
 import type { DateRange } from './summary';
-import { LinkedText } from '@/components/ui/linked-text';
+import { QuotedNote, quoteMarkAt } from '@/features/responses/quote-marks';
+import type { QuoteMark } from '@/features/responses/quotes';
 
 /** `Aug 17`, from an ISO date. */
 export function shortDay(date: IsoDate): string {
@@ -32,6 +33,9 @@ export function BlockView({
   timeZone,
   onEdit,
   clock = null,
+  marks = [],
+  openMark = null,
+  onOpenQuote,
 }: {
   block: RippleWithSplash;
   /** Its post's range: inside one, the block reads by its own day (0031). */
@@ -42,6 +46,12 @@ export function BlockView({
   onEdit?: () => void;
   /** In a pool (0013): when it was written, mine, and the author's when our zones differ. */
   clock?: { mine: string; theirs: string | null } | null;
+  /** The passages replies quote, marked in the note (H83). */
+  marks?: QuoteMark[];
+  /** The mark whose replies are open beside it (H83). */
+  openMark?: string | null;
+  /** A mark tapped: its replies, opened beside it (H83). */
+  onOpenQuote?: (ids: string[], mark: HTMLElement) => void;
 }) {
   const kind = rippleKind(block, timeZone);
   // The page draws each photo's display copy, by the URL this browser already holds.
@@ -84,8 +94,18 @@ export function BlockView({
       ) : null}
 
       {block.note ? (
-        <p data-block-body className="text-ink text-[15px]/[1.65] whitespace-pre-wrap">
-          <LinkedText text={block.note} />
+        // Its words can be selected, to reply to them (H83), even inside the edit button.
+        <p
+          data-block-body={block.id}
+          className="text-ink text-[15px]/[1.65] whitespace-pre-wrap select-text"
+        >
+          <QuotedNote
+            text={block.note}
+            marks={marks}
+            open={openMark}
+            onOpen={onOpenQuote}
+            focusable={!onEdit}
+          />
         </p>
       ) : null}
 
@@ -135,7 +155,14 @@ export function BlockView({
       <button
         type="button"
         data-block={block.id}
-        onClick={onEdit}
+        onClick={(event) => {
+          // A mark tapped opens its replies (H83); words being selected to
+          // quote are not a tap to edit.
+          const mark = quoteMarkAt(event.target);
+          if (mark && onOpenQuote) return onOpenQuote(mark.dataset.quoteIds!.split(' '), mark);
+          if (window.getSelection()?.toString().trim()) return;
+          onEdit();
+        }}
         aria-label="Edit this block"
         className="flex w-full flex-col items-start gap-2 text-left"
       >
