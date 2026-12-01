@@ -5,51 +5,57 @@ import { createPortal } from 'react-dom';
 
 import { markOf } from './quote-marks';
 import type { ReplyRow } from './model';
+import { ReplyInput } from './reply-input';
 import { ReplyList, type ReplyHandlers } from './reply-list';
 
-/** The card's width, and its distance from the words and the screen's edge. */
+/** The card's width, and its distance from the screen's edge. */
 const WIDTH_PX = 288;
-const GAP_PX = 12;
 const EDGE_PX = 8;
 
-type Place = { top: number; left: number; beside: boolean };
+type Place = { top: number; left: number };
 
 /**
- * Beside the note, to its right, where the screen has the room; else just
- * under the marked words, right-aligned to the note (H83).
+ * Just under the words, right-aligned to the note, on a phone and a wide
+ * screen alike (H83): a popover, never a column beside the page.
  */
 function placeOf(mark: HTMLElement): Place | null {
   const words = mark.getBoundingClientRect();
   if (words.bottom < 0 || words.top > window.innerHeight) return null;
   const note = (mark.closest('[data-block-entry]') ?? mark).getBoundingClientRect();
   const width = Math.min(WIDTH_PX, window.innerWidth - EDGE_PX * 2);
-  if (note.right + GAP_PX + width <= window.innerWidth - EDGE_PX) {
-    return { top: Math.max(words.top - 4, EDGE_PX), left: note.right + GAP_PX, beside: true };
-  }
   const left = Math.min(Math.max(note.right - width, EDGE_PX), window.innerWidth - width - EDGE_PX);
-  return { top: words.bottom + 6, left, beside: false };
+  return { top: words.bottom + 6, left };
 }
 
 /**
- * The replies on marked words (H83), opened from the mark: read where the
- * words are, without going down to the replies under the block. Escape, a
- * tap outside or the words leaving the screen closes it.
+ * Replies on words in a note (H83), where the words are: the replies on a
+ * mark, and the field a reply to them is written in, on one popover
+ * under them, so nothing is read or written down at the foot of the page.
+ *
+ * Read only, Escape, a tap outside or the words leaving the screen closes
+ * it. While writing, only Escape, Cancel or sending does: a draft is never
+ * lost to a stray tap or a scroll (the card waits off screen with the words).
  */
-export function QuoteReplies({
+export function QuoteCard({
   markId,
   replies,
   rippleAuthor,
   on,
-  onReplyAgain,
+  writing,
+  onWrite,
+  onSend,
   onClose,
 }: {
-  /** A reply the mark holds: the mark is found by it each time it moves. */
+  /** The mark it hangs from, found by a reply it holds (or `pending`) each time it moves. */
   markId: string;
   replies: ReplyRow[];
   rippleAuthor: string;
   on: ReplyHandlers;
-  /** Another reply to the same words, or null where this note takes none. */
-  onReplyAgain: (() => void) | null;
+  /** The field is open. */
+  writing: boolean;
+  /** Open the field (Reply on the card); null where this note takes no reply. */
+  onWrite: (() => void) | null;
+  onSend: (body: string) => void;
   onClose: () => void;
 }) {
   const card = useRef<HTMLDivElement>(null);
@@ -62,7 +68,7 @@ export function QuoteReplies({
       frame = requestAnimationFrame(() => {
         const mark = markOf(markId);
         const next = mark ? placeOf(mark) : null;
-        if (!next) onClose();
+        if (!next && !writing) onClose();
         else setPlace(next);
       });
     };
@@ -70,12 +76,17 @@ export function QuoteReplies({
     update();
     window.addEventListener('scroll', update, true);
     window.addEventListener('resize', update);
+    // The note reflowing (a photo loading above) moves the words with no scroll.
+    const grows = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
+    const entry = markOf(markId)?.closest('[data-block-entry]');
+    if (grows && entry) grows.observe(entry);
     return () => {
       cancelAnimationFrame(frame);
+      grows?.disconnect();
       window.removeEventListener('scroll', update, true);
       window.removeEventListener('resize', update);
     };
-  }, [markId, onClose]);
+  }, [markId, onClose, writing]);
 
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
@@ -86,6 +97,7 @@ export function QuoteReplies({
       markOf(markId)?.focus?.();
     };
     const outside = (event: PointerEvent) => {
+      if (writing) return;
       const target = event.target as Node | null;
       if (card.current?.contains(target)) return;
       // Another mark: the page opens that one instead.
@@ -98,21 +110,21 @@ export function QuoteReplies({
       document.removeEventListener('keydown', key, true);
       document.removeEventListener('pointerdown', outside, true);
     };
-  }, [markId, onClose]);
+  }, [markId, onClose, writing]);
 
-  // Every reply on these words gone (deleted, hidden from me): nothing to show.
+  // Read only and every reply on these words gone (deleted, hidden from me).
   useEffect(() => {
-    if (replies.length === 0) onClose();
-  }, [replies.length, onClose]);
+    if (!writing && replies.length === 0) onClose();
+  }, [writing, replies.length, onClose]);
 
-  if (!place || replies.length === 0 || typeof document === 'undefined') return null;
+  if (!place || (!writing && replies.length === 0) || typeof document === 'undefined') return null;
   return createPortal(
     <div
       ref={card}
       role="dialog"
-      aria-label="Replies on these words"
+      aria-label={writing ? 'Reply to these words' : 'Replies on these words'}
       data-quote-replies={markId}
-      data-placed={place.beside ? 'beside' : 'under'}
+      data-writing={writing ? '' : undefined}
       className="picker-surface fixed z-40 flex max-h-[min(24rem,60vh)] flex-col gap-2 overflow-y-auto overscroll-contain rounded-xl bg-white px-3 py-3 text-left shadow-lg"
       style={{
         top: place.top,
@@ -120,12 +132,18 @@ export function QuoteReplies({
         width: Math.min(WIDTH_PX, window.innerWidth - EDGE_PX * 2),
       }}
     >
-      <ReplyList replies={replies} rippleAuthor={rippleAuthor} on={on} inQuote />
-      {onReplyAgain ? (
+      {replies.length > 0 ? (
+        <ReplyList replies={replies} rippleAuthor={rippleAuthor} on={on} inQuote />
+      ) : null}
+      {writing ? (
+        <div data-quote-field>
+          <ReplyInput label="Reply to these words" autoFocus onSubmit={onSend} onCancel={onClose} />
+        </div>
+      ) : onWrite ? (
         <button
           type="button"
           data-quote-reply-again
-          onClick={onReplyAgain}
+          onClick={onWrite}
           className="text-pool-500 self-start pl-6 text-xs font-medium"
         >
           Reply

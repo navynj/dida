@@ -54,7 +54,7 @@ export function useRippleResponses(
   function handlers(rippleId: string): ReplyHandlers {
     return {
       reply: (body, to = pool, quote = null) => {
-        if (!me) return;
+        if (!me) return null;
         // Minted here, so the reply on screen is the row that lands.
         const id = crypto.randomUUID();
         const row: ReplyRow = {
@@ -74,6 +74,7 @@ export function useRippleResponses(
           (current) => replies(current, (rows) => [...rows, row]),
           () => addReply({ id, rippleId, body, poolId: to, quote }),
         );
+        return id;
       },
       edit: (id, body) =>
         change(

@@ -6,7 +6,7 @@ import { Avatar, PersonName } from '@/features/people/avatar';
 import { usePeople } from '@/features/people/people-provider';
 
 import { relativeTime, type ReplyRow } from './model';
-import { quoteLine, type Quote } from './quotes';
+import type { Quote } from './quotes';
 import { ReplyInput } from './reply-input';
 import { QuoteFrom } from './quote-marks';
 import { ThreadLabel } from './thread-label';
@@ -20,7 +20,7 @@ export type ReplyHandlers = {
    * A new reply; `pool` the thread it goes to, else the one the page writes
    * in (H75, H); `quote` the words of the note it answers (H83).
    */
-  reply: (body: string, pool?: string | null, quote?: Quote | null) => void;
+  reply: (body: string, pool?: string | null, quote?: Quote | null) => string | null;
   edit: (id: string, body: string) => void;
   remove: (id: string) => void;
   hide: (id: string, hidden: boolean) => void;
@@ -141,42 +141,6 @@ export function ReplyField({
     <div ref={field} data-reply-field>
       <ReplyInput
         label="Reply"
-        autoFocus
-        onSubmit={(body) => {
-          onSubmit(body);
-          onCancel();
-        }}
-        onCancel={onCancel}
-      />
-    </div>
-  );
-}
-
-/**
- * The field a reply to selected words is written in (H83): the words above
- * it, as the reply will show them, and an × that drops the reply.
- */
-export function QuoteField({
-  quote,
-  onSubmit,
-  onCancel,
-}: {
-  quote: Quote;
-  onSubmit: (body: string) => void;
-  onCancel: () => void;
-}) {
-  const field = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    field.current?.scrollIntoView?.({ block: 'nearest' });
-  }, []);
-  return (
-    <div ref={field} data-quote-field className="flex flex-col gap-1.5">
-      <p className="quote-from flex min-w-0 items-baseline gap-1 py-0.5 pl-2 text-xs">
-        <span className="text-pool-500 shrink-0">from</span>
-        <span className="text-ink min-w-0 truncate">“{quoteLine(quote.text)}”</span>
-      </p>
-      <ReplyInput
-        label="Reply to these words"
         autoFocus
         onSubmit={(body) => {
           onSubmit(body);

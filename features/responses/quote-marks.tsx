@@ -4,7 +4,7 @@ import type { MouseEvent, ReactNode } from 'react';
 
 import { LinkedText } from '@/components/ui/linked-text';
 
-import { markPieces, quoteLine, type QuoteMark } from './quotes';
+import { markPieces, PENDING_MARK, quoteLine, type QuoteMark } from './quotes';
 
 /** How long a mark stays lit once a "from" brings it into view. */
 const FLASH_MS = 1600;
@@ -81,8 +81,8 @@ export function QuotedNote({
       <mark
         key={at}
         data-quote-ids={piece.ids.join(' ')}
-        aria-label={`${piece.ids.length === 1 ? '1 reply' : `${piece.ids.length} replies`} on these words`}
-        aria-expanded={open === piece.ids[0]}
+        aria-label={replyCount(piece.ids)}
+        aria-expanded={open !== null && piece.ids.includes(open)}
         role={focusable ? 'button' : undefined}
         tabIndex={focusable ? 0 : undefined}
         className="quote-mark text-ink"
@@ -107,6 +107,13 @@ export function QuotedNote({
       <LinkedText key={at} text={piece.text} />
     ),
   );
+}
+
+/** What a mark says to a screen reader: its replies, not the words being replied to. */
+function replyCount(ids: string[]): string {
+  const sent = ids.filter((id) => id !== PENDING_MARK).length;
+  if (sent === 0) return 'Words you are replying to';
+  return `${sent === 1 ? '1 reply' : `${sent} replies`} on these words`;
 }
 
 /** The mark a tap landed on inside a block, if any. */

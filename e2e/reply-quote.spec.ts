@@ -10,7 +10,7 @@ config({ path: '.env.local', quiet: true });
  * Replying to words in a note (H83): select words, Reply, and the reply is
  * an ordinary reply under the block with "from" and the words above it; the
  * words are marked in the note; the "from" brings them back into view, and
- * a tap on the mark opens the replies beside them. Two throwaway people in
+ * a tap on the mark opens the replies under them. Two throwaway people in
  * one pool, against the local stack; both are removed after.
  */
 const admin = asAdmin();
@@ -144,18 +144,40 @@ test('a reply to selected words carries them, marks them, and finds them again',
   const note = page.locator('[data-block-body]:visible').first();
   await expect(note).toContainText(WORDS, { timeout: 90_000 });
 
-  // Words selected: a Reply under them, which opens the field with "from".
+  // Words selected: a Reply under them, which opens the field on a card at
+  // the words, not at the foot of the page: nothing scrolls.
   // Selected again until the page has hydrated and listens.
   const chip = page.locator('[data-quote-reply]');
   await expect(async () => {
     await selectWords(page, WORDS);
     await expect(chip).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 30_000 });
+  const scrolled = () =>
+    page.evaluate(() => document.querySelector('[data-sheet-body]')?.scrollTop ?? window.scrollY);
+  const before = await scrolled();
   await chip.click();
-  const field = page.locator('[data-quote-field]');
-  await expect(field).toContainText(`from“${WORDS}”`);
+  const card = page.locator('[data-quote-replies][data-writing]');
+  await expect(card).toBeVisible();
+  const field = card.locator('[data-quote-field]');
+  await expect(field.getByRole('textbox')).toBeFocused();
+  // The words being replied to are marked while the reply is written.
+  await expect(note.locator('mark[data-quote-ids~="pending"]')).toHaveText(WORDS);
+  expect(await scrolled()).toBe(before);
+  // A popover just under the words, on a phone and a wide screen alike.
+  const under = await card.evaluate((el) => {
+    const words = document
+      .querySelector('mark[data-quote-ids~="pending"]')!
+      .getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    return r.top >= words.bottom - 1 && r.top <= words.bottom + 24 && r.right <= innerWidth;
+  });
+  expect(under).toBe(true);
   await field.getByRole('textbox').fill(body);
   await field.getByRole('textbox').press('Enter');
+  // Sent: the card stays at the words, now holding the reply.
+  await expect(page.locator('[data-quote-replies]:not([data-writing])')).toContainText(body);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-quote-replies]')).toHaveCount(0);
 
   // An ordinary reply under the block, its words above it.
   const reply = page.locator('[data-reply]', { hasText: body });
@@ -182,29 +204,22 @@ test('a reply to selected words carries them, marks them, and finds them again',
   await expect(marked).toBeInViewport();
   await expect(marked).toHaveAttribute('data-flash', '');
 
-  // A tap on the mark: its replies beside the words, no trip down the page.
+  // A tap on the mark: its replies under the words, no trip down the page.
   await marked.click();
-  const beside = page.locator('[data-quote-replies]');
-  await expect(beside).toBeVisible();
-  await expect(beside).toContainText(body);
-  await expect(beside.locator('[data-quote-from]')).toHaveCount(0);
-  const placed = await beside.evaluate((card) => {
+  const popover = page.locator('[data-quote-replies]');
+  await expect(popover).toBeVisible();
+  await expect(popover).toContainText(body);
+  await expect(popover.locator('[data-quote-from]')).toHaveCount(0);
+  const placed = await popover.evaluate((card) => {
     const words = document
       .querySelector('[data-block-body] mark[data-quote-ids]')!
       .getBoundingClientRect();
     const r = card.getBoundingClientRect();
-    return {
-      placed: card.getAttribute('data-placed'),
-      right: r.right <= innerWidth,
-      under: r.top >= words.bottom - 1,
-      beside: r.left >= words.left,
-    };
+    return r.top >= words.bottom - 1 && r.right <= innerWidth;
   });
-  expect(placed.right).toBe(true);
-  if (placed.placed === 'under') expect(placed.under).toBe(true);
-  else expect(placed.beside).toBe(true);
+  expect(placed).toBe(true);
   await page.keyboard.press('Escape');
-  await expect(beside).toHaveCount(0);
+  await expect(popover).toHaveCount(0);
   // The page itself is still open: the Escape was the card's.
   await expect(page.locator('[data-splash-page]:visible').first()).toBeVisible();
 });

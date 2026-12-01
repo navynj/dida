@@ -6,6 +6,9 @@
  * edited after the reply keeps the mark wherever the words still are.
  */
 
+/** The mark of words just selected, a reply to them not yet sent (H83). */
+export const PENDING_MARK = 'pending';
+
 /** A quote's longest text (0077). */
 export const QUOTE_MAX = 280;
 

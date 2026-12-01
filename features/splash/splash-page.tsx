@@ -23,8 +23,8 @@ import { inThread, latestFromOthers, type RippleResponsesValue } from '@/feature
 import { RippleResponses, type ResponsesMode } from '@/features/responses/ripple-responses';
 import { isUnseen, rememberSeen, useSeenBefore } from '@/features/responses/seen';
 import { useOpenedAt, useRippleResponses } from '@/features/responses/use-ripple-responses';
-import { quotable, quoteMarks, type Quote } from '@/features/responses/quotes';
-import { QuoteReplies } from '@/features/responses/quote-replies';
+import { PENDING_MARK, quotable, quoteMarks, type Quote } from '@/features/responses/quotes';
+import { QuoteCard } from '@/features/responses/quote-replies';
 import { QuoteSelect } from '@/features/responses/quote-select';
 import { authorClock } from '@/features/pool/times';
 
@@ -254,26 +254,34 @@ export function SplashPage({
   }, [openedAt, openedRipple]);
   // A block being edited in place; a new one is written in the add row.
   const [editor, setEditor] = useState<EditorTarget | null>(null);
-  // Replies to words in a note (H83): the words being replied to, and the
-  // mark whose replies are open beside it (found by one reply it holds).
+  // Replies to words in a note (H83), on one card at the words: the mark
+  // it hangs from (found by a reply it holds, or `pending` for words just
+  // selected), and the words a reply is being written to, if one is.
   const [pageRoot, setPageRoot] = useState<HTMLDivElement | null>(null);
-  const [quoting, setQuoting] = useState<{ rippleId: string; quote: Quote } | null>(null);
-  const [openQuote, setOpenQuote] = useState<{ rippleId: string; markId: string } | null>(null);
-  const closeQuote = useCallback(() => setOpenQuote(null), []);
+  const [quoteCard, setQuoteCard] = useState<{
+    rippleId: string;
+    markId: string;
+    writing: Quote | null;
+  } | null>(null);
+  const closeQuote = useCallback(() => setQuoteCard(null), []);
   const lockedNow = page.lockedIds;
   const canQuote = useCallback(
     (rippleId: string) => respondable && !lockedNow.includes(rippleId),
     [respondable, lockedNow],
   );
-  const startQuote = useCallback((rippleId: string, quote: Quote) => {
-    setOpenQuote(null);
-    setQuoting({ rippleId, quote });
-  }, []);
+  // Words just selected: marked as pending, the field open beside them.
+  const startQuote = useCallback(
+    (rippleId: string, quote: Quote) =>
+      setQuoteCard({ rippleId, markId: PENDING_MARK, writing: quote }),
+    [],
+  );
   const marksOf = (block: RippleWithSplash) =>
-    quoteMarks(
-      block.note ?? '',
-      thread.replies.filter((r) => r.ripple_id === block.id),
-    );
+    quoteMarks(block.note ?? '', [
+      ...thread.replies.filter((r) => r.ripple_id === block.id),
+      ...(quoteCard?.rippleId === block.id && quoteCard.markId === PENDING_MARK && quoteCard.writing
+        ? [{ id: PENDING_MARK, quote: quoteCard.writing.text, quote_at: quoteCard.writing.at }]
+        : []),
+    ]);
   const showsBlock = (block: RippleWithSplash): boolean =>
     !block.thread_pool_id || shownPool === null || block.thread_pool_id === shownPool;
 
@@ -569,10 +577,14 @@ export function SplashPage({
               }
               timeZone={timeZone}
               marks={marksOf(block)}
-              openMark={openQuote?.rippleId === block.id ? openQuote.markId : null}
+              openMark={quoteCard?.rippleId === block.id ? quoteCard.markId : null}
               onOpenQuote={(ids) =>
-                setOpenQuote((open) =>
-                  open && ids.includes(open.markId) ? null : { rippleId: block.id, markId: ids[0] },
+                setQuoteCard((open) =>
+                  open && ids.includes(open.markId)
+                    ? open.writing
+                      ? open
+                      : null
+                    : { rippleId: block.id, markId: ids[0], writing: null },
                 )
               }
               onEdit={
@@ -595,8 +607,6 @@ export function SplashPage({
                 onReact={(emoji) => answered.react(block.id, emoji)}
                 on={answered.handlers(block.id)}
                 mode={responsesMode}
-                quoting={quoting?.rippleId === block.id ? quoting.quote : null}
-                onQuoteDone={() => setQuoting(null)}
               />
             </div>
           </>
@@ -605,22 +615,34 @@ export function SplashPage({
     );
   }
 
-  /** The replies on the open mark, beside its words (H83). */
+  /** The card at the words (H83): the mark's replies, and the field when writing. */
   function quotesOpen(): ReactNode {
-    if (!openQuote) return null;
-    const block = page.blocks.find((b) => b.id === openQuote.rippleId);
+    if (!quoteCard) return null;
+    const { rippleId, markId, writing } = quoteCard;
+    const block = page.blocks.find((b) => b.id === rippleId);
     if (!block?.author_id) return null;
-    const note = block.note ?? '';
-    const mark = marksOf(block).find((m) => m.ids.includes(openQuote.markId));
+    const mark = marksOf(block).find((m) => m.ids.includes(markId));
     if (!mark) return null;
-    const again = quotable(note, mark.start, mark.end);
+    const again = quotable(block.note ?? '', mark.start, mark.end);
+    const on = answered.handlers(block.id);
     return (
-      <QuoteReplies
-        markId={openQuote.markId}
+      <QuoteCard
+        markId={markId}
         replies={thread.replies.filter((r) => mark.ids.includes(r.id))}
         rippleAuthor={block.author_id}
-        on={answered.handlers(block.id)}
-        onReplyAgain={canQuote(block.id) && again ? () => startQuote(block.id, again) : null}
+        on={on}
+        writing={writing !== null}
+        onWrite={
+          canQuote(block.id) && again ? () => setQuoteCard({ ...quoteCard, writing: again }) : null
+        }
+        onSend={(body) => {
+          if (!writing) return;
+          // Written where the Reply under the block writes: to me alone on
+          // my record's All (H77), else the page's thread.
+          const id = on.reply(body, responsesMode.kind === 'all' ? null : undefined, writing);
+          // The card stays at the words, now on the reply just written.
+          setQuoteCard(id ? { rippleId, markId: id, writing: null } : null);
+        }}
         onClose={closeQuote}
       />
     );
