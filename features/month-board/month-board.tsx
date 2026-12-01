@@ -538,7 +538,8 @@ export function MonthBoard({
             const day = dayAt(event.clientX, event.clientY);
             if (day) onCompose(day);
           }}
-          className="relative min-h-full"
+          // With a mouse the water says it can be tapped (H84).
+          className={`relative min-h-full ${onCompose && !editMode && !editing?.activeId ? 'cursor-pointer' : ''}`}
           style={{
             width: `calc(100% + ${bleed.left + bleed.right}px)`,
             height: layout.height + bleed.top + bleed.bottom,
@@ -570,7 +571,8 @@ export function MonthBoard({
               <span
                 key={header.day}
                 data-board-header={header.day}
-                className="absolute flex flex-col items-center justify-start pt-2"
+                // A month's weekday heads no day: nothing to start there (H84).
+                className={`absolute flex flex-col items-center justify-start pt-2 ${span === 'month' ? 'cursor-default' : ''}`}
                 style={{
                   left: col * metrics.column,
                   width: metrics.column,

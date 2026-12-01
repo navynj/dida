@@ -86,6 +86,12 @@ test('a tap on a day’s empty water starts a page on that day', async ({ page, 
   await expect(async () => {
     const at = await emptyDay(page);
     day = at.day;
+    // With a mouse, the water says it can be tapped.
+    const cursor = await page.evaluate(
+      ({ x, y }) => getComputedStyle(document.elementFromPoint(x, y)!).cursor,
+      at,
+    );
+    expect(cursor).toBe('pointer');
     await page.mouse.click(at.x, at.y);
     await expect(date).toBeAttached({ timeout: 1_000 });
   }).toPass({ timeout: 60_000 });
