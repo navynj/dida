@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { DraftCategoryRow, frontFirst } from '@/features/home/draft-category-row';
+import { DraftCategoryRow } from '@/features/home/draft-category-row';
 import { PeopleProvider } from '@/features/people/people-provider';
 import type { Composer } from '@/features/splash-sheet/use-composer';
 
@@ -61,10 +61,10 @@ describe('the composer’s category row (H80, ninth pass)', () => {
     expect(container.querySelector('[aria-haspopup]')).toBeNull();
   });
 
-  it('fills the chosen chip and moves it to the front; a second tap lets go', () => {
+  it('fills the chosen chip where it stands; a second tap lets go', () => {
     const { container } = render(<Harness />);
     fireEvent.click(line(container).querySelector('[data-pick-category="c-food"]')!);
-    expect(names(container)).toEqual(['c-food', 'c-day', 'c-walk', 'c-film']);
+    expect(names(container)).toEqual(['c-day', 'c-walk', 'c-food', 'c-film']);
     const chosen = line(container).querySelector('[data-pick-category="c-food"]')!;
     expect(chosen.getAttribute('aria-pressed')).toBe('true');
     expect(chosen.className).toContain('bg-(--accent-fill)');
@@ -124,13 +124,13 @@ describe('the composer’s category row (H80, ninth pass)', () => {
     fireEvent.keyDown(getByLabelText('Search categories'), { key: 'Escape' });
     expect(container.querySelector('[data-category-search-field]')).toBeNull();
     expect(cardEscapes).toBe(0);
-    // Every chip again, the choice kept and first.
-    expect(names(container)).toEqual(['c-walk', 'c-day', 'c-food', 'c-film']);
+    // Every chip again, in their order, the choice kept where it stands (H85).
+    expect(names(container)).toEqual(['c-day', 'c-walk', 'c-food', 'c-film']);
     fireEvent.click(getByLabelText('Search categories'));
     fireEvent.change(getByLabelText('Search categories'), { target: { value: 'fi' } });
     fireEvent.click(container.querySelector('[data-category-search-close]')!);
     expect(container.querySelector('[data-category-search-field]')).toBeNull();
-    expect(names(container)).toEqual(['c-walk', 'c-day', 'c-food', 'c-film']);
+    expect(names(container)).toEqual(['c-day', 'c-walk', 'c-food', 'c-film']);
     expect(
       line(container).querySelector('[data-pick-category="c-walk"]')!.getAttribute('aria-pressed'),
     ).toBe('true');
@@ -169,19 +169,20 @@ describe('the composer’s category row (H80, ninth pass)', () => {
     expect(names(container)).toEqual(['pl-trips', 'pl-food']);
     expect(container.querySelector('[data-together]')).toBeNull();
     fireEvent.click(line(container).querySelector('[data-pick-category="pl-food"]')!);
-    expect(names(container)).toEqual(['pl-food', 'pl-trips']);
+    // Chosen, it stays where it stands (H85).
+    expect(names(container)).toEqual(['pl-trips', 'pl-food']);
     expect(container.querySelector('[data-together]')).not.toBeNull();
     // The lanes once, on the row: the picker under it shows no second set.
     expect(container.querySelectorAll('[data-pick-pool-lane]')).toHaveLength(0);
   });
 
-  it('puts the chosen one first, the rest in their order', () => {
-    expect(frontFirst(CATS, 'c-film').map((c) => c.id)).toEqual([
-      'c-film',
-      'c-day',
-      'c-walk',
-      'c-food',
-    ]);
-    expect(frontFirst(CATS, null)).toBe(CATS);
+  it('keeps every chip in its order when one is chosen (H85)', () => {
+    const { container } = render(<Harness />);
+    const before = names(container);
+    fireEvent.click(line(container).querySelector('[data-pick-category="c-film"]')!);
+    expect(names(container)).toEqual(before);
+    expect(
+      line(container).querySelector('[data-pick-category="c-film"]')!.getAttribute('aria-pressed'),
+    ).toBe('true');
   });
 });

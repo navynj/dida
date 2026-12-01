@@ -155,11 +155,10 @@ test('compose writes on the stack (wide) or the page sheet (phone); Save seats i
   await expect(chips).not.toContainText('Reading');
   await chips.getByRole('button', { name: /Walks/ }).click();
   await search.press('Escape');
-  // The search closed, the choice kept and first; the draft still open.
+  // The search closed, the choice kept where it stands (H85); the draft still open.
   await expect(search).toHaveCount(0);
   await expect(draft).toBeVisible();
-  await expect(chips.locator('[data-pick-category]').first()).toContainText('Walks');
-  await expect(chips.locator('[data-pick-category]').first()).toHaveAttribute(
+  await expect(chips.getByRole('button', { name: /Walks/ })).toHaveAttribute(
     'aria-pressed',
     'true',
   );

@@ -1508,15 +1508,22 @@ describe('the draft card (H80)', () => {
       expect(draft.querySelector('[data-draft-end]')).toBeNull();
       expect(draft.querySelector('[data-draft-date]')!.textContent).toBe('Sep 25 (FRI)');
       // The category: picked on the row itself, no popover; the choice
-      // moves to the front, filled.
+      // filled where it stands, the order unchanged (H85).
       const group = draft.querySelector('[data-category-line]')!;
       expect(group.className).not.toContain('flex-wrap');
       expect(group.className).toContain('overflow-x-auto');
+      const order = () =>
+        [...group.querySelectorAll('[data-pick-category]')].map((c) =>
+          c.getAttribute('data-pick-category'),
+        );
+      const before = order();
       const lane = LANES[1];
       fireEvent.click(group.querySelector(`[data-pick-category="${lane.id}"]`)!);
       expect(document.querySelector('[role="dialog"][aria-label="Category"]')).toBeNull();
-      expect(group.firstElementChild!.getAttribute('data-pick-category')).toBe(lane.id);
-      expect(group.firstElementChild!.getAttribute('aria-pressed')).toBe('true');
+      expect(order()).toEqual(before);
+      expect(
+        group.querySelector(`[data-pick-category="${lane.id}"]`)!.getAttribute('aria-pressed'),
+      ).toBe('true');
       // The ring sits on the draft's day.
       await ringed(container, id);
     } finally {

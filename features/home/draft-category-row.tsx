@@ -13,16 +13,11 @@ import type { Composer } from '@/features/splash-sheet/use-composer';
 
 type Lane = { id: string; icon: string | null; name: string };
 
-/** The chosen one first, the rest in the author's order (H80, ninth pass). */
-export function frontFirst<T extends { id: string }>(lanes: T[], selectedId: string | null): T[] {
-  const chosen = lanes.find((l) => l.id === selectedId);
-  return chosen ? [chosen, ...lanes.filter((l) => l !== chosen)] : lanes;
-}
-
 /**
  * The composer's category row (H80, ninth pass): the full width, a search
  * button at the left, then every category on one line that scrolls
- * sideways, grey with the chosen one filled and first. A fade at the right
+ * sideways in the author's order, grey with the chosen one filled where it
+ * stands (H85: never moved to the front). A fade at the right
  * edge says more are off-screen. The search button turns the row into a
  * field in place that filters the chips on the same line; × or Escape
  * closes it and keeps the choice. No popover, no sheet. From a pool, its
@@ -46,9 +41,7 @@ export function DraftCategoryRow({
   const lanes: Lane[] = pool ? pool.lanes : categories;
   const selectedId = pool ? (c.pick?.poolLaneId ?? null) : c.laneId;
   const needle = query.trim().toLowerCase();
-  const shown = frontFirst(lanes, selectedId).filter(
-    (l) => !searching || l.name.toLowerCase().includes(needle),
-  );
+  const shown = lanes.filter((l) => !searching || l.name.toLowerCase().includes(needle));
 
   // Together's state, as the pool's picker reads it, for a lane chosen here.
   const others = pool ? pool.members.filter((m) => m.id !== me).map((m) => m.id) : [];
@@ -93,10 +86,14 @@ export function DraftCategoryRow({
     };
   }, [shown.length, searching, selectedId]);
 
-  // Back to the line's start when the choice moves to the front.
+  // The chosen chip stays where it is (H85); brought into view if it lies
+  // past an edge (chosen with the search, the line scrolled away).
   useEffect(() => {
-    line.current?.scrollTo?.({ left: 0 });
-  }, [selectedId]);
+    if (!selectedId) return;
+    line.current
+      ?.querySelector(`[data-pick-category="${CSS.escape(selectedId)}"]`)
+      ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [selectedId, searching]);
 
   return (
     <div className="flex shrink-0 flex-col gap-2 px-5 pt-2">
