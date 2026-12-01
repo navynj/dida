@@ -160,7 +160,16 @@ export function BlockView({
           // quote are not a tap to edit.
           const mark = quoteMarkAt(event.target);
           if (mark && onOpenQuote) return onOpenQuote(mark.dataset.quoteIds!.split(' '), mark);
-          if (window.getSelection()?.toString().trim()) return;
+          const selection = window.getSelection();
+          const button = event.currentTarget;
+          if (
+            selection &&
+            !selection.isCollapsed &&
+            selection.toString().trim() &&
+            selection.anchorNode &&
+            button.contains(selection.anchorNode)
+          )
+            return;
           onEdit();
         }}
         aria-label="Edit this block"
