@@ -9,7 +9,7 @@ import {
   MediaPreviews,
   useMediaAttach,
 } from '@/features/input-sheet/media-field';
-import type { MediaMeta } from '@/lib/ripple-media';
+import type { MediaMeta } from '@/lib/note-media';
 import type { NoteWithPage } from '@/lib/queries/notes';
 import type { IsoDate } from '@/lib/time';
 

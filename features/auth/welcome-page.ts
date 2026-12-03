@@ -1,6 +1,6 @@
 import type { DuringClient } from '@/lib/queries/profile';
 import { reportFailure } from '@/lib/report-failure';
-import { APP_ASSET_PREFIX } from '@/lib/ripple-media';
+import { APP_ASSET_PREFIX } from '@/lib/note-media';
 import { todayIn } from '@/lib/time';
 
 /** The welcome page's words, icon and photo (H58). */

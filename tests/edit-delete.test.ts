@@ -18,7 +18,7 @@ import { asAdmin, asUser } from './as-user';
 
 const DAY = '2027-07-08';
 const FOCUS = '0d000000-0000-0000-0000-0000000000d1';
-const BUCKET = 'ripple-media';
+const BUCKET = 'note-media';
 
 let author: string;
 let other: string;

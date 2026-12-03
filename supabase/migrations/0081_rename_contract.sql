@@ -1,10 +1,10 @@
 -- 0081: the schema takes the plain names, release 2 of 2 (the contract).
 --
--- NOT A MIGRATION YET. This file waits outside supabase/migrations until
--- the app on the new names (the release that carries 0079 and 0080) is deployed to
--- production. Then it moves to supabase/migrations/0081_rename_contract.sql
--- in a release of its own (CLAUDE.md, Data is real 5: contract in a later
--- release, never with the code that stops using the old objects).
+-- It waited in supabase/contract until the app on the new names (the
+-- release that carried 0079 and 0080) was deployed to production, which
+-- it was by 2026-12-03; it ships in the release after (CLAUDE.md, Data is
+-- real 5: contract in a later release, never with the code that stops
+-- using the old objects).
 --
 -- It drops only what 0079's compatibility block made for the app 0079
 -- replaced: the functions under their old names, the overloads that carry

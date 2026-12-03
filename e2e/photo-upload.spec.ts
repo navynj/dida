@@ -68,9 +68,9 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   if (user) {
-    const { data } = await admin.storage.from('ripple-media').list(user); // storage-boundary: allow
+    const { data } = await admin.storage.from('note-media').list(user); // storage-boundary: allow
     const paths = (data ?? []).map((o) => `${user}/${o.name}`);
-    if (paths.length) await admin.storage.from('ripple-media').remove(paths); // storage-boundary: allow
+    if (paths.length) await admin.storage.from('note-media').remove(paths); // storage-boundary: allow
   }
   if (pageId) await admin.from('pages').delete().eq('id', pageId);
   if (user) await admin.auth.admin.deleteUser(user);
@@ -136,7 +136,7 @@ test('a picked photo goes up ready, with its display copy, thumbnail and size, a
   expect(puts).toEqual(['image/webp', 'image/webp', 'image/webp']);
 
   // All three objects are there.
-  const { data: objects } = await admin.storage.from('ripple-media').list(user); // storage-boundary: allow
+  const { data: objects } = await admin.storage.from('note-media').list(user); // storage-boundary: allow
   expect((objects ?? []).map((o) => `${user}/${o.name}`).sort()).toEqual(
     [path, path.replace(/\.webp$/, '.d.webp'), path.replace(/\.webp$/, '.t.webp')].sort(),
   );

@@ -35,7 +35,7 @@ content='pages|notes|note_replies|note_reactions|note_audience|page_placements|p
 hits="$(grep -rnE "['\"\`](${content})['\"\`]" "${dirs[@]}" || true)"
 [ -z "$hits" ] || report "Dashboard code names a table:" "$hits"
 
-hits="$(grep -rnE "from '@/(lib/queries|lib/supabase/client|lib/storage|lib/avatars|lib/media|lib/ripple-media)" "${dirs[@]}" || true)
+hits="$(grep -rnE "from '@/(lib/queries|lib/supabase/client|lib/storage|lib/avatars|lib/media|lib/note-media)" "${dirs[@]}" || true)
 $(grep -rnE "from '@/features/" "${dirs[@]}" | grep -v "from '@/features/admin/" || true)"
 hits="$(printf '%s\n' "$hits" | sed '/^$/d')"
 [ -z "$hits" ] || report "Dashboard code imports a content reader:" "$hits"

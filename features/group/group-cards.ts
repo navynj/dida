@@ -1,5 +1,5 @@
 import { byNewest, placeCard, type Card, type GridColumn } from '@/features/home/grid';
-import { noteMedia } from '@/lib/ripple-media';
+import { noteMedia } from '@/lib/note-media';
 import { declaredRange, orderBlocks } from '@/features/page/block-day';
 import { summarizePage, type PageSummary } from '@/features/page/summary';
 import type { GroupNote, GroupView } from '@/lib/queries/groups';

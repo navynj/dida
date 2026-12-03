@@ -26,7 +26,7 @@ vi.mock('@/lib/supabase/server', async () => {
 
 import { discardMediaUploads } from '@/features/input-sheet/upload-actions';
 
-const BUCKET = 'ripple-media';
+const BUCKET = 'note-media';
 let ana: string;
 let ben: string;
 let page: string;

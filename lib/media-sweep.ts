@@ -64,7 +64,8 @@ export function photoOf(path: string): string {
   return path.replace(/\.(d|t)(\.[^./]+)$/, '$2');
 }
 
-async function namedPaths(db: ServiceClient): Promise<Record<Bucket, Set<string>>> {
+/** Every object a row names, per bucket (the bucket move reads it too, scripts/move-buckets.mjs). */
+export async function namedPaths(db: ServiceClient): Promise<Record<Bucket, Set<string>>> {
   const [notes, profiles, groups] = await Promise.all([
     allValues(db, (from, to) =>
       db.from('notes').select('media').filter('media', 'neq', '{}').order('id').range(from, to),
@@ -87,9 +88,9 @@ async function namedPaths(db: ServiceClient): Promise<Record<Bucket, Set<string>
     ),
   ]);
   return {
-    'ripple-media': new Set(notes.flatMap((row) => row.media)),
+    'note-media': new Set(notes.flatMap((row) => row.media)),
     avatars: new Set(profiles.map((row) => row.avatar_path!)),
-    'pool-photos': new Set(groups.map((row) => row.photo_path!)),
+    'group-photos': new Set(groups.map((row) => row.photo_path!)),
   };
 }
 
@@ -120,7 +121,7 @@ export async function sweepMedia({
 }): Promise<SweepReport> {
   const named = await namedPaths(db);
   const buckets = {} as Record<Bucket, SweepCount>;
-  for (const bucket of ['ripple-media', 'avatars', 'pool-photos'] as const) {
+  for (const bucket of ['note-media', 'avatars', 'group-photos'] as const) {
     const stored = (await listAll(storage, bucket)).filter((object) => scope(bucket, object.path));
     const unnamed = stored.filter((object) => !named[bucket].has(photoOf(object.path)));
     const orphans = unnamed.filter((object) => isOld(object, now));

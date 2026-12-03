@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { getAuthUser } from '@/lib/queries/profile';
 import { reported } from '@/lib/report-failure';
-import { MediaMetaInput, mediaMetaFor } from '@/lib/ripple-media';
+import { MediaMetaInput, mediaMetaFor } from '@/lib/note-media';
 import { pagePath } from '@/lib/routes';
 
 /**

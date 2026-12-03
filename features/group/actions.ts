@@ -6,7 +6,7 @@ import { z } from 'zod';
 import type { Database } from '@/lib/database.types';
 import { removeNoteMedia } from '@/lib/media';
 import { GROUP_PHOTO_BUCKET } from '@/lib/group-photo-bucket';
-import { MediaMetaInput, mediaMetaFor } from '@/lib/ripple-media';
+import { MediaMetaInput, mediaMetaFor } from '@/lib/note-media';
 import { storage, type SignedUpload } from '@/lib/storage';
 import { createClient } from '@/lib/supabase/server';
 import { getAuthUser } from '@/lib/queries/profile';

@@ -6,7 +6,7 @@ import { X } from 'lucide-react';
 import { compressImage, type Compressed } from '@/lib/compress-image';
 import type { MediaType } from '@/lib/media-bucket';
 import { reportFailure } from '@/lib/report-failure';
-import type { MediaMeta, MediaMetaEntry } from '@/lib/ripple-media';
+import type { MediaMeta, MediaMetaEntry } from '@/lib/note-media';
 import { putSigned } from '@/lib/storage/upload';
 
 import { QuietAffordance } from './annotation-control';

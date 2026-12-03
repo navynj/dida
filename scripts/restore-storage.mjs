@@ -17,7 +17,7 @@ import { join, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 
 import { createStorage } from '../lib/storage/backend.ts';
-import { BUCKETS } from '../lib/storage/types.ts';
+import { STORED_BUCKETS as BUCKETS } from '../lib/storage/types.ts';
 
 const [dirArg, bucket] = process.argv.slice(2);
 const overwrite = process.argv.includes('--overwrite');

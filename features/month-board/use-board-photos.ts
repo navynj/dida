@@ -10,7 +10,7 @@ import {
   requestMediaUrls,
   subscribeMediaUrls,
 } from '@/lib/media-url-cache';
-import { appAssetUrl, isAppAsset, isVideoPath, videoIdOf } from '@/lib/ripple-media';
+import { appAssetUrl, isAppAsset, isVideoPath, videoIdOf } from '@/lib/note-media';
 import { thumbnailUrl } from '@/lib/youtube';
 
 import type { BoardPiece } from './layout';

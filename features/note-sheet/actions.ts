@@ -8,7 +8,7 @@ import { removeNoteMedia } from '@/lib/media';
 import { createClient } from '@/lib/supabase/server';
 import { getAuthUser } from '@/lib/queries/profile';
 import { reported } from '@/lib/report-failure';
-import { MediaMetaInput, mediaMetaFor, mediaMetaOf } from '@/lib/ripple-media';
+import { MediaMetaInput, mediaMetaFor, mediaMetaOf } from '@/lib/note-media';
 import { pagePath } from '@/lib/routes';
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;

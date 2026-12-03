@@ -27,7 +27,7 @@ export const CONTENT_TYPES = {
   avif: 'image/avif',
 };
 
-/** Where a copy lives beside its photo: `.d` or `.t` before the extension (lib/ripple-media.ts). */
+/** Where a copy lives beside its photo: `.d` or `.t` before the extension (lib/note-media.ts). */
 export function copyPathOf(path, mark) {
   const slash = path.lastIndexOf('/');
   const dot = path.lastIndexOf('.');

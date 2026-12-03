@@ -51,7 +51,7 @@ describe('the storage boundary', () => {
 
   it('would catch a direct call', () => {
     expect(CALL.test("const { data } = await supabase.storage.from('avatars')")).toBe(true);
-    expect(CALL.test('await fetch(`${url}/storage/v1/object/ripple-media/x`)')).toBe(true);
+    expect(CALL.test('await fetch(`${url}/storage/v1/object/note-media/x`)')).toBe(true);
     expect(CALL.test("import { storage } from '@/lib/storage';")).toBe(false);
   });
 });

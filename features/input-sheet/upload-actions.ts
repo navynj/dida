@@ -6,7 +6,7 @@ import { z } from 'zod';
 import type { Database } from '@/lib/database.types';
 import { supabaseServiceRoleKey, supabaseUrl } from '@/lib/env';
 import { MEDIA_BUCKET, MEDIA_EXTENSIONS, mediaKey, type MediaType } from '@/lib/media-bucket';
-import { displayPathOf, thumbPathOf } from '@/lib/ripple-media';
+import { displayPathOf, thumbPathOf } from '@/lib/note-media';
 import { storage, type SignedUpload } from '@/lib/storage';
 import { createClient } from '@/lib/supabase/server';
 import { getAuthUser } from '@/lib/queries/profile';

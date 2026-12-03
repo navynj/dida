@@ -408,7 +408,7 @@ export function GroupGround({
             <BoardFrame>
               <MonthBoard
                 onCompose={composeHere}
-                spanScope={`pool.${groupId}`}
+                spanScope={`group.${groupId}`}
                 cards={boardCards}
                 month={boardMonth}
                 onMonth={setBoardMonth}
@@ -541,7 +541,7 @@ export function GroupGround({
           categories={categoryNames}
           view={shareView}
           groupName={view.group.name}
-          spanScope={`pool.${groupId}`}
+          spanScope={`group.${groupId}`}
           onClose={() => setSheet(null)}
         />
       ) : null}

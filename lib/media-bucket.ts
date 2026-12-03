@@ -1,5 +1,5 @@
 /** Shared with the browser, which uploads into it through URLs the server signs. */
-export const MEDIA_BUCKET = 'ripple-media';
+export const MEDIA_BUCKET = 'note-media';
 
 /** The type's extension, for a key that is never the file's own name. */
 export const MEDIA_EXTENSIONS = {

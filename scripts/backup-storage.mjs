@@ -23,7 +23,7 @@ import { copyFile, link, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 
 import { createStorage, listAll } from '../lib/storage/backend.ts';
-import { BUCKETS } from '../lib/storage/types.ts';
+import { STORED_BUCKETS as BUCKETS } from '../lib/storage/types.ts';
 
 const PARALLEL = 4;
 
