@@ -35,15 +35,15 @@ afterAll(async () => {
 });
 
 afterEach(async () => {
-  await asAdmin().from('splashes').delete().eq('owner_id', author);
-  await asAdmin().from('ripples').delete().eq('author_id', author);
+  await asAdmin().from('pages').delete().eq('owner_id', author);
+  await asAdmin().from('notes').delete().eq('author_id', author);
 });
 
-async function board(over: { declared_lane_id?: string; declared_start?: string } = {}) {
+async function board(over: { declared_category_id?: string; declared_start?: string } = {}) {
   const { data, error } = await asUser(author)
-    .from('splashes')
+    .from('pages')
     // A personal post owns its lane (H24).
-    .insert({ owner_id: author, title: 'Whistler', declared_lane_id: PLACE, ...over })
+    .insert({ owner_id: author, title: 'Whistler', declared_category_id: PLACE, ...over })
     .select('id')
     .single();
   expect(error).toBeNull();
@@ -52,8 +52,8 @@ async function board(over: { declared_lane_id?: string; declared_start?: string 
 
 async function fragment(splashId: string) {
   const { data, error } = await asUser(author)
-    .from('ripples')
-    .insert({ author_id: author, note: 'fixture', splash_id: splashId })
+    .from('notes')
+    .insert({ author_id: author, body: 'fixture', page_id: splashId })
     .select('id')
     .single();
   expect(error).toBeNull();
@@ -64,15 +64,15 @@ describe('a splash belongs to its owner', () => {
   it('is created, read back and updated by its owner', async () => {
     const id = await board({ declared_start: '2027-03-04' });
 
-    const { data } = await asUser(author).from('splashes').select('*').eq('id', id).single();
+    const { data } = await asUser(author).from('pages').select('*').eq('id', id).single();
     expect(data?.title).toBe('Whistler');
     expect(data?.declared_start).toBe('2027-03-04');
-    expect(data?.declared_lane_id).toBe(PLACE);
+    expect(data?.declared_category_id).toBe(PLACE);
     expect(data?.pinned_at).toBeNull();
     expect(data?.session_id).toBeNull();
 
     const { error } = await asUser(author)
-      .from('splashes')
+      .from('pages')
       .update({ title: 'Whistler, two nights' })
       .eq('id', id);
     expect(error).toBeNull();
@@ -80,26 +80,26 @@ describe('a splash belongs to its owner', () => {
 
   it('is invisible to anyone else, linked or not', async () => {
     const id = await board();
-    const { data } = await asUser(MINA).from('splashes').select('id').eq('id', id);
+    const { data } = await asUser(MINA).from('pages').select('id').eq('id', id);
     expect(data).toEqual([]);
   });
 
   it('cannot be created for someone else', async () => {
     const { error } = await asUser(MINA)
-      .from('splashes')
+      .from('pages')
       .insert({ owner_id: author, title: 'not mine' });
     expect(error).not.toBeNull();
   });
 
   it('refuses a declared range that ends before it starts', async () => {
-    const { error } = await asUser(author).from('splashes').insert({
+    const { error } = await asUser(author).from('pages').insert({
       owner_id: author,
       title: 'x',
-      declared_lane_id: PLACE,
+      declared_category_id: PLACE,
       declared_start: '2027-03-04',
       declared_end: '2027-03-01',
     });
-    expect(error?.message).toMatch(/splashes_declared_range/);
+    expect(error?.message).toMatch(/pages_declared_range/);
   });
 });
 
@@ -109,31 +109,31 @@ describe('deleting a post deletes its blocks (H21)', () => {
     const a = await fragment(id);
     const b = await fragment(id);
 
-    const { error } = await asUser(author).from('splashes').delete().eq('id', id);
+    const { error } = await asUser(author).from('pages').delete().eq('id', id);
     expect(error).toBeNull();
 
-    const { data } = await asUser(author).from('ripples').select('id').in('id', [a, b]);
+    const { data } = await asUser(author).from('notes').select('id').in('id', [a, b]);
     expect(data).toEqual([]);
   });
 
   it('declares one lane, and may be pinned', async () => {
-    const id = await board({ declared_lane_id: PLACE });
+    const id = await board({ declared_category_id: PLACE });
     const { error } = await asUser(author)
-      .from('splashes')
+      .from('pages')
       .update({ pinned_at: new Date().toISOString() })
       .eq('id', id);
     expect(error).toBeNull();
-    const { data } = await asUser(author).from('splashes').select('*').eq('id', id).single();
-    expect(data?.declared_lane_id).toBe(PLACE);
+    const { data } = await asUser(author).from('pages').select('*').eq('id', id).single();
+    expect(data?.declared_category_id).toBe(PLACE);
     expect(data?.pinned_at).not.toBeNull();
   });
 
   it('deleting a fragment leaves the board alone', async () => {
     const id = await board();
     const a = await fragment(id);
-    await asUser(author).from('ripples').delete().eq('id', a);
+    await asUser(author).from('notes').delete().eq('id', a);
 
-    const { data } = await asUser(author).from('splashes').select('id').eq('id', id);
+    const { data } = await asUser(author).from('pages').select('id').eq('id', id);
     expect(data).toHaveLength(1);
   });
 });

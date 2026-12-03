@@ -35,14 +35,14 @@ export type DeletionPreview = {
 
 const Preview = z.object({
   records: z.number(),
-  ripples: z.number(),
+  notes: z.number(),
   replies: z.number(),
   reactions: z.number(),
   photos: z.number(),
-  lanes: z.number(),
-  pools: z.array(
+  categories: z.number(),
+  groups: z.array(
     z.object({
-      pool_id: z.string(),
+      group_id: z.string(),
       name: z.string(),
       heir_id: z.string().nullable(),
       heir_name: z.string().nullable(),
@@ -68,13 +68,13 @@ export async function previewAccountDeletion(): Promise<
     preview: {
       recent: signedInRecently(claims?.claims),
       records: p.records,
-      ripples: p.ripples,
+      ripples: p.notes,
       replies: p.replies,
       reactions: p.reactions,
       photos: p.photos,
-      lanes: p.lanes,
-      pools: p.pools.map((pool) => ({
-        poolId: pool.pool_id,
+      lanes: p.categories,
+      pools: p.groups.map((pool) => ({
+        poolId: pool.group_id,
         name: pool.name,
         heirId: pool.heir_id,
         heirName: pool.heir_name,

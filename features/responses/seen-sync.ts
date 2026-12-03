@@ -27,7 +27,7 @@ function send(splashes: string[], pools: string[], read: boolean): void {
   if (splashes.length === 0 && pools.length === 0) return;
   try {
     void createClient()
-      .rpc('mark_seen', { p_splashes: splashes, p_pools: pools, p_read: read })
+      .rpc('mark_seen', { p_pages: splashes, p_groups: pools, p_read: read })
       .then(
         ({ data, error }) => {
           if (error || typeof data !== 'number') return;

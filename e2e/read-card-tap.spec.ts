@@ -53,13 +53,13 @@ test.beforeAll(async () => {
     ['far', 10],
   ] as const) {
     const post = await admin
-      .from('splashes')
+      .from('pages')
       .insert({
         owner_id: user,
         created_by: user,
         title: name,
         declared_start: daysAgo(back),
-        declared_lane_id: lane.data.id,
+        declared_category_id: lane.data.id,
       })
       .select('id')
       .single();
@@ -83,7 +83,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  if (user) await admin.from('splashes').delete().eq('owner_id', user);
+  if (user) await admin.from('pages').delete().eq('owner_id', user);
   if (user) await admin.auth.admin.deleteUser(user);
 });
 

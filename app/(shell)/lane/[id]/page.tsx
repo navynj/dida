@@ -53,9 +53,7 @@ export default async function LaneRoute({ params, searchParams }: PageProps<'/la
   // lane (H45) — as on Home, never by a ripple's own lane.
   const mineIds = new Set(mine.map((s) => s.id));
   const joints = await getJointSplashes(supabase, [
-    ...new Set(
-      ripples.flatMap((r) => (r.splash_id && !mineIds.has(r.splash_id) ? [r.splash_id] : [])),
-    ),
+    ...new Set(ripples.flatMap((r) => (r.page_id && !mineIds.has(r.page_id) ? [r.page_id] : []))),
   ]);
   const jointOf = new Map(joints.map((j) => [j.id, j]));
   const together = await getJointTogether(
@@ -88,14 +86,14 @@ export default async function LaneRoute({ params, searchParams }: PageProps<'/la
   const rangeOf = new Map([...mine, ...joints].map((s) => [s.id, declaredRange(s)]));
   const byKey = new Map<string, typeof ripples>();
   for (const ripple of ripples) {
-    const key = ripple.splash_id ?? ripple.id;
+    const key = ripple.page_id ?? ripple.id;
     byKey.set(key, [...(byKey.get(key) ?? []), ripple]);
   }
   const inOrder = [...byKey].flatMap(([key, rows]) => orderBlocks(rows, rangeOf.get(key) ?? null));
   for (const ripple of inOrder) {
-    if (!ripple.note && ripple.media.length === 0) continue;
-    const key = ripple.splash_id ?? ripple.id;
-    const entry = { id: ripple.id, note: ripple.note ?? '', createdAt: ripple.created_at };
+    if (!ripple.body && ripple.media.length === 0) continue;
+    const key = ripple.page_id ?? ripple.id;
+    const entry = { id: ripple.id, note: ripple.body ?? '', createdAt: ripple.created_at };
     const list = threads.get(key);
     if (list) list.push(entry);
     else threads.set(key, [entry]);
@@ -108,7 +106,7 @@ export default async function LaneRoute({ params, searchParams }: PageProps<'/la
       const joint = jointOf.get(summary.id);
       // A pool switched off my Home (0039) stays off its lanes too.
       const off = new Set(pools.filter((p) => !p.onHome).map((p) => p.id));
-      if (joint) return !off.has(joint.pool_id!) && filings[joint.id] === id;
+      if (joint) return !off.has(joint.group_id!) && filings[joint.id] === id;
       if (summary.ownPoolId) return !off.has(summary.ownPoolId) && filings[summary.id] === id;
       return cardLane(summary) === id;
     })
@@ -133,8 +131,8 @@ export default async function LaneRoute({ params, searchParams }: PageProps<'/la
         return withPoolBadge(
           { ...card, together: filled },
           {
-            poolId: joint.pool_id!,
-            poolName: poolName.get(joint.pool_id!) ?? null,
+            poolId: joint.group_id!,
+            poolName: poolName.get(joint.group_id!) ?? null,
             linkedLane: id,
             poolLane: null,
           },
@@ -155,7 +153,7 @@ export default async function LaneRoute({ params, searchParams }: PageProps<'/la
       supabase,
       profile.id,
       ripples.flatMap((r) =>
-        r.splash_id && shared.has(r.splash_id) ? [{ id: r.id, splashKey: r.splash_id }] : [],
+        r.page_id && shared.has(r.page_id) ? [{ id: r.id, splashKey: r.page_id }] : [],
       ),
     ),
   ]);

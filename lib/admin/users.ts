@@ -24,9 +24,9 @@ export type RecordSplit = { total: number; home: number; onePool: number; manyPo
 export function recordSplit(records: UserRecordRow[]): RecordSplit {
   return {
     total: records.length,
-    home: records.filter((r) => r.is_home && r.pool_count === 0).length,
-    onePool: records.filter((r) => r.pool_count === 1).length,
-    manyPools: records.filter((r) => r.pool_count >= 2).length,
+    home: records.filter((r) => r.is_home && r.group_count === 0).length,
+    onePool: records.filter((r) => r.group_count === 1).length,
+    manyPools: records.filter((r) => r.group_count >= 2).length,
   };
 }
 
@@ -175,15 +175,15 @@ export function userPoolRows(
     .filter((m) => m.joined_at)
     .sort((a, b) => a.joined_at!.localeCompare(b.joined_at!))
     .map((m) => {
-      const here = events.filter((e) => e.pool_id === m.pool_id);
+      const here = events.filter((e) => e.group_id === m.group_id);
       const counts = Object.fromEntries(WRITE_KINDS.map((k) => [k, 0])) as Record<
         WriteKind,
         number
       >;
       for (const e of here) if (e.kind in counts) counts[e.kind as WriteKind] += 1;
       return {
-        poolId: m.pool_id,
-        name: poolNames.get(m.pool_id) ?? m.pool_id,
+        poolId: m.group_id,
+        name: poolNames.get(m.group_id) ?? m.group_id,
         joinedAt: m.joined_at!,
         leftAt: m.left_at,
         lastWrite: latest(here.map((e) => ms(e.at))),

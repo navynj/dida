@@ -85,7 +85,7 @@ export function ReplyList({
               {reply.former ? <span data-reply-former>· Former member</span> : null}
             </p>
             {reply.quote && !inQuote ? (
-              <QuoteFrom replyId={reply.id} rippleId={reply.ripple_id} quote={reply.quote} />
+              <QuoteFrom replyId={reply.id} rippleId={reply.note_id} quote={reply.quote} />
             ) : null}
             {editing === reply.id ? (
               <ReplyInput

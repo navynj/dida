@@ -99,7 +99,7 @@ export async function discardMediaUploads(paths: string[]): Promise<{ ok: boolea
       auth: { persistSession: false },
     });
     const { data: rows, error } = await service
-      .from('ripples')
+      .from('notes')
       .select('media')
       .overlaps('media', mine);
     if (error) throw error;

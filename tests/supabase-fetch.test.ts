@@ -25,7 +25,7 @@ describe('fetchWithDeadline', () => {
     void fetchWithDeadline(5_000, 30_000)('http://db.test/rest/v1/rpc/visible_avatars', {
       method: 'POST',
     });
-    void fetchWithDeadline(5_000, 30_000)('http://db.test/rest/v1/rpc/move_pool_splash', {
+    void fetchWithDeadline(5_000, 30_000)('http://db.test/rest/v1/rpc/move_group_page', {
       method: 'POST',
     });
     expect(timeout.mock.calls.map(([ms]) => ms)).toEqual([5_000, 30_000]);

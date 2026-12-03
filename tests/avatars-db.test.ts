@@ -62,16 +62,16 @@ beforeAll(async () => {
   ana = await person('Ana');
   ben = await person('Ben');
   cal = await person('Cal');
-  const made = await asUser(ana).rpc('create_pool', {
+  const made = await asUser(ana).rpc('create_group', {
     p_name: 'Faces',
     p_kind: null as unknown as 'friends',
-    p_lanes: [{ name: 'Trips', icon: '🏕', my_category_id: null }],
+    p_categories: [{ name: 'Trips', icon: '🏕', my_category_id: null }],
     p_include_history: false,
   });
   if (made.error) throw made.error;
   pool = made.data!;
-  const token = (await asUser(ana).rpc('create_invite', { p_pool: pool })).data![0].token;
-  const joined = await asUser(ben).rpc('join_pool', {
+  const token = (await asUser(ana).rpc('create_invite', { p_group: pool })).data![0].token;
+  const joined = await asUser(ben).rpc('join_group', {
     p_token: token,
     p_links: [],
     p_include_history: false,
@@ -92,7 +92,7 @@ beforeAll(async () => {
 afterAll(async () => {
   const admin = asAdmin();
   if (ben) await admin.storage.from(AVATAR_BUCKET).remove([ben]);
-  if (pool) await admin.from('pools').delete().eq('id', pool);
+  if (pool) await admin.from('groups').delete().eq('id', pool);
   for (const id of [ana, ben, cal].filter(Boolean)) await admin.auth.admin.deleteUser(id);
 });
 
@@ -177,7 +177,7 @@ describe('the cache', () => {
 
 describe('leaving and removing', () => {
   it('a member who left is initials to the pool', async () => {
-    const left = await asUser(ben).rpc('leave_pool', { p_pool: pool, p_keep: true });
+    const left = await asUser(ben).rpc('leave_group', { p_group: pool, p_keep: true });
     expect(left.error).toBeNull();
     clearAvatarCache();
     const urls = await signAvatars(asUser(ana), [{ id: ben, version: 2 }]);

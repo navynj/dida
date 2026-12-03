@@ -155,7 +155,7 @@ function block(id: string, day: string, category = 'c-day', note = id): LanedBlo
   return {
     id,
     lane: category,
-    note,
+    body: note,
     occurred_on: day,
     occurred_time: null,
     created_at: `${day}T16:00:00.000Z`,
@@ -180,13 +180,13 @@ function post(
       title,
       declared_start: days[0] ?? null,
       declared_end: last && last !== days[0] ? last : null,
-      declared_lane_id: blocks[0]?.lane ?? null,
+      declared_category_id: blocks[0]?.lane ?? null,
       session_id: null,
       icon: null,
       pinned_at: null,
-      pool_id: null,
-      pool_lane_id: null,
-      own_pool_id: null,
+      group_id: null,
+      group_category_id: null,
+      own_group_id: null,
       joint_invite_all: false,
       is_welcome: false,
       description: null,
@@ -452,7 +452,7 @@ describe('the lane grid', () => {
 
   it('places a post by its declared lane over the lane its blocks took', () => {
     const declared = post('decl', 'Declared', [block('d', '2026-09-10', 'c-day')], {
-      declared_lane_id: 'c-place',
+      declared_category_id: 'c-place',
     });
     const { container } = ground([declared]);
     expect(

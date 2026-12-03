@@ -49,40 +49,41 @@ async function openPool(
   laneName: string,
   members: string[],
 ): Promise<[string, string]> {
-  const made = await asUser(ana).rpc('create_pool', {
+  const made = await asUser(ana).rpc('create_group', {
     p_name: name,
     p_kind: null as unknown as 'friends',
-    p_lanes: [{ name: laneName, icon: '🎲', my_category_id: null }],
+    p_categories: [{ name: laneName, icon: '🎲', my_category_id: null }],
     p_include_history: false,
   });
   if (made.error) throw made.error;
   const id = made.data!;
   pools.push(id);
-  const token = (await asUser(ana).rpc('create_invite', { p_pool: id })).data![0].token;
+  const token = (await asUser(ana).rpc('create_invite', { p_group: id })).data![0].token;
   for (const who of members) {
-    const joined = await asUser(who).rpc('join_pool', {
+    const joined = await asUser(who).rpc('join_group', {
       p_token: token,
       p_links: [],
       p_include_history: false,
     });
     if (joined.error) throw joined.error;
   }
-  const poolLane = (await asUser(ana).from('pool_lanes').select('id').eq('pool_id', id).single())
-    .data!.id;
+  const poolLane = (
+    await asUser(ana).from('group_categories').select('id').eq('group_id', id).single()
+  ).data!.id;
   return [id, poolLane];
 }
 
 /** A ripple on Ana's record, written in a pool (or as Ana, in none). */
 async function write(who: string, note: string, pool: string | null, splash = RECORD) {
   return asUser(who)
-    .from('ripples')
-    .insert({ author_id: who, note, splash_id: splash, thread_pool_id: pool })
+    .from('notes')
+    .insert({ author_id: who, body: note, page_id: splash, thread_group_id: pool })
     .select('id')
     .single();
 }
 
 const sees = async (who: string, id: string): Promise<boolean> =>
-  ((await asUser(who).from('ripples').select('id').eq('id', id)).data ?? []).length === 1;
+  ((await asUser(who).from('notes').select('id').eq('id', id)).data ?? []).length === 1;
 
 beforeAll(async () => {
   ana = await person('Ana');
@@ -93,8 +94,8 @@ beforeAll(async () => {
   [crew, crewLane] = await openPool('Crew', 'Trips', [ben, cal]);
   [club, clubLane] = await openPool('Club', 'Games', [ben, eve]);
   const made = await asUser(ana)
-    .from('splashes')
-    .insert({ id: RECORD, owner_id: ana, title: 'Tofino', declared_lane_id: await lane(ana) });
+    .from('pages')
+    .insert({ id: RECORD, owner_id: ana, title: 'Tofino', declared_category_id: await lane(ana) });
   if (made.error) throw made.error;
   await write(ana, 'Ana wrote', null);
   for (const [pool, poolLane] of [
@@ -102,8 +103,8 @@ beforeAll(async () => {
     [club, clubLane],
   ]) {
     const placed = await asUser(ana)
-      .from('splash_placements')
-      .insert({ splash_id: RECORD, pool_id: pool, pool_lane_id: poolLane });
+      .from('page_placements')
+      .insert({ page_id: RECORD, group_id: pool, group_category_id: poolLane });
     if (placed.error) throw placed.error;
   }
 });
@@ -111,12 +112,12 @@ beforeAll(async () => {
 afterAll(async () => {
   const admin = asAdmin();
   for (const id of pools) {
-    await admin.from('ripples').delete().in('author_id', people);
-    await admin.from('pools').delete().eq('id', id);
+    await admin.from('notes').delete().in('author_id', people);
+    await admin.from('groups').delete().eq('id', id);
   }
   for (const id of people) {
-    await admin.from('ripples').delete().eq('author_id', id);
-    await admin.from('splashes').delete().eq('owner_id', id);
+    await admin.from('notes').delete().eq('author_id', id);
+    await admin.from('pages').delete().eq('owner_id', id);
     await admin.auth.admin.deleteUser(id);
   }
 });
@@ -131,28 +132,28 @@ describe('writing my record’s side, per pool', () => {
 
   it('lets the author alone set With, to current members of that pool', async () => {
     const theirs = await asUser(ben).rpc('set_placement_together', {
-      p_splash: RECORD,
-      p_pool: crew,
+      p_page: RECORD,
+      p_group: crew,
       p_users: [ben],
       p_everyone: false,
     });
     expect(theirs.error?.code).toBe('42501');
     const outsider = await asUser(ana).rpc('set_placement_together', {
-      p_splash: RECORD,
-      p_pool: crew,
+      p_page: RECORD,
+      p_group: crew,
       p_users: [eve],
       p_everyone: false,
     });
     expect(outsider.error?.code).toBe('42501');
     const ok = await asUser(ana).rpc('set_placement_together', {
-      p_splash: RECORD,
-      p_pool: crew,
+      p_page: RECORD,
+      p_group: crew,
       p_users: [ben],
       p_everyone: false,
     });
     expect(ok.error).toBeNull();
-    const together = (await asUser(ana).rpc('placement_together', { p_splashes: [RECORD] })).data!;
-    expect(together).toEqual([{ splash_id: RECORD, pool_id: crew, user_id: ben }]);
+    const together = (await asUser(ana).rpc('placement_together', { p_pages: [RECORD] })).data!;
+    expect(together).toEqual([{ page_id: RECORD, group_id: crew, user_id: ben }]);
   });
 
   it('lets the invited write there, and only there', async () => {
@@ -165,16 +166,16 @@ describe('writing my record’s side, per pool', () => {
 
   it('Everyone invites every current member of that pool', async () => {
     await asUser(ana).rpc('set_placement_together', {
-      p_splash: RECORD,
-      p_pool: club,
+      p_page: RECORD,
+      p_group: club,
       p_users: [],
       p_everyone: true,
     });
     expect((await write(eve, 'Eve in Club', club)).error).toBeNull();
-    const together = (await asUser(ana).rpc('placement_together', { p_splashes: [RECORD] })).data!;
+    const together = (await asUser(ana).rpc('placement_together', { p_pages: [RECORD] })).data!;
     expect(
       together
-        .filter((t) => t.pool_id === club)
+        .filter((t) => t.group_id === club)
         .map((t) => t.user_id)
         .sort(),
     ).toEqual([ben, eve].sort());
@@ -185,9 +186,9 @@ describe('reading my record’s sides', () => {
   let benCrew: string;
   let eveClub: string;
   beforeAll(async () => {
-    benCrew = (await asUser(ben).from('ripples').select('id').eq('note', 'Ben in Crew').single())
+    benCrew = (await asUser(ben).from('notes').select('id').eq('body', 'Ben in Crew').single())
       .data!.id;
-    eveClub = (await asUser(eve).from('ripples').select('id').eq('note', 'Eve in Club').single())
+    eveClub = (await asUser(eve).from('notes').select('id').eq('body', 'Eve in Club').single())
       .data!.id;
   });
 
@@ -199,7 +200,7 @@ describe('reading my record’s sides', () => {
     expect(await sees(eve, eveClub)).toBe(true);
     expect(await sees(cal, eveClub)).toBe(false);
     // My own ripples, in every pool it is shared to.
-    const mine = (await asUser(ana).from('ripples').select('id').eq('note', 'Ana wrote').single())
+    const mine = (await asUser(ana).from('notes').select('id').eq('body', 'Ana wrote').single())
       .data!.id;
     for (const who of [ben, cal, eve]) expect(await sees(who, mine), who).toBe(true);
   });
@@ -211,34 +212,34 @@ describe('reading my record’s sides', () => {
 
   it('switched off: hidden from the pool, never deleted, kept for me and its author; on again: back', async () => {
     const off = await asUser(ana)
-      .from('splash_placements')
+      .from('page_placements')
       .update({ shared: false })
-      .eq('splash_id', RECORD)
-      .eq('pool_id', crew);
+      .eq('page_id', RECORD)
+      .eq('group_id', crew);
     expect(off.error).toBeNull();
     expect(await sees(cal, benCrew)).toBe(false);
     expect(await sees(ana, benCrew)).toBe(true);
     expect(await sees(ben, benCrew)).toBe(true);
     // Never deleted: the placement holding it cannot go.
     const gone = await asAdmin()
-      .from('splash_placements')
+      .from('page_placements')
       .delete()
-      .eq('splash_id', RECORD)
-      .eq('pool_id', crew);
+      .eq('page_id', RECORD)
+      .eq('group_id', crew);
     expect(gone.error?.code).toBe('23503');
     // Ben's Home still has it, under the record's title, not shared.
-    const home = (await asUser(ben).rpc('my_thread_ripples')).data!;
-    expect(home).toMatchObject([{ ripple_id: benCrew, title: 'Tofino', shared: false }]);
+    const home = (await asUser(ben).rpc('my_thread_notes')).data!;
+    expect(home).toMatchObject([{ note_id: benCrew, title: 'Tofino', shared: false }]);
     await asUser(ana)
-      .from('splash_placements')
+      .from('page_placements')
       .update({ shared: true })
-      .eq('splash_id', RECORD)
-      .eq('pool_id', crew);
+      .eq('page_id', RECORD)
+      .eq('group_id', crew);
     expect(await sees(cal, benCrew)).toBe(true);
   });
 
   it('follows a leaver’s keep-or-remove choice', async () => {
-    await asUser(eve).rpc('leave_pool', { p_pool: club, p_keep: false });
+    await asUser(eve).rpc('leave_group', { p_group: club, p_keep: false });
     expect(await sees(ben, eveClub)).toBe(false);
     expect(await sees(eve, eveClub)).toBe(true);
   });
@@ -247,88 +248,82 @@ describe('reading my record’s sides', () => {
 describe('what makes my record leave or end', () => {
   it('refuses making it joint while members have written; Move to Home keeps their side (0056)', async () => {
     const own = crypto.randomUUID();
-    await asUser(ana).rpc('create_own_pool_splash', {
+    await asUser(ana).rpc('create_own_group_page', {
       p_id: own,
-      p_pool: crew,
-      p_pool_lane: crewLane,
+      p_group: crew,
+      p_group_category: crewLane,
       p_title: 'In Crew',
     });
     await asUser(ana).rpc('set_placement_together', {
-      p_splash: own,
-      p_pool: crew,
+      p_page: own,
+      p_group: crew,
       p_users: [cal],
       p_everyone: false,
     });
     expect((await write(cal, 'Cal on the pool record', crew, own)).error).toBeNull();
-    const joint = await asUser(ana).rpc('splash_to_together', {
-      p_splash: own,
-      p_pool_lane: crewLane,
+    const joint = await asUser(ana).rpc('page_to_together', {
+      p_page: own,
+      p_group_category: crewLane,
       p_invite_all: false,
     });
     expect(joint.error?.message).toMatch(/others have written here/);
     // Moved Home it keeps its placement in Crew (0056), so Cal's side stays where it hangs.
-    const home = await asUser(ana).rpc('splash_to_mine', {
-      p_splash: own,
-      p_my_lane: await lane(ana),
+    const home = await asUser(ana).rpc('page_to_mine', {
+      p_page: own,
+      p_my_category: await lane(ana),
     });
     expect(home.error).toBeNull();
     const placed = (
-      await asAdmin().from('splash_placements').select('pool_id, shared').eq('splash_id', own)
+      await asAdmin().from('page_placements').select('group_id, shared').eq('page_id', own)
     ).data;
-    expect(placed).toEqual([{ pool_id: crew, shared: true }]);
+    expect(placed).toEqual([{ group_id: crew, shared: true }]);
     const side = (
-      await asAdmin().from('ripples').select('thread_pool_id').eq('note', 'Cal on the pool record')
+      await asAdmin().from('notes').select('thread_group_id').eq('body', 'Cal on the pool record')
     ).data;
-    expect(side).toEqual([{ thread_pool_id: crew }]);
+    expect(side).toEqual([{ thread_group_id: crew }]);
   });
 
   it('deleting my record hands each pool’s side over as its joint record (0061)', async () => {
-    const del = await asUser(ana).from('splashes').delete().eq('id', RECORD);
+    const del = await asUser(ana).from('pages').delete().eq('id', RECORD);
     expect(del.error).toBeNull();
     // No post of one: the side stays together, the pool's (H46).
     expect(
-      (await asAdmin().from('splashes').select('id').eq('owner_id', ben).eq('title', 'Tofino'))
-        .data,
+      (await asAdmin().from('pages').select('id').eq('owner_id', ben).eq('title', 'Tofino')).data,
     ).toHaveLength(0);
     const joint = (
       await asAdmin()
-        .from('splashes')
+        .from('pages')
         .select('id')
         .is('owner_id', null)
-        .eq('pool_id', crew)
+        .eq('group_id', crew)
         .eq('title', 'Tofino')
     ).data!;
     expect(joint).toHaveLength(1);
     const moved = (
-      await asAdmin().from('ripples').select('splash_id, thread_pool_id').eq('note', 'Ben in Crew')
+      await asAdmin().from('notes').select('page_id, thread_group_id').eq('body', 'Ben in Crew')
     ).data!;
-    expect(moved).toEqual([{ splash_id: joint[0].id, thread_pool_id: null }]);
+    expect(moved).toEqual([{ page_id: joint[0].id, thread_group_id: null }]);
   });
 
   it('deleting the pool returns members’ sides there to them too', async () => {
     const own = (
-      await asAdmin()
-        .from('splashes')
-        .select('id')
-        .eq('owner_id', ana)
-        .eq('title', 'In Crew')
-        .single()
+      await asAdmin().from('pages').select('id').eq('owner_id', ana).eq('title', 'In Crew').single()
     ).data!.id;
     await othersLeave(crew, ana);
-    const done = await asUser(ana).rpc('delete_pool', { p_pool: crew });
+    const done = await asUser(ana).rpc('delete_group', { p_group: crew });
     expect(done.error).toBeNull();
     const calPost = (
-      await asAdmin().from('splashes').select('id').eq('owner_id', cal).eq('title', 'In Crew')
+      await asAdmin().from('pages').select('id').eq('owner_id', cal).eq('title', 'In Crew')
     ).data!;
     expect(calPost).toHaveLength(1);
     const ripple = (
       await asAdmin()
-        .from('ripples')
-        .select('splash_id, thread_pool_id')
-        .eq('note', 'Cal on the pool record')
+        .from('notes')
+        .select('page_id, thread_group_id')
+        .eq('body', 'Cal on the pool record')
         .single()
     ).data!;
-    expect(ripple).toEqual({ splash_id: calPost[0].id, thread_pool_id: null });
+    expect(ripple).toEqual({ page_id: calPost[0].id, thread_group_id: null });
     expect(own).toBeTruthy();
   });
 });

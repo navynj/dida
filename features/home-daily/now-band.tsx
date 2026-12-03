@@ -58,7 +58,7 @@ export function NowBand({
         </span>
 
         <p className="text-sm text-white">
-          {ripple.note}
+          {ripple.body}
           {openBreakId ? <span className="block text-xs text-white/70">On a break</span> : null}
         </p>
       </Link>

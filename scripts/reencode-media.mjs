@@ -110,7 +110,7 @@ const objects = new Map((await listAll(storage, BUCKET)).map((o) => [o.path, o])
 const rows = [];
 for (let from = 0; ; from += PAGE) {
   const { data, error } = await db
-    .from('ripples')
+    .from('notes')
     .select('id, media, media_meta')
     .neq('media', '{}')
     .order('id')
@@ -222,7 +222,7 @@ const result = {
 
 async function updateRow(id, change) {
   const { data: row, error } = await db
-    .from('ripples')
+    .from('notes')
     .select('media, media_meta')
     .eq('id', id)
     .maybeSingle();
@@ -231,7 +231,7 @@ async function updateRow(id, change) {
   if (!next) return false;
   // Only if nobody changed its photos in between: else it is left as it is.
   const { data: updated, error: updateError } = await db
-    .from('ripples')
+    .from('notes')
     .update(next)
     .eq('id', id)
     .eq('media', `{${row.media.join(',')}}`)

@@ -54,10 +54,10 @@ export async function PoolSplash({
     getMyFilings(supabase),
     // Every ripple on it I may read, with my own lanes where they are mine.
     supabase
-      .from('ripples')
+      .from('notes')
       .select(WITH_SPLASH)
-      .eq('splash_id', sid)
-      .is('parent_ripple_id', null)
+      .eq('page_id', sid)
+      .is('parent_note_id', null)
       .returns<RippleWithSplash[]>(),
   ]);
   const board = view?.splashes.find((s) => s.id === sid);
@@ -81,11 +81,11 @@ export async function PoolSplash({
       }),
     ),
     supabase
-      .from('ripple_audience')
-      .select('ripple_id')
+      .from('note_audience')
+      .select('note_id')
       .eq('target_type', 'lock')
       .in(
-        'ripple_id',
+        'note_id',
         blocks.length ? blocks.map((r) => r.id) : ['00000000-0000-0000-0000-000000000000'],
       ),
     // This pool's thread only (0053), with the owner's from no pool.
@@ -98,7 +98,7 @@ export async function PoolSplash({
   const photos = Object.fromEntries(blocks.map((r, at) => [r.id, photoLists[at]]));
 
   const placement = view.placements.find((p) => p.splashId === sid);
-  const laneId = board.pool_lane_id ?? placement?.poolLaneId ?? null;
+  const laneId = board.group_category_id ?? placement?.poolLaneId ?? null;
   const lane = view.lanes.find((l) => l.id === laneId) ?? null;
   const initials = Object.fromEntries(view.members.map((m) => [m.userId, m.initials]));
   // Someone's record I am invited on in this pool (0035): my side goes here.
@@ -121,7 +121,7 @@ export async function PoolSplash({
         splash={summary}
         blocks={blocks}
         photos={photos}
-        lockedIds={(lockRows ?? []).map((row) => row.ripple_id)}
+        lockedIds={(lockRows ?? []).map((row) => row.note_id)}
         categories={categories}
         timeZone={profile.timezone}
         today={todayIn(profile.timezone)}

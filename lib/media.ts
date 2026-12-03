@@ -85,7 +85,7 @@ export async function signRippleMedia(
 
     // RLS decides. A Ripple the viewer may not see simply is not returned.
     const { data: ripple } = await supabase
-      .from('ripples')
+      .from('notes')
       .select('media, media_meta')
       .eq('id', rippleId)
       .maybeSingle();
@@ -190,7 +190,7 @@ export async function signBoardPhotos(
   try {
     const supabase = await createClient();
     const { data: rows } = await supabase
-      .from('ripples')
+      .from('notes')
       .select('id, media, media_meta')
       .in('id', [...new Set(photos.map((p) => p.rippleId))]);
     const mediaOf = new Map((rows ?? []).map((row) => [row.id, row.media]));
@@ -244,8 +244,8 @@ export async function signExportMedia(
     const user = await getAuthUser(supabase);
     if (!user) return unsigned;
     const { data: rows } = await supabase
-      .from('ripples')
-      .select('id, media, media_meta, note, video_previews, author_id')
+      .from('notes')
+      .select('id, media, media_meta, body, video_previews, author_id')
       .in('id', [...new Set(items.map((p) => p.rippleId))])
       .eq('author_id', user.id);
     // Each ripple's own items, read from its row: photos it stores, videos its words link to.

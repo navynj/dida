@@ -8,7 +8,7 @@ import type { DuringClient } from '@/lib/queries/profile';
 
 /**
  * Reactions and replies (H25, 0030). Every read goes through RLS or a
- * function that asks can_see_ripple, so a viewer only ever receives what
+ * function that asks can_see_note, so a viewer only ever receives what
  * they may see: a locked ripple's, a stranger's, a former member's who
  * chose remove — none of it arrives.
  */
@@ -25,13 +25,13 @@ export async function getRippleResponses(
   if (rippleIds.length === 0) return { reactions: [], replies: [] };
   const [reactions, replies, quotes] = await Promise.all([
     supabase
-      .from('ripple_reactions')
-      .select('ripple_id, user_id, emoji, created_at, thread_pool_id')
-      .in('ripple_id', rippleIds)
+      .from('note_reactions')
+      .select('note_id, user_id, emoji, created_at, thread_group_id')
+      .in('note_id', rippleIds)
       .order('created_at'),
-    supabase.rpc('ripple_replies_in', { p_ripples: rippleIds }),
+    supabase.rpc('note_replies_in', { p_notes: rippleIds }),
     // The words a reply answers (H83, 0077): only of replies read above.
-    supabase.rpc('ripple_reply_quotes_in', { p_ripples: rippleIds }),
+    supabase.rpc('note_reply_quotes_in', { p_notes: rippleIds }),
   ]);
   if (reactions.error) throw reactions.error;
   if (replies.error) throw replies.error;
@@ -52,12 +52,12 @@ export async function getRippleResponses(
 export async function getLockedIds(supabase: DuringClient, rippleIds: string[]): Promise<string[]> {
   if (rippleIds.length === 0) return [];
   const { data, error } = await supabase
-    .from('ripple_audience')
-    .select('ripple_id')
+    .from('note_audience')
+    .select('note_id')
     .eq('target_type', 'lock')
-    .in('ripple_id', rippleIds);
+    .in('note_id', rippleIds);
   if (error) throw error;
-  return (data ?? []).map((r) => r.ripple_id);
+  return (data ?? []).map((r) => r.note_id);
 }
 
 /**
@@ -85,8 +85,8 @@ export async function getResponsesOnMine(
     const byRipple = (out[key] ??= {});
     if (!byRipple[rippleId] || at > byRipple[rippleId]) byRipple[rippleId] = at;
   };
-  for (const r of value.reactions) note(r.ripple_id, r.user_id, r.created_at);
-  for (const r of value.replies) note(r.ripple_id, r.author_id, r.created_at);
+  for (const r of value.reactions) note(r.note_id, r.user_id, r.created_at);
+  for (const r of value.replies) note(r.note_id, r.author_id, r.created_at);
   return out;
 }
 
@@ -103,19 +103,19 @@ export async function responsesOnMine(
 ): Promise<{ splashId: string; pool: string | null; at: string }[]> {
   if (splashIds.length === 0) return [];
   const { data: ripples, error } = await supabase
-    .from('ripples')
-    .select('id, splash_id')
-    .in('splash_id', splashIds)
+    .from('notes')
+    .select('id, page_id')
+    .in('page_id', splashIds)
     .eq('author_id', me);
   if (error) throw error;
-  const splashOf = new Map(ripples.flatMap((r) => (r.splash_id ? [[r.id, r.splash_id]] : [])));
+  const splashOf = new Map(ripples.flatMap((r) => (r.page_id ? [[r.id, r.page_id]] : [])));
   const value = await getRippleResponses(supabase, [...splashOf.keys()]);
   const rows = [
-    ...value.reactions.map((r) => ({ ripple: r.ripple_id, who: r.user_id, r })),
-    ...value.replies.map((r) => ({ ripple: r.ripple_id, who: r.author_id, r })),
+    ...value.reactions.map((r) => ({ ripple: r.note_id, who: r.user_id, r })),
+    ...value.replies.map((r) => ({ ripple: r.note_id, who: r.author_id, r })),
   ];
   return rows.flatMap(({ ripple, who, r }) => {
     const splashId = splashOf.get(ripple);
-    return splashId && who !== me ? [{ splashId, pool: r.thread_pool_id, at: r.created_at }] : [];
+    return splashId && who !== me ? [{ splashId, pool: r.thread_group_id, at: r.created_at }] : [];
   });
 }

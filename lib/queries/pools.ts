@@ -16,18 +16,18 @@ import {
   responsesOnMine,
 } from '@/lib/queries/responses';
 
-export type PoolRow = Database['public']['Tables']['pools']['Row'];
-export type PoolLane = Database['public']['Tables']['pool_lanes']['Row'];
-export type PoolInvite = Database['public']['Tables']['pool_invites']['Row'];
-type RippleRow = Database['public']['Tables']['ripples']['Row'];
+export type PoolRow = Database['public']['Tables']['groups']['Row'];
+export type PoolLane = Database['public']['Tables']['group_categories']['Row'];
+export type PoolInvite = Database['public']['Tables']['group_invites']['Row'];
+type RippleRow = Database['public']['Tables']['notes']['Row'];
 
 /** A ripple as a pool reads it: no category (that is the author's own vocabulary). */
 export type PoolRipple = Pick<
   RippleRow,
   | 'id'
   | 'author_id'
-  | 'splash_id'
-  | 'note'
+  | 'page_id'
+  | 'body'
   | 'media'
   | 'occurred_on'
   | 'occurred_time'
@@ -35,7 +35,7 @@ export type PoolRipple = Pick<
   | 'created_at'
   | 'written_on'
   | 'started_at'
-  | 'thread_pool_id'
+  | 'thread_group_id'
 >;
 
 export type PoolMember = {
@@ -107,10 +107,10 @@ export type PoolView = {
 };
 
 const RIPPLE_COLUMNS =
-  'id, author_id, splash_id, note, media, media_meta, occurred_on, occurred_time, ended_at, created_at, written_on, started_at, thread_pool_id';
+  'id, author_id, page_id, body, media, media_meta, occurred_on, occurred_time, ended_at, created_at, written_on, started_at, thread_group_id';
 
 type MemberRow = {
-  pool_id: string;
+  group_id: string;
   user_id: string;
   joined_at: string;
   left_at: string | null;
@@ -143,11 +143,11 @@ export function orderMembers(members: PoolMember[], me: string): PoolMember[] {
 async function membersOf(supabase: DuringClient, poolIds: string[]): Promise<MemberRow[]> {
   if (poolIds.length === 0) return [];
   const { data, error } = await supabase
-    .from('pool_members')
+    .from('group_members')
     .select(
-      'pool_id, user_id, joined_at, left_at, keep_on_leave, profile:profiles(display_name, timezone)',
+      'group_id, user_id, joined_at, left_at, keep_on_leave, profile:profiles(display_name, timezone)',
     )
-    .in('pool_id', poolIds)
+    .in('group_id', poolIds)
     .returns<MemberRow[]>();
   if (error) throw error;
   // A member who left and removed theirs is not shown at all.
@@ -157,14 +157,14 @@ async function membersOf(supabase: DuringClient, poolIds: string[]): Promise<Mem
 /** Every pool I am in now, most recently joined first. */
 export async function getMyPools(supabase: DuringClient, me: string): Promise<MyPool[]> {
   const { data: mine, error } = await supabase
-    .from('pool_members')
-    .select('pool_id, joined_at, pool:pools(id, name)')
+    .from('group_members')
+    .select('group_id, joined_at, pool:groups(id, name)')
     .eq('user_id', me)
     .is('left_at', null)
     .order('joined_at', { ascending: false })
-    .returns<{ pool_id: string; joined_at: string; pool: Pick<PoolRow, 'id' | 'name'> }[]>();
+    .returns<{ group_id: string; joined_at: string; pool: Pick<PoolRow, 'id' | 'name'> }[]>();
   if (error) throw error;
-  const ids = mine.map((row) => row.pool_id);
+  const ids = mine.map((row) => row.group_id);
   if (ids.length === 0) return [];
 
   const [members, latest] = await Promise.all([
@@ -176,10 +176,10 @@ export async function getMyPools(supabase: DuringClient, me: string): Promise<My
     id: row.pool.id,
     name: row.pool.name,
     members: orderMembers(
-      members.filter((m) => m.pool_id === row.pool_id && m.left_at === null).map(toMember),
+      members.filter((m) => m.group_id === row.group_id && m.left_at === null).map(toMember),
       me,
     ),
-    latestActivity: latest.get(row.pool_id) ?? null,
+    latestActivity: latest.get(row.group_id) ?? null,
   }));
 }
 
@@ -198,11 +198,11 @@ export async function getPoolActivityItems(
   if (ids.length === 0) return items;
   const [placements, joints] = await Promise.all([
     supabase
-      .from('splash_placements')
-      .select('pool_id, splash_id')
-      .in('pool_id', ids)
+      .from('page_placements')
+      .select('group_id, page_id')
+      .in('group_id', ids)
       .eq('shared', true),
-    supabase.from('splashes').select('id, pool_id').in('pool_id', ids).is('owner_id', null),
+    supabase.from('pages').select('id, group_id').in('group_id', ids).is('owner_id', null),
   ]);
   if (placements.error) throw placements.error;
   if (joints.error) throw joints.error;
@@ -210,24 +210,24 @@ export async function getPoolActivityItems(
   const poolsOf = new Map<string, Set<string>>();
   const place = (splashId: string, pool: string) =>
     (poolsOf.get(splashId) ?? poolsOf.set(splashId, new Set()).get(splashId)!).add(pool);
-  for (const p of placements.data) place(p.splash_id, p.pool_id);
-  for (const j of joints.data) if (j.pool_id) place(j.id, j.pool_id);
+  for (const p of placements.data) place(p.page_id, p.group_id);
+  for (const j of joints.data) if (j.group_id) place(j.id, j.group_id);
   if (poolsOf.size === 0) return items;
   const splashIds = [...poolsOf.keys()];
   const [{ data: ripples, error }, responded] = await Promise.all([
     supabase
-      .from('ripples')
-      .select('splash_id, created_at')
-      .in('splash_id', splashIds)
+      .from('notes')
+      .select('page_id, created_at')
+      .in('page_id', splashIds)
       .neq('author_id', me),
     // Reactions and replies on my ripples there count too (H25), each in its own pool's thread.
     responsesOnMine(supabase, me, splashIds),
   ]);
   if (error) throw error;
   for (const r of ripples) {
-    if (!r.splash_id) continue;
-    for (const pool of poolsOf.get(r.splash_id) ?? [])
-      items.push({ poolId: pool, splashId: r.splash_id, at: r.created_at });
+    if (!r.page_id) continue;
+    for (const pool of poolsOf.get(r.page_id) ?? [])
+      items.push({ poolId: pool, splashId: r.page_id, at: r.created_at });
   }
   for (const r of responded) {
     if (r.pool && poolsOf.get(r.splashId)?.has(r.pool))
@@ -253,14 +253,14 @@ export async function getPoolActivity(
 /** What I have seen, by splash and by pool (H86, 0078): mine alone, by RLS. */
 export async function getSeenMarks(supabase: DuringClient): Promise<SeenMarks> {
   const [splashes, pools] = await Promise.all([
-    supabase.from('splash_seen').select('splash_id, seen_at'),
-    supabase.from('pool_seen').select('pool_id, seen_at'),
+    supabase.from('page_seen').select('page_id, seen_at'),
+    supabase.from('group_seen').select('group_id, seen_at'),
   ]);
   if (splashes.error) throw splashes.error;
   if (pools.error) throw pools.error;
   return {
-    splashes: Object.fromEntries(splashes.data.map((r) => [r.splash_id, r.seen_at])),
-    pools: Object.fromEntries(pools.data.map((r) => [r.pool_id, r.seen_at])),
+    splashes: Object.fromEntries(splashes.data.map((r) => [r.page_id, r.seen_at])),
+    pools: Object.fromEntries(pools.data.map((r) => [r.group_id, r.seen_at])),
   };
 }
 
@@ -293,47 +293,47 @@ export async function getPoolView(
   // from any of them, and is not found.
   const [poolRow, members, lanes, placements, joints, invites, myRow, removed] = await Promise.all([
     supabase
-      .from('pools')
+      .from('groups')
       .select('id, name, owner_id, photo_version, invite_all_by_default')
       .eq('id', poolId)
       .maybeSingle(),
     membersOf(supabase, [poolId]),
-    supabase.from('pool_lanes').select('*').eq('pool_id', poolId).order('position'),
+    supabase.from('group_categories').select('*').eq('group_id', poolId).order('position'),
     supabase
-      .from('splash_placements')
-      .select('splash_id, pool_id, pool_lane_id, shared, invite_all, splash:splashes(*)')
-      .eq('pool_id', poolId)
+      .from('page_placements')
+      .select('page_id, group_id, group_category_id, shared, invite_all, splash:pages(*)')
+      .eq('group_id', poolId)
       .returns<
         {
-          splash_id: string;
-          pool_id: string;
-          pool_lane_id: string;
+          page_id: string;
+          group_id: string;
+          group_category_id: string;
           shared: boolean;
           invite_all: boolean;
           splash: Splash | null;
         }[]
       >(),
-    supabase.from('splashes').select('*').eq('pool_id', poolId).is('owner_id', null),
+    supabase.from('pages').select('*').eq('group_id', poolId).is('owner_id', null),
     // The newest links, turned off and run out among them, so the list can
     // say which no longer work (0059).
     supabase
-      .from('pool_invites')
+      .from('group_invites')
       .select('*')
-      .eq('pool_id', poolId)
+      .eq('group_id', poolId)
       .order('created_at', { ascending: false })
       .limit(10),
     supabase
-      .from('pool_members')
+      .from('group_members')
       .select('on_home')
-      .eq('pool_id', poolId)
+      .eq('group_id', poolId)
       .eq('user_id', me)
       .maybeSingle(),
     supabase
-      .from('pool_removed_members')
+      .from('group_removed_members')
       .select(
-        'user_id, removed_at, profile:profiles!pool_removed_members_user_id_fkey(display_name)',
+        'user_id, removed_at, profile:profiles!group_removed_members_user_id_fkey(display_name)',
       )
-      .eq('pool_id', poolId)
+      .eq('group_id', poolId)
       .order('removed_at', { ascending: false }),
   ]);
   for (const result of [poolRow, lanes, placements, joints, invites, removed]) {
@@ -351,10 +351,10 @@ export async function getPoolView(
   const readRipples = async (): Promise<PoolRipple[]> => {
     if (splashIds.length === 0) return [];
     const { data, error: rippleError } = await supabase
-      .from('ripples')
+      .from('notes')
       .select(RIPPLE_COLUMNS)
-      .in('splash_id', splashIds)
-      .is('parent_ripple_id', null);
+      .in('page_id', splashIds)
+      .is('parent_note_id', null);
     if (rippleError) throw rippleError;
     // RLS already hides everyone else's locked blocks; mine come back to me
     // as their author, and a pool shows me what it shows the others.
@@ -362,11 +362,11 @@ export async function getPoolView(
     const locked = new Set<string>();
     if (mineIds.length > 0) {
       const { data: locks } = await supabase
-        .from('ripple_audience')
-        .select('ripple_id')
+        .from('note_audience')
+        .select('note_id')
         .eq('target_type', 'lock')
-        .in('ripple_id', mineIds);
-      for (const row of locks ?? []) locked.add(row.ripple_id);
+        .in('note_id', mineIds);
+      for (const row of locks ?? []) locked.add(row.note_id);
     }
     return data.filter((r) => !locked.has(r.id));
   };
@@ -379,7 +379,7 @@ export async function getPoolView(
     ),
     getPlacementTogether(
       supabase,
-      shown.map((p) => p.splash_id),
+      shown.map((p) => p.page_id),
     ),
     getPoolLayouts(supabase, poolId),
     getPoolLayouts(supabase, poolId, 'lane'),
@@ -398,7 +398,7 @@ export async function getPoolView(
       supabase,
       me,
       ripples.flatMap((r) =>
-        r.author_id === me && r.splash_id ? [{ id: r.id, splashKey: r.splash_id }] : [],
+        r.author_id === me && r.page_id ? [{ id: r.id, splashKey: r.page_id }] : [],
       ),
       poolId,
     ),
@@ -421,9 +421,9 @@ export async function getPoolView(
     })),
     lanes: lanes.data ?? [],
     placements: shown.map((p) => ({
-      splashId: p.splash_id,
-      poolId: p.pool_id,
-      poolLaneId: p.pool_lane_id,
+      splashId: p.page_id,
+      poolId: p.group_id,
+      poolLaneId: p.group_category_id,
       shared: p.shared,
       inviteAll: p.invite_all,
       ownerId: p.splash!.owner_id ?? '',
@@ -449,9 +449,9 @@ export async function getPoolView(
  * filing, by record. Mine alone; no filing, its pool's column.
  */
 async function readMyFilings(supabase: DuringClient): Promise<Record<string, string>> {
-  const { data, error } = await supabase.from('home_filing').select('splash_id, my_lane_id');
+  const { data, error } = await supabase.from('home_filing').select('page_id, my_category_id');
   if (error) throw error;
-  return Object.fromEntries(data.map((row) => [row.splash_id, row.my_lane_id]));
+  return Object.fromEntries(data.map((row) => [row.page_id, row.my_category_id]));
 }
 
 /** A pool's lane as Audience offers it: emoji and name (0033). */
@@ -479,9 +479,9 @@ async function readMyPoolNames(
   }[]
 > {
   const { data, error } = await supabase
-    .from('pool_members')
+    .from('group_members')
     .select(
-      'on_home, pool:pools(id, name, photo_version, lanes:pool_lanes(id, name, icon, position))',
+      'on_home, pool:groups(id, name, photo_version, lanes:group_categories(id, name, icon, position))',
     )
     .eq('user_id', me)
     .is('left_at', null)
@@ -513,7 +513,7 @@ async function readMyPoolNames(
               .sort((a, b) => a.position - b.position)
               .map(({ id, name, icon }) => ({ id, name, icon })),
             members: members
-              .filter((m) => m.pool_id === row.pool!.id && m.left_at === null)
+              .filter((m) => m.group_id === row.pool!.id && m.left_at === null)
               .map(toMember)
               .map((m) => ({ id: m.userId, name: m.name, initials: m.initials })),
             onHome: row.on_home,
@@ -534,10 +534,10 @@ export async function getPlacementTogether(
   splashIds: string[],
 ): Promise<Record<string, Record<string, string[]>>> {
   if (splashIds.length === 0) return {};
-  const { data, error } = await supabase.rpc('placement_together', { p_splashes: splashIds });
+  const { data, error } = await supabase.rpc('placement_together', { p_pages: splashIds });
   if (error) throw error;
   const by: Record<string, Record<string, string[]>> = {};
-  for (const row of data ?? []) ((by[row.splash_id] ??= {})[row.pool_id] ??= []).push(row.user_id);
+  for (const row of data ?? []) ((by[row.page_id] ??= {})[row.group_id] ??= []).push(row.user_id);
   return by;
 }
 
@@ -548,12 +548,12 @@ export async function getPlacementPicks(
 ): Promise<Record<string, string[]>> {
   const { data, error } = await supabase
     .from('joint_invitees')
-    .select('pool_id, user_id')
-    .eq('splash_id', splashId)
-    .not('pool_id', 'is', null);
+    .select('group_id, user_id')
+    .eq('page_id', splashId)
+    .not('group_id', 'is', null);
   if (error) throw error;
   const by: Record<string, string[]> = {};
-  for (const row of data) if (row.pool_id) (by[row.pool_id] ??= []).push(row.user_id);
+  for (const row of data) if (row.group_id) (by[row.group_id] ??= []).push(row.user_id);
   return by;
 }
 
@@ -574,20 +574,22 @@ export type MyThreadRipple = {
 };
 
 export async function getMyThreadRipples(supabase: DuringClient): Promise<MyThreadRipple[]> {
-  const { data, error } = await supabase.rpc('my_thread_ripples');
+  const { data, error } = await supabase.rpc('my_thread_notes');
   if (error) throw error;
   return (data ?? []).map((r) => ({
-    rippleId: r.ripple_id,
-    splashId: r.splash_id,
+    rippleId: r.note_id,
+    splashId: r.page_id,
     ownerId: r.owner_id,
     title: r.title,
     icon: r.icon,
     declaredStart: r.declared_start,
     declaredEnd: r.declared_end,
-    poolId: r.pool_id,
-    poolName: r.pool_name,
-    poolLaneId: r.pool_lane_id,
-    poolLane: r.pool_lane_name ? { name: r.pool_lane_name, icon: r.pool_lane_icon } : null,
+    poolId: r.group_id,
+    poolName: r.group_name,
+    poolLaneId: r.group_category_id,
+    poolLane: r.group_category_name
+      ? { name: r.group_category_name, icon: r.group_category_icon }
+      : null,
     shared: r.shared,
   }));
 }
@@ -597,9 +599,9 @@ export async function getMyThreadRipples(supabase: DuringClient): Promise<MyThre
  * pool it was in: Home places them in that pool's column, "A pool you left".
  */
 export async function getMyLeftPoolRipples(supabase: DuringClient): Promise<Map<string, string>> {
-  const { data, error } = await supabase.rpc('my_left_pool_ripples');
+  const { data, error } = await supabase.rpc('my_left_group_notes');
   if (error) throw error;
-  return new Map((data ?? []).map((r) => [r.ripple_id, r.pool_id]));
+  return new Map((data ?? []).map((r) => [r.note_id, r.group_id]));
 }
 
 /**
@@ -612,10 +614,10 @@ export async function getJointTogether(
   splashIds: string[],
 ): Promise<Record<string, string[]>> {
   if (splashIds.length === 0) return {};
-  const { data, error } = await supabase.rpc('joint_together', { p_splashes: splashIds });
+  const { data, error } = await supabase.rpc('joint_together', { p_pages: splashIds });
   if (error) throw error;
   const by: Record<string, string[]> = {};
-  for (const row of data ?? []) (by[row.splash_id] ??= []).push(row.user_id);
+  for (const row of data ?? []) (by[row.page_id] ??= []).push(row.user_id);
   return by;
 }
 
@@ -627,31 +629,31 @@ export async function getJointInvitees(
   if (splashIds.length === 0) return {};
   const { data, error } = await supabase
     .from('joint_invitees')
-    .select('splash_id, user_id')
-    .in('splash_id', splashIds)
+    .select('page_id, user_id')
+    .in('page_id', splashIds)
     // A joint record's own; rows with a pool are per-pool invitees on my record (0035).
-    .is('pool_id', null)
+    .is('group_id', null)
     .order('invited_at');
   if (error) throw error;
   const by: Record<string, string[]> = {};
-  for (const row of data) (by[row.splash_id] ??= []).push(row.user_id);
+  for (const row of data) (by[row.page_id] ??= []).push(row.user_id);
   return by;
 }
 
 /** My posts' placements in pools I am in now, switched on or off. */
 export async function getMyPlacements(supabase: DuringClient, me: string): Promise<Placement[]> {
   const { data, error } = await supabase
-    .from('splash_placements')
+    .from('page_placements')
     .select(
-      'splash_id, pool_id, pool_lane_id, shared, invite_all, splash:splashes!inner(owner_id), pool:pools(id)',
+      'page_id, group_id, group_category_id, shared, invite_all, splash:pages!inner(owner_id), pool:groups(id)',
     )
     .eq('splash.owner_id', me)
     .order('created_at')
     .returns<
       {
-        splash_id: string;
-        pool_id: string;
-        pool_lane_id: string;
+        page_id: string;
+        group_id: string;
+        group_category_id: string;
         shared: boolean;
         invite_all: boolean;
         pool: { id: string } | null;
@@ -661,9 +663,9 @@ export async function getMyPlacements(supabase: DuringClient, me: string): Promi
   return data
     .filter((row) => row.pool)
     .map((row) => ({
-      splashId: row.splash_id,
-      poolId: row.pool_id,
-      poolLaneId: row.pool_lane_id,
+      splashId: row.page_id,
+      poolId: row.group_id,
+      poolLaneId: row.group_category_id,
       shared: row.shared,
       inviteAll: row.invite_all,
     }));
@@ -680,14 +682,14 @@ export async function getMyHandedThreads(
 ): Promise<{ splashId: string; poolId: string; jointId: string }[]> {
   if (splashIds.length === 0) return [];
   const { data, error } = await supabase
-    .from('splash_placements')
-    .select('splash_id, pool_id, handed_to')
-    .in('splash_id', splashIds)
+    .from('page_placements')
+    .select('page_id, group_id, handed_to')
+    .in('page_id', splashIds)
     .not('handed_to', 'is', null);
   if (error) throw error;
   return data.map((row) => ({
-    splashId: row.splash_id,
-    poolId: row.pool_id,
+    splashId: row.page_id,
+    poolId: row.group_id,
     jointId: row.handed_to!,
   }));
 }
@@ -702,18 +704,18 @@ export async function getHandedRipples(
 ): Promise<RippleWithSplash[]> {
   if (handed.length === 0) return [];
   const { data, error } = await supabase
-    .from('ripples')
+    .from('notes')
     .select('*')
     .in(
-      'splash_id',
+      'page_id',
       handed.map((h) => h.jointId),
     )
-    .is('parent_ripple_id', null);
+    .is('parent_note_id', null);
   if (error) throw error;
   const of = new Map(handed.map((h) => [h.jointId, h]));
   return data.map((r) => {
-    const h = of.get(r.splash_id!)!;
-    return { ...r, splash_id: h.splashId, thread_pool_id: h.poolId, splash: null };
+    const h = of.get(r.page_id!)!;
+    return { ...r, page_id: h.splashId, thread_group_id: h.poolId, splash: null };
   });
 }
 
@@ -721,7 +723,7 @@ export async function getHandedRipples(
 export async function getJointSplashes(supabase: DuringClient, ids: string[]): Promise<Splash[]> {
   if (ids.length === 0) return [];
   const { data, error } = await supabase
-    .from('splashes')
+    .from('pages')
     .select('*')
     .in('id', ids)
     .is('owner_id', null);
@@ -735,7 +737,7 @@ export async function getJointSplashes(supabase: DuringClient, ids: string[]): P
  */
 export async function getMyJointShells(supabase: DuringClient, me: string): Promise<Splash[]> {
   const { data, error } = await supabase
-    .from('splashes')
+    .from('pages')
     .select('*')
     .is('owner_id', null)
     .eq('created_by', me);
@@ -755,25 +757,25 @@ export async function getMyOriginTags(
 ): Promise<Map<string, string[]>> {
   const [placed, origins] = await Promise.all([
     supabase
-      .from('splash_placements')
+      .from('page_placements')
       .select(
-        'splash_id, shared, origin_pool_name, origin_pool_lane_name, origin_pool_lane_icon, pool:pools(name), lane:pool_lanes(name, icon), splash:splashes!inner(owner_id)',
+        'page_id, shared, origin_group_name, origin_group_category_name, origin_group_category_icon, pool:groups(name), lane:group_categories(name, icon), splash:pages!inner(owner_id)',
       )
       .eq('splash.owner_id', me)
       .eq('shared', true)
       .returns<
         {
-          splash_id: string;
-          origin_pool_name: string | null;
-          origin_pool_lane_name: string | null;
-          origin_pool_lane_icon: string | null;
+          page_id: string;
+          origin_group_name: string | null;
+          origin_group_category_name: string | null;
+          origin_group_category_icon: string | null;
           pool: { name: string } | null;
           lane: { name: string; icon: string | null } | null;
         }[]
       >(),
     supabase
-      .from('splash_origins')
-      .select('splash_id, pool_name, pool_lane_name, pool_lane_icon')
+      .from('page_origins')
+      .select('page_id, group_name, group_category_name, group_category_icon')
       .order('recorded_at'),
   ]);
   if (placed.error) throw placed.error;
@@ -784,13 +786,13 @@ export async function getMyOriginTags(
   };
   for (const p of placed.data) {
     const live = p.pool && p.lane;
-    const pool = live ? p.pool!.name : p.origin_pool_name;
-    const lane = live ? p.lane!.name : p.origin_pool_lane_name;
-    const icon = live ? p.lane!.icon : p.origin_pool_lane_icon;
-    if (pool && lane) add(p.splash_id, originTag(pool, icon, lane));
+    const pool = live ? p.pool!.name : p.origin_group_name;
+    const lane = live ? p.lane!.name : p.origin_group_category_name;
+    const icon = live ? p.lane!.icon : p.origin_group_category_icon;
+    if (pool && lane) add(p.page_id, originTag(pool, icon, lane));
   }
   for (const o of origins.data) {
-    add(o.splash_id, originTag(o.pool_name, o.pool_lane_icon, o.pool_lane_name));
+    add(o.page_id, originTag(o.group_name, o.group_category_icon, o.group_category_name));
   }
   return tags;
 }

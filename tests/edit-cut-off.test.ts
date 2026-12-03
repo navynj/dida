@@ -46,7 +46,7 @@ const ROW = {
   icon: null,
   declared_start: '2026-10-28',
   declared_end: null,
-  declared_lane_id: null,
+  declared_category_id: null,
 };
 
 beforeEach(() => {

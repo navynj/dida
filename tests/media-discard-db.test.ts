@@ -71,8 +71,8 @@ beforeAll(async () => {
     .single();
   if (lane.error) throw lane.error;
   const made = await asAdmin()
-    .from('splashes')
-    .insert({ owner_id: ana, created_by: ana, title: 'Keep', declared_lane_id: lane.data.id })
+    .from('pages')
+    .insert({ owner_id: ana, created_by: ana, title: 'Keep', declared_category_id: lane.data.id })
     .select('id')
     .single();
   if (made.error) throw made.error;
@@ -85,7 +85,7 @@ afterAll(async () => {
     const left = await names(who);
     if (left.length) await admin.storage.from(BUCKET).remove(left); // storage-boundary: allow
   }
-  await admin.from('splashes').delete().eq('id', splash);
+  await admin.from('pages').delete().eq('id', splash);
   for (const id of [ana, ben]) await admin.auth.admin.deleteUser(id);
 });
 
@@ -94,8 +94,8 @@ describe('discarding a draft’s uploads', () => {
     const unused = await stored(ana);
     const named = await stored(ana);
     const { error } = await asAdmin()
-      .from('ripples')
-      .insert({ author_id: ana, splash_id: splash, media: [named] });
+      .from('notes')
+      .insert({ author_id: ana, page_id: splash, media: [named] });
     if (error) throw error;
 
     as.user = ana;

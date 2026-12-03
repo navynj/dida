@@ -69,7 +69,7 @@ export function FocusScreen({
         <span className="flex max-w-[60%] items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-sm text-white">
           <span className="truncate">
             {category}
-            {ripple.note ? ` · ${ripple.note}` : ''}
+            {ripple.body ? ` · ${ripple.body}` : ''}
           </span>
         </span>
       </header>

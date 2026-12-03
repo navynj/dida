@@ -16,17 +16,17 @@ export const REPLY_MAX = 500;
 export const REPLIES_SHOWN = 2;
 
 export type ReactionRow = {
-  ripple_id: string;
+  note_id: string;
   user_id: string;
   emoji: string;
   created_at: string;
   /** The pool it was left in (0053); null for the record's owner from no pool. */
-  thread_pool_id: string | null;
+  thread_group_id: string | null;
 };
 
 export type ReplyRow = {
   id: string;
-  ripple_id: string;
+  note_id: string;
   author_id: string;
   /** Null when hidden by the ripple's author, unless I wrote it or the ripple is mine. */
   body: string | null;
@@ -36,7 +36,7 @@ export type ReplyRow = {
   /** Left every pool the ripple lives in, keeping their records ("Former member"). */
   former: boolean;
   /** The pool it was written in (0053); null for the record's owner from no pool. */
-  thread_pool_id: string | null;
+  thread_group_id: string | null;
   /** The words of the note it answers (H83, 0077); absent or null for the whole note. */
   quote?: string | null;
   /** Where those words stood in the note when it was written (0077). */
@@ -52,11 +52,11 @@ export type ReplyRow = {
  */
 export function inThread(value: RippleResponsesValue, pool: string | null): RippleResponsesValue {
   if (pool === null) return value;
-  const ours = (row: { thread_pool_id: string | null }): boolean =>
-    row.thread_pool_id === null || row.thread_pool_id === pool;
+  const ours = (row: { thread_group_id: string | null }): boolean =>
+    row.thread_group_id === null || row.thread_group_id === pool;
   return {
     reactions: value.reactions.filter(ours),
-    replies: value.replies.filter((row) => row.thread_pool_id === pool),
+    replies: value.replies.filter((row) => row.thread_group_id === pool),
   };
 }
 
@@ -88,9 +88,9 @@ export function byThread(value: RippleResponsesValue, labels: ThreadLabels): Thr
     return found;
   };
   for (const row of value.reactions)
-    group(keyOf(row.thread_pool_id, row.user_id)).value.reactions.push(row);
+    group(keyOf(row.thread_group_id, row.user_id)).value.reactions.push(row);
   for (const row of value.replies)
-    group(keyOf(row.thread_pool_id, row.author_id)).value.replies.push(row);
+    group(keyOf(row.thread_group_id, row.author_id)).value.replies.push(row);
   const all = [...groups.values()];
   return [...all.filter((g) => g.key !== 'closed'), ...all.filter((g) => g.key === 'closed')];
 }
@@ -132,7 +132,7 @@ export function lastGrapheme(text: string): string {
 export function chipsOf(rows: ReactionRow[], rippleId: string, me: string): ReactionChip[] {
   const chips = new Map<string, ReactionChip>();
   const ordered = rows
-    .filter((r) => r.ripple_id === rippleId)
+    .filter((r) => r.note_id === rippleId)
     .sort((a, b) => a.created_at.localeCompare(b.created_at));
   for (const row of ordered) {
     const chip = chips.get(row.emoji) ?? { emoji: row.emoji, count: 0, mine: false, who: [] };
@@ -153,13 +153,12 @@ export function toggled(
   at: string = new Date().toISOString(),
   pool: string | null = null,
 ): { rows: ReactionRow[]; on: boolean } {
-  const mine = (r: ReactionRow) =>
-    r.ripple_id === rippleId && r.user_id === me && r.emoji === emoji;
+  const mine = (r: ReactionRow) => r.note_id === rippleId && r.user_id === me && r.emoji === emoji;
   if (rows.some(mine)) return { rows: rows.filter((r) => !mine(r)), on: false };
   return {
     rows: [
       ...rows,
-      { ripple_id: rippleId, user_id: me, emoji, created_at: at, thread_pool_id: pool },
+      { note_id: rippleId, user_id: me, emoji, created_at: at, thread_group_id: pool },
     ],
     on: true,
   };
@@ -172,7 +171,7 @@ export function repliesShown(
   expanded: boolean,
 ): { shown: ReplyRow[]; more: number } {
   const all = replies
-    .filter((r) => r.ripple_id === rippleId)
+    .filter((r) => r.note_id === rippleId)
     .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
   if (expanded || all.length <= REPLIES_SHOWN) return { shown: all, more: 0 };
   return { shown: all.slice(0, REPLIES_SHOWN), more: all.length - REPLIES_SHOWN };
@@ -192,8 +191,8 @@ export function latestFromOthers(
     if (who === me || !mine(rippleId)) return;
     if (!latest[rippleId] || at > latest[rippleId]) latest[rippleId] = at;
   };
-  for (const r of value.reactions) note(r.ripple_id, r.user_id, r.created_at);
-  for (const r of value.replies) note(r.ripple_id, r.author_id, r.created_at);
+  for (const r of value.reactions) note(r.note_id, r.user_id, r.created_at);
+  for (const r of value.replies) note(r.note_id, r.author_id, r.created_at);
   return latest;
 }
 

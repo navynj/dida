@@ -69,14 +69,14 @@ async function dropSplashWork(input: Drop): Promise<SplashResult> {
   if (!laneId) return { ok: false, message: 'There is no category to drop into.' };
 
   const { data: splash, error } = await supabase
-    .from('splashes')
+    .from('pages')
     .insert({
       ...(drop.id ? { id: drop.id } : {}),
       owner_id: user.id,
       title: drop.title,
       declared_start: drop.declaredStart ?? drop.today,
       declared_end: drop.declaredStart ? drop.declaredEnd : null,
-      declared_lane_id: laneId,
+      declared_category_id: laneId,
       icon: drop.icon || null,
       session_id: drop.sessionId,
     })
@@ -86,18 +86,18 @@ async function dropSplashWork(input: Drop): Promise<SplashResult> {
 
   const hasBlock = drop.body.length > 0 || drop.media.length > 0;
   if (hasBlock) {
-    const { error: blockError } = await supabase.from('ripples').insert({
+    const { error: blockError } = await supabase.from('notes').insert({
       author_id: user.id,
-      note: drop.body.length > 0 ? drop.body : null,
+      body: drop.body.length > 0 ? drop.body : null,
       media: drop.media,
       media_meta: mediaMetaFor(drop.media, drop.mediaMeta ?? {}),
-      splash_id: splash.id,
+      page_id: splash.id,
       // Its own day inside the post's range (0031); the database checks it.
       ...(drop.blockDay && drop.declaredEnd ? { occurred_on: drop.blockDay } : {}),
     });
     if (blockError) {
       // A post without the words that made it is not what was dropped.
-      await supabase.from('splashes').delete().eq('id', splash.id);
+      await supabase.from('pages').delete().eq('id', splash.id);
       return { ok: false, message: blockError.message };
     }
   }
@@ -135,7 +135,7 @@ async function setSplashDescriptionWork(id: string, text: string): Promise<Done>
   if (!parsed.success) return { ok: false, message: 'A description is up to 2,000 characters.' };
   const supabase = await createClient();
   const { data, error } = await supabase
-    .from('splashes')
+    .from('pages')
     .update({ description: parsed.data.text || null })
     .eq('id', parsed.data.id)
     .select('id');
@@ -154,7 +154,7 @@ export async function updateSplashHeader(id: string, input: Header): Promise<Spl
 export async function setSplashPinned(id: string, pinned: boolean): Promise<Done> {
   const supabase = await createClient();
   const { error } = await supabase
-    .from('splashes')
+    .from('pages')
     .update({ pinned_at: pinned ? new Date().toISOString() : null })
     .eq('id', id);
   if (error) return { ok: false, message: error.message };
@@ -170,10 +170,10 @@ export async function setSplashPinned(id: string, pinned: boolean): Promise<Done
 export async function deleteSplash(id: string): Promise<Done> {
   const supabase = await createClient();
 
-  const { data: blocks } = await supabase.from('ripples').select('media').eq('splash_id', id);
+  const { data: blocks } = await supabase.from('notes').select('media').eq('page_id', id);
   const paths = (blocks ?? []).flatMap((row) => row.media);
 
-  const { error } = await supabase.from('splashes').delete().eq('id', id);
+  const { error } = await supabase.from('pages').delete().eq('id', id);
   if (error) return { ok: false, message: error.message };
 
   await removeRippleMedia(paths);

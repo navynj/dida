@@ -5,7 +5,7 @@ import type { RippleWithSplash } from '@/lib/queries/ripples';
 /** My posts. RLS makes them mine; the filter makes the intent legible. */
 export async function getMySplashes(supabase: DuringClient, ownerId: string): Promise<Splash[]> {
   const { data, error } = await supabase
-    .from('splashes')
+    .from('pages')
     .select('*')
     .eq('owner_id', ownerId)
     .order('created_at', { ascending: false });

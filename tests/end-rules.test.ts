@@ -96,14 +96,14 @@ describe('the end is an ordinary field (H18)', () => {
 describe('naming what is in the way', () => {
   it('calls an unnoted span a break, since that is what one is (H15a2)', () => {
     expect(
-      strayMessage({ note: null, started_at: START, ended_at: END, occurred_time: '09:20:00' }),
+      strayMessage({ body: null, started_at: START, ended_at: END, occurred_time: '09:20:00' }),
     ).toBe('That span leaves the break at 09:20 outside this session.');
   });
 
   it('uses a note when the record has one', () => {
     expect(
       strayMessage({
-        note: 'parannoul on repeat',
+        body: 'parannoul on repeat',
         started_at: START,
         ended_at: END,
         occurred_time: '09:40:00',
@@ -113,7 +113,7 @@ describe('naming what is in the way', () => {
 
   it('calls a point a record, not a break', () => {
     expect(
-      strayMessage({ note: null, started_at: START, ended_at: START, occurred_time: '09:40:00' }),
+      strayMessage({ body: null, started_at: START, ended_at: START, occurred_time: '09:40:00' }),
     ).toBe('That span leaves the record at 09:40 outside this session.');
   });
 });

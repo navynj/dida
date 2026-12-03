@@ -11,7 +11,7 @@ export type SplashKind = 'mine' | 'own' | 'joint';
 /** One database act, or nothing to do. */
 export type Conversion =
   | { op: 'none' }
-  | { op: 'move_pool'; poolLaneId: string } // move_pool_splash (0020)
+  | { op: 'move_pool'; poolLaneId: string } // move_group_page (0020)
   | { op: 'set_lane'; myLaneId: string | null; placeOn: string | null };
 
 /** Where the record stands now, as the sheet loaded it. */

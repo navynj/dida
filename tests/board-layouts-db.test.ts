@@ -46,8 +46,8 @@ function set(
 ) {
   // No view is the call as the app before 0045 made it: the Calendar's.
   return asUser(who).rpc('set_board_layout', {
-    p_splash: splash,
-    p_pool: p as string,
+    p_page: splash,
+    p_group: p as string,
     p_patch: patch as never,
     p_clear: clear,
     ...(view ? { p_view: view } : {}),
@@ -61,8 +61,8 @@ async function read(
 ) {
   const { data } = await asUser(who)
     .from('board_layouts')
-    .select('layout, scope, user_id, pool_id')
-    .eq('splash_id', splash)
+    .select('layout, scope, user_id, group_id')
+    .eq('page_id', splash)
     .eq('scope', scope)
     .eq('view', view);
   return (data ?? []) as unknown as {
@@ -71,7 +71,7 @@ async function read(
     };
     scope: string;
     user_id: string | null;
-    pool_id: string | null;
+    group_id: string | null;
   }[];
 }
 
@@ -79,27 +79,28 @@ beforeAll(async () => {
   ana = await person('Ana');
   ben = await person('Ben');
   cal = await person('Cal');
-  const made = await asUser(ana).rpc('create_pool', {
+  const made = await asUser(ana).rpc('create_group', {
     p_name: 'Layouts',
     p_kind: null as unknown as 'friends',
-    p_lanes: [{ name: 'Trips', icon: '🏕', my_category_id: null }],
+    p_categories: [{ name: 'Trips', icon: '🏕', my_category_id: null }],
     p_include_history: false,
   });
   if (made.error) throw made.error;
   pool = made.data!;
-  lane = (await asAdmin().from('pool_lanes').select('id').eq('pool_id', pool).single()).data!.id;
-  const token = (await asUser(ana).rpc('create_invite', { p_pool: pool })).data![0].token;
-  const joined = await asUser(ben).rpc('join_pool', {
+  lane = (await asAdmin().from('group_categories').select('id').eq('group_id', pool).single()).data!
+    .id;
+  const token = (await asUser(ana).rpc('create_invite', { p_group: pool })).data![0].token;
+  const joined = await asUser(ben).rpc('join_group', {
     p_token: token,
     p_links: [],
     p_include_history: false,
   });
   if (joined.error) throw joined.error;
   splash = randomUUID();
-  const opened = await asUser(ana).rpc('create_together_splash', {
+  const opened = await asUser(ana).rpc('create_together_page', {
     p_id: splash,
-    p_pool: pool,
-    p_pool_lane: lane,
+    p_group: pool,
+    p_group_category: lane,
     p_title: 'A weekend',
     p_icon: '',
     p_declared_start: null as unknown as string,
@@ -107,11 +108,11 @@ beforeAll(async () => {
   });
   if (opened.error) throw opened.error;
   const ripple = await asAdmin()
-    .from('ripples')
+    .from('notes')
     .insert({
       author_id: ana,
-      splash_id: splash,
-      note: 'two photos',
+      page_id: splash,
+      body: 'two photos',
       media: [PHOTO_A, PHOTO_B],
     });
   if (ripple.error) throw ripple.error;
@@ -119,7 +120,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   const admin = asAdmin();
-  if (pool) await admin.from('pools').delete().eq('id', pool);
+  if (pool) await admin.from('groups').delete().eq('id', pool);
   for (const id of [ana, ben, cal]) if (id) await admin.auth.admin.deleteUser(id);
 });
 
@@ -180,7 +181,7 @@ describe('a pool layout', () => {
       .update({
         layout: { photos: { 'gone/photo.webp': { size: 0.5 }, [PHOTO_A]: { size: 0.6 } } },
       })
-      .eq('splash_id', splash)
+      .eq('page_id', splash)
       .eq('scope', 'pool');
     await set(ana, { label: { y: 0.5 } });
     const photos = (await read(ana, 'pool'))[0].layout.photos;
@@ -281,7 +282,7 @@ describe('a Home layout', () => {
     const { error } = await asUser(ben)
       .from('board_layouts')
       .delete()
-      .eq('splash_id', splash)
+      .eq('page_id', splash)
       .eq('scope', 'home');
     expect(error).toBeNull();
     expect(await read(ben, 'home')).toHaveLength(0);
@@ -293,7 +294,7 @@ describe('a Home layout', () => {
     const moved = await asUser(ben)
       .from('board_layouts')
       .update({ user_id: ana })
-      .eq('splash_id', splash)
+      .eq('page_id', splash)
       .eq('scope', 'home')
       .select();
     expect(moved.error ?? (moved.data?.length === 0 ? 'refused' : null)).not.toBeNull();
@@ -320,7 +321,7 @@ describe('a layout per view (0045)', () => {
     await asUser(ben)
       .from('board_layouts')
       .delete()
-      .eq('splash_id', splash)
+      .eq('page_id', splash)
       .eq('scope', 'home')
       .eq('view', 'lane');
     expect(await read(ben, 'home', 'lane')).toHaveLength(0);
@@ -338,8 +339,8 @@ describe('a layout per view (0045)', () => {
 
   it('refuses a view it does not know', async () => {
     const bad = await asUser(ana).rpc('set_board_layout', {
-      p_splash: splash,
-      p_pool: pool,
+      p_page: splash,
+      p_group: pool,
       p_patch: {} as never,
       p_view: 'week',
     });
@@ -349,7 +350,7 @@ describe('a layout per view (0045)', () => {
 
 describe('after leaving the pool', () => {
   it('keeps the pool’s layout for its members and my Home layout for me; I no longer read the pool’s', async () => {
-    const left = await asUser(ben).rpc('leave_pool', { p_pool: pool, p_keep: true });
+    const left = await asUser(ben).rpc('leave_group', { p_group: pool, p_keep: true });
     expect(left.error).toBeNull();
     expect(await read(ben, 'pool')).toHaveLength(0);
     expect(await read(ana, 'pool')).toHaveLength(1);

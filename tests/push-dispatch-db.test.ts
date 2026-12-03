@@ -67,10 +67,10 @@ async function subscribe(who: string, endpoint: string): Promise<void> {
 /** Ana makes a joint record with Everyone: Ben is invited. */
 async function invite(title = 'Tofino'): Promise<string> {
   const id = crypto.randomUUID();
-  const made = await asUser(ana).rpc('create_together_splash', {
+  const made = await asUser(ana).rpc('create_together_page', {
     p_id: id,
-    p_pool: pool,
-    p_pool_lane: lane,
+    p_group: pool,
+    p_group_category: lane,
     p_title: title,
     p_icon: '',
     p_declared_start: null as unknown as string,
@@ -89,17 +89,18 @@ beforeAll(async () => {
   ({ dispatchPushes } = await import('@/lib/notifications/dispatch'));
   ana = await person('Ana');
   ben = await person('Ben');
-  const made = await asUser(ana).rpc('create_pool', {
+  const made = await asUser(ana).rpc('create_group', {
     p_name: 'Crew',
     p_kind: null as unknown as 'friends',
-    p_lanes: [{ name: 'Trips', icon: '🏕', my_category_id: null }],
+    p_categories: [{ name: 'Trips', icon: '🏕', my_category_id: null }],
     p_include_history: false,
   });
   if (made.error) throw made.error;
   pool = made.data!;
-  lane = (await asUser(ana).from('pool_lanes').select('id').eq('pool_id', pool).single()).data!.id;
-  const token = (await asUser(ana).rpc('create_invite', { p_pool: pool })).data![0].token;
-  const joined = await asUser(ben).rpc('join_pool', {
+  lane = (await asUser(ana).from('group_categories').select('id').eq('group_id', pool).single())
+    .data!.id;
+  const token = (await asUser(ana).rpc('create_invite', { p_group: pool })).data![0].token;
+  const joined = await asUser(ben).rpc('join_group', {
     p_token: token,
     p_links: [],
     p_include_history: false,
@@ -116,8 +117,8 @@ beforeEach(() => {
 afterAll(async () => {
   vi.unstubAllEnvs();
   const admin = asAdmin();
-  await admin.from('ripples').delete().in('author_id', people);
-  await admin.from('pools').delete().eq('id', pool);
+  await admin.from('notes').delete().in('author_id', people);
+  await admin.from('groups').delete().eq('id', pool);
   for (const id of people) await admin.auth.admin.deleteUser(id);
 });
 
@@ -201,13 +202,13 @@ describe('dispatching', () => {
     await asAdmin()
       .from('notifications')
       .update({ created_at: new Date(Date.now() - 11 * 60 * 1000).toISOString() })
-      .eq('splash_id', record);
+      .eq('page_id', record);
     await dispatchPushes(ana);
     expect(sent).toEqual([]);
     const row = await asUser(ben)
       .from('notifications')
       .select('pushed_at, delivered_at')
-      .eq('splash_id', record)
+      .eq('page_id', record)
       .single();
     expect(row.data!.pushed_at).not.toBeNull();
     // Claimed, never sent: not a send the dashboard counts (H71).

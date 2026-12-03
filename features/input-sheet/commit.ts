@@ -68,17 +68,17 @@ async function commitRippleWork(input: Draft): Promise<CommitResult> {
   const endedAt = draft.endInstant ?? draft.startInstant;
 
   const { data, error } = await supabase
-    .from('ripples')
+    .from('notes')
     .insert({
       ...(draft.id ? { id: draft.id } : {}),
       author_id: user.id,
-      note: draft.note?.length ? draft.note : null,
+      body: draft.note?.length ? draft.note : null,
       media: draft.media,
       media_meta: mediaMetaFor(draft.media, draft.mediaMeta ?? {}),
       occurred_on: draft.occurredOn,
       occurred_time: draft.occurredTime,
       ended_at: endedAt,
-      splash_id: draft.splashId,
+      page_id: draft.splashId,
     })
     .select('id')
     .single();
@@ -99,7 +99,7 @@ function checkAnnotation(draft: Draft): Extract<CommitResult, { ok: false }> | n
     return { ok: false, reason: 'error', message: 'A time needs a date.' };
   }
   // An end needs a beginning: a clock to follow, or by dates alone a date
-  // (the row's own rule, ripples_ended_needs_date).
+  // (the row's own rule, notes_ended_needs_date).
   if (draft.endInstant !== null) {
     if (draft.occurredOn === null) {
       return { ok: false, reason: 'error', message: 'An end needs a start.' };
@@ -121,7 +121,7 @@ function checkAnnotation(draft: Draft): Extract<CommitResult, { ok: false }> | n
 export async function stopSession(rippleId: string): Promise<CommitResult> {
   const supabase = await createClient();
   const { error } = await supabase
-    .from('ripples')
+    .from('notes')
     .update({ ended_at: new Date().toISOString() })
     .eq('id', rippleId)
     .is('ended_at', null);

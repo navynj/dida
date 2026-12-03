@@ -45,12 +45,12 @@ test.beforeAll(async () => {
     ['Newer', '2026-10-21'],
   ]) {
     const post = await admin
-      .from('splashes')
+      .from('pages')
       .insert({
         owner_id: me,
         created_by: me,
         title,
-        declared_lane_id: lane.data.id,
+        declared_category_id: lane.data.id,
         declared_start: day,
       })
       .select('id')
@@ -58,8 +58,8 @@ test.beforeAll(async () => {
     if (post.error) throw post.error;
     splashes.push(post.data.id);
     const note = await admin
-      .from('ripples')
-      .insert({ author_id: me, note: `A note on ${title}`, splash_id: post.data.id });
+      .from('notes')
+      .insert({ author_id: me, body: `A note on ${title}`, page_id: post.data.id });
     if (note.error) throw note.error;
   }
 
@@ -82,8 +82,8 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  if (me) await admin.from('ripples').delete().eq('author_id', me);
-  for (const id of splashes) await admin.from('splashes').delete().eq('id', id);
+  if (me) await admin.from('notes').delete().eq('author_id', me);
+  for (const id of splashes) await admin.from('pages').delete().eq('id', id);
   if (me) await admin.auth.admin.deleteUser(me);
 });
 

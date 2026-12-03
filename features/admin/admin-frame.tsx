@@ -71,7 +71,7 @@ export function AdminFrame({
 export type ColumnGroup = { label: string; span: number };
 
 /**
- * A plain table. `groups` sets small headers over runs of columns (their
+ * A plain table. Its groups prop sets small headers over runs of columns (their
  * spans add up to the columns); `rowClass` marks a row, the admin's own.
  */
 export function Table({

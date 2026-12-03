@@ -175,7 +175,7 @@ export function SplashPage({
   // reply (a notification), its pool's (0053); else All (review).
   const [picked, setTab] = useState<string | null>(null);
   const openedAt = useOpenedAt();
-  const openedThread = responses.replies.find((r) => `reply-${r.id}` === openedAt)?.thread_pool_id;
+  const openedThread = responses.replies.find((r) => `reply-${r.id}` === openedAt)?.thread_group_id;
   const asked = picked ?? openedThread ?? ALL_TAB;
   // Responses are written into the pool shown (0053); the tab asked for
   // until the tabs below are read, then corrected (a tab that went away).
@@ -225,7 +225,7 @@ export function SplashPage({
     return `in ${threads.find((t) => t.poolId === poolId)?.label ?? 'a group'}`;
   };
   // Opened at a reply from the board: its block, brought into view.
-  const openedRipple = thread.replies.find((r) => `reply-${r.id}` === openedAt)?.ripple_id;
+  const openedRipple = thread.replies.find((r) => `reply-${r.id}` === openedAt)?.note_id;
   // Seen as of this open, on this device; its dots stay until the next (H25),
   // or until I tap that block's reactions or replies (Yoonji, in the session).
   const seenBefore = useSeenBefore(splash.id);
@@ -276,14 +276,14 @@ export function SplashPage({
     [],
   );
   const marksOf = (block: RippleWithSplash) =>
-    quoteMarks(block.note ?? '', [
-      ...thread.replies.filter((r) => r.ripple_id === block.id),
+    quoteMarks(block.body ?? '', [
+      ...thread.replies.filter((r) => r.note_id === block.id),
       ...(quoteCard?.rippleId === block.id && quoteCard.markId === PENDING_MARK && quoteCard.writing
         ? [{ id: PENDING_MARK, quote: quoteCard.writing.text, quote_at: quoteCard.writing.at }]
         : []),
     ]);
   const showsBlock = (block: RippleWithSplash): boolean =>
-    !block.thread_pool_id || shownPool === null || block.thread_pool_id === shownPool;
+    !block.thread_group_id || shownPool === null || block.thread_group_id === shownPool;
 
   /** A header change, shown at once: the post's lane and range are what its blocks take (H24). */
   function editHeader(edit: HeaderEdit): Promise<void> {
@@ -347,7 +347,7 @@ export function SplashPage({
   function shaped(base: RippleWithSplash, draft: BlockDraft): RippleWithSplash {
     return {
       ...base,
-      note: draft.note.trim().length > 0 ? draft.note : null,
+      body: draft.note.trim().length > 0 ? draft.note : null,
       media: draft.media,
       media_meta: { ...mediaMetaOf(base.media_meta), ...draft.mediaMeta },
       ...(draft.occurredOn ? { occurred_on: draft.occurredOn } : {}),
@@ -388,7 +388,7 @@ export function SplashPage({
       {
         id: draft.id,
         author_id: pool?.me ?? me ?? '',
-        note: null,
+        body: null,
         media: [],
         occurred_on: null,
         occurred_time: null,
@@ -399,12 +399,12 @@ export function SplashPage({
         created_at: new Date().toISOString(),
         // Mine, written now: today in my zone, as the trigger will store it.
         written_on: today,
-        parent_ripple_id: null,
-        thread_pool_id: sidePool,
+        parent_note_id: null,
+        thread_group_id: sidePool,
         video_previews: true,
         is_welcome: false,
         media_meta: {},
-        splash_id: target.splashId,
+        page_id: target.splashId,
         splash: {
           declared_start: page.splash.declaredRange?.start ?? null,
           title: page.splash.title,
@@ -483,7 +483,7 @@ export function SplashPage({
   const owner =
     scope === 'mine'
       ? (pool?.me ?? me)
-      : blocks.find((b) => b.author_id && !b.thread_pool_id)?.author_id;
+      : blocks.find((b) => b.author_id && !b.thread_group_id)?.author_id;
   // The record's own, mine on my record: whose the add slot calls theirs (H75).
   // Someone's record I am invited on is never mine, wherever it is read.
   const ownRecord = scope === 'mine' && !sidePool;
@@ -623,7 +623,7 @@ export function SplashPage({
     if (!block?.author_id) return null;
     const mark = marksOf(block).find((m) => m.ids.includes(markId));
     if (!mark) return null;
-    const again = quotable(block.note ?? '', mark.start, mark.end);
+    const again = quotable(block.body ?? '', mark.start, mark.end);
     const on = answered.handlers(block.id);
     return (
       <QuoteCard
@@ -858,7 +858,7 @@ export function SplashPage({
                     <NoteByline
                       authorId={block.author_id}
                       at={block.created_at}
-                      where={block.author_id !== owner ? labelOf(block.thread_pool_id) : null}
+                      where={block.author_id !== owner ? labelOf(block.thread_group_id) : null}
                     />
                   ),
                 body: entryBody(block),

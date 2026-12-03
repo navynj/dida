@@ -46,13 +46,13 @@ export function resolveEnd(before: Before, edit: EndEdit): string | null {
  * of its own (H15a2), so it is named by what it is.
  */
 export function strayMessage(stray: {
-  note: string | null;
+  body: string | null;
   started_at: string | null;
   ended_at: string | null;
   occurred_time: string | null;
 }): string {
   const isSpan = stray.ended_at !== null && stray.ended_at !== stray.started_at;
-  const label = stray.note ?? (isSpan ? 'the break' : 'the record');
+  const label = stray.body ?? (isSpan ? 'the break' : 'the record');
   const at = stray.occurred_time?.slice(0, 5);
 
   return `That span leaves ${label}${at ? ` at ${at}` : ''} outside this session.`;

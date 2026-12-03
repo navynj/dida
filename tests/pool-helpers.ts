@@ -7,20 +7,20 @@ import { asAdmin, asUser } from './as-user';
  */
 export async function othersLeave(pool: string, owner: string): Promise<void> {
   const { data, error } = await asAdmin()
-    .from('pool_members')
+    .from('group_members')
     .select('user_id')
-    .eq('pool_id', pool)
+    .eq('group_id', pool)
     .is('left_at', null)
     .neq('user_id', owner);
   if (error) throw error;
   for (const { user_id } of data ?? []) {
-    const left = await asUser(user_id).rpc('leave_pool', { p_pool: pool, p_keep: true });
+    const left = await asUser(user_id).rpc('leave_group', { p_group: pool, p_keep: true });
     if (left.error) throw left.error;
   }
 }
 
 /** The owner hands the pool to `to` (0063), so the owner may leave as a member. */
 export async function handOn(pool: string, owner: string, to: string): Promise<void> {
-  const done = await asUser(owner).rpc('transfer_pool_owner', { p_pool: pool, p_to: to });
+  const done = await asUser(owner).rpc('transfer_group_owner', { p_group: pool, p_to: to });
   if (done.error) throw done.error;
 }

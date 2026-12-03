@@ -53,34 +53,34 @@ beforeAll(async () => {
 
   // As the composer drops it (H24): the date and lane on the splash, the
   // ripple carrying neither.
-  await client.from('splashes').insert({
+  await client.from('pages').insert({
     id: DROPPED,
     owner_id: me,
     title: 'Coffee',
     declared_start: '2026-10-20',
-    declared_lane_id: LANE,
+    declared_category_id: LANE,
   });
   first = (
     await client
-      .from('ripples')
-      .insert({ author_id: me, note: 'flat white', splash_id: DROPPED })
+      .from('notes')
+      .insert({ author_id: me, body: 'flat white', page_id: DROPPED })
       .select('id')
       .single()
   ).data!.id;
 
-  await client.from('splashes').insert({
+  await client.from('pages').insert({
     id: RANGED,
     owner_id: me,
     title: 'Whistler',
     declared_start: '2026-10-10',
     declared_end: '2026-10-12',
-    declared_lane_id: LANE,
+    declared_category_id: LANE,
   });
 
-  const made = await client.rpc('create_pool', {
+  const made = await client.rpc('create_group', {
     p_name: 'Edit pool',
     p_kind: null as unknown as 'friends',
-    p_lanes: [
+    p_categories: [
       { name: 'Food', icon: '🍽️', my_category_id: null },
       { name: 'Media', icon: '🎬', my_category_id: null },
     ],
@@ -89,15 +89,14 @@ beforeAll(async () => {
   if (made.error) throw made.error;
   pool = made.data!;
   lanes = Object.fromEntries(
-    (await client.from('pool_lanes').select('id, name').eq('pool_id', pool)).data!.map((l) => [
-      l.name,
-      l.id,
-    ]),
+    (await client.from('group_categories').select('id, name').eq('group_id', pool)).data!.map(
+      (l) => [l.name, l.id],
+    ),
   );
-  const own = await client.rpc('create_own_pool_splash', {
+  const own = await client.rpc('create_own_group_page', {
     p_id: OWN,
-    p_pool: pool,
-    p_pool_lane: lanes.Food,
+    p_group: pool,
+    p_group_category: lanes.Food,
     p_title: 'Mine here',
   });
   if (own.error) throw own.error;
@@ -106,10 +105,10 @@ beforeAll(async () => {
 afterAll(async () => {
   const admin = asAdmin();
   if (me) {
-    await admin.from('ripples').delete().eq('author_id', me);
-    await admin.from('splashes').delete().eq('owner_id', me);
+    await admin.from('notes').delete().eq('author_id', me);
+    await admin.from('pages').delete().eq('owner_id', me);
   }
-  if (pool) await admin.from('pools').delete().eq('id', pool);
+  if (pool) await admin.from('groups').delete().eq('id', pool);
   if (me) await admin.auth.admin.deleteUser(me);
 });
 
@@ -143,9 +142,9 @@ describe('the edit sheet’s date', () => {
       declaredEnd: null,
     });
     expect(done).toEqual({ ok: true });
-    const splash = (await asUser(me).from('splashes').select('*').eq('id', DROPPED).single()).data!;
+    const splash = (await asUser(me).from('pages').select('*').eq('id', DROPPED).single()).data!;
     expect(splash.declared_start).toBe('2026-10-21');
-    const row = (await asUser(me).from('ripples').select('*').eq('id', first).single()).data!;
+    const row = (await asUser(me).from('notes').select('*').eq('id', first).single()).data!;
     expect(row).toMatchObject({ occurred_on: null, occurred_time: null });
   });
 
@@ -174,20 +173,20 @@ describe('a pool’s own splash in the edit sheet (0020)', () => {
     expect(done).toEqual({ ok: true });
     const placed = (
       await asUser(me)
-        .from('splash_placements')
-        .select('pool_lane_id')
-        .eq('splash_id', OWN)
+        .from('page_placements')
+        .select('group_category_id')
+        .eq('page_id', OWN)
         .single()
     ).data!;
-    expect(placed.pool_lane_id).toBe(lanes.Media);
+    expect(placed.group_category_id).toBe(lanes.Media);
   });
 });
 
 describe('renaming a pool (0021)', () => {
   it('is its creator’s, trimmed', async () => {
-    const { error } = await asUser(me).rpc('rename_pool', { p_pool: pool, p_name: '  Edited  ' });
+    const { error } = await asUser(me).rpc('rename_group', { p_group: pool, p_name: '  Edited  ' });
     expect(error).toBeNull();
-    const row = (await asUser(me).from('pools').select('name').eq('id', pool).single()).data!;
+    const row = (await asUser(me).from('groups').select('name').eq('id', pool).single()).data!;
     expect(row.name).toBe('Edited');
   });
 });

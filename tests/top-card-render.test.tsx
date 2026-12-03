@@ -90,13 +90,13 @@ function splash(id: string, title: string): Splash {
     title,
     declared_start: '2026-09-20',
     declared_end: null,
-    declared_lane_id: 'c-day',
+    declared_category_id: 'c-day',
     session_id: null,
     icon: null,
     pinned_at: null,
-    pool_id: null,
-    pool_lane_id: null,
-    own_pool_id: null,
+    group_id: null,
+    group_category_id: null,
+    own_group_id: null,
     joint_invite_all: false,
     is_welcome: false,
     description: null,
@@ -109,22 +109,22 @@ function splash(id: string, title: string): Splash {
 }
 
 const reaction = (ripple: string, user: string, emoji: string, at: string): ReactionRow => ({
-  ripple_id: ripple,
+  note_id: ripple,
   user_id: user,
   emoji,
   created_at: `2026-09-21T${at}:00:00Z`,
-  thread_pool_id: null,
+  thread_group_id: null,
 });
 const reply = (id: string, ripple: string, body: string, at: string): ReplyRow => ({
   id,
-  ripple_id: ripple,
+  note_id: ripple,
   author_id: MINA,
   body,
   created_at: `2026-09-22T${at}:00:00Z`,
   edited_at: null,
   hidden: false,
   former: false,
-  thread_pool_id: null,
+  thread_group_id: null,
 });
 
 /** A post with two ripples: four photos and three replies on the first, one reply on the second. */

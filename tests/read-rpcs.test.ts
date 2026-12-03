@@ -16,9 +16,10 @@ function volatility(): Map<string, 'read' | 'write'> {
   const kinds = new Map<string, 'read' | 'write'>();
   for (const file of readdirSync(MIGRATIONS).sort()) {
     const sql = readFileSync(join(MIGRATIONS, file), 'utf8');
-    // The header, up to the body's opening $$: where volatility is declared.
+    // The header, up to the body's opening $$ (or $tag$, as pg_get_functiondef
+    // writes it): where volatility is declared.
     for (const [header, name] of sql.matchAll(
-      /create (?:or replace )?function public\.(\w+)\s*\([\s\S]*?\$\$/gi,
+      /create (?:or replace )?function public\.(\w+)\s*\([\s\S]*?\$\w*\$/gi,
     )) {
       kinds.set(name, /\b(stable|immutable)\b/i.test(header) ? 'read' : 'write');
     }

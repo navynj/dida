@@ -136,8 +136,8 @@ export async function setPoolTheme(
   const parsed = poolTheme.safeParse({ poolId, color, mode });
   if (!parsed.success) return { ok: false, message: 'That colour is not one of the twelve.' };
   const supabase = await createClient();
-  const { error } = await supabase.rpc('set_pool_theme', {
-    p_pool: parsed.data.poolId,
+  const { error } = await supabase.rpc('set_group_theme', {
+    p_group: parsed.data.poolId,
     p_theme: parsed.data.color as string,
     p_mode: parsed.data.mode as string,
   });
@@ -165,8 +165,8 @@ export async function setMyPoolTheme(
   const supabase = await createClient();
   const user = await getAuthUser(supabase);
   if (!user) return { ok: false, message: 'Sign in again to save your colour.' };
-  const { error } = await supabase.from('member_pool_settings').upsert({
-    pool_id: parsed.data.poolId,
+  const { error } = await supabase.from('member_group_settings').upsert({
+    group_id: parsed.data.poolId,
     user_id: user.id,
     theme: parsed.data.color,
     // Cleared, the colour takes its mode with it.

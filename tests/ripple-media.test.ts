@@ -10,25 +10,25 @@ describe('a ripple’s media: its photos, then the videos its words link to (par
     const media = rippleMedia({
       id: 'r1',
       media: ['a/one.webp'],
-      note: `watch https://youtu.be/${ID}?t=30`,
+      body: `watch https://youtu.be/${ID}?t=30`,
     });
     expect(media.map((m) => m.path)).toEqual(['a/one.webp', `yt:${ID}`]);
     expect(media[1].video).toEqual({ id: ID, start: 30, short: false });
   });
 
   it('keeps a video’s key when the words around it change, so its layout stays with it', () => {
-    const before = rippleMedia({ id: 'r1', media: [], note: `https://youtu.be/${ID}` });
+    const before = rippleMedia({ id: 'r1', media: [], body: `https://youtu.be/${ID}` });
     const after = rippleMedia({
       id: 'r1',
       media: [],
-      note: `rewritten, a new line, and https://www.youtube.com/watch?v=${ID}&t=5 again`,
+      body: `rewritten, a new line, and https://www.youtube.com/watch?v=${ID}&t=5 again`,
     });
     expect(after.map((m) => m.path)).toEqual(before.map((m) => m.path));
   });
 
   it('lists none with video previews turned off', () => {
     expect(
-      rippleMedia({ id: 'r1', media: [], note: `https://youtu.be/${ID}`, video_previews: false }),
+      rippleMedia({ id: 'r1', media: [], body: `https://youtu.be/${ID}`, video_previews: false }),
     ).toEqual([]);
   });
 });

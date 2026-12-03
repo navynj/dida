@@ -1,6 +1,6 @@
 import type { Database } from '@/lib/database.types';
 
-type RippleMode = Database['public']['Enums']['ripple_mode'];
+type RippleMode = Database['public']['Enums']['note_mode'];
 
 /**
  * The seed every new profile starts with (E1: presets declare a culture, not

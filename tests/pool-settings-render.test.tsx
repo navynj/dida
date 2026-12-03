@@ -358,7 +358,7 @@ describe('the pool settings sheet’s shape (review)', () => {
 describe('the pool’s lanes are Home’s lane rows (H42b)', () => {
   const lane = (id: string, name: string, position: number) => ({
     id,
-    pool_id: 'p-a',
+    group_id: 'p-a',
     name,
     icon: '🌊',
     description: null,

@@ -64,10 +64,10 @@ async function device(browser: Browser, baseURL: string): Promise<Page> {
 async function reply(body: string): Promise<void> {
   ok(
     await asUser(ben.id).rpc('add_reply', {
-      p_ripple: ripple,
+      p_note: ripple,
       p_body: body,
       p_id: crypto.randomUUID(),
-      p_pool: pool,
+      p_group: pool,
     }),
   );
 }
@@ -78,7 +78,7 @@ const unread = async () =>
       .from('notifications')
       .select('id')
       .eq('recipient_id', ana.id)
-      .eq('splash_id', record)
+      .eq('page_id', record)
       .is('read_at', null),
   ).length;
 
@@ -87,19 +87,19 @@ test.beforeAll(async () => {
   ana = await person('Ana');
   ben = await person('Ben');
   pool = ok(
-    await asUser(ana.id).rpc('create_pool', {
+    await asUser(ana.id).rpc('create_group', {
       p_name: 'Seen',
       p_kind: null as unknown as 'friends',
-      p_lanes: [{ name: 'Days', icon: '☀️', my_category_id: null }],
+      p_categories: [{ name: 'Days', icon: '☀️', my_category_id: null }],
       p_include_history: false,
     }),
   )!;
   const lane = ok(
-    await asUser(ana.id).from('pool_lanes').select('id').eq('pool_id', pool).single(),
+    await asUser(ana.id).from('group_categories').select('id').eq('group_id', pool).single(),
   ).id;
-  const token = ok(await asUser(ana.id).rpc('create_invite', { p_pool: pool }))![0].token;
+  const token = ok(await asUser(ana.id).rpc('create_invite', { p_group: pool }))![0].token;
   ok(
-    await asUser(ben.id).rpc('join_pool', {
+    await asUser(ben.id).rpc('join_group', {
       p_token: token,
       p_links: [],
       p_include_history: false,
@@ -108,31 +108,31 @@ test.beforeAll(async () => {
   ok(
     await asUser(ana.id)
       .from('member_notification_prefs')
-      .upsert({ pool_id: pool, user_id: ana.id, type: 'reply', value: 'on' }),
+      .upsert({ group_id: pool, user_id: ana.id, type: 'reply', value: 'on' }),
   );
   record = crypto.randomUUID();
   ok(
-    await asUser(ana.id).rpc('create_own_pool_splash', {
+    await asUser(ana.id).rpc('create_own_group_page', {
       p_id: record,
-      p_pool: pool,
-      p_pool_lane: lane,
+      p_group: pool,
+      p_group_category: lane,
       p_title: 'Seen twice',
     }),
   );
   ripple = ok(
     await asUser(ana.id)
-      .from('ripples')
-      .insert({ author_id: ana.id, note: 'Ana wrote', splash_id: record })
+      .from('notes')
+      .insert({ author_id: ana.id, body: 'Ana wrote', page_id: record })
       .select('id')
       .single(),
   ).id;
 });
 
 test.afterAll(async () => {
-  if (pool) await admin.from('pools').delete().eq('id', pool);
+  if (pool) await admin.from('groups').delete().eq('id', pool);
   for (const id of [ana.id, ben.id].filter(Boolean)) {
-    await admin.from('ripples').delete().eq('author_id', id);
-    await admin.from('splashes').delete().eq('owner_id', id);
+    await admin.from('notes').delete().eq('author_id', id);
+    await admin.from('pages').delete().eq('owner_id', id);
     await admin.auth.admin.deleteUser(id);
   }
 });
@@ -140,7 +140,7 @@ test.afterAll(async () => {
 /** When Ana last saw the record, as the server has it (ms; 0 never). */
 const seenAt = async () => {
   const rows = ok(
-    await admin.from('splash_seen').select('seen_at').eq('user_id', ana.id).eq('splash_id', record),
+    await admin.from('page_seen').select('seen_at').eq('user_id', ana.id).eq('page_id', record),
   );
   return rows.length ? Date.parse(rows[0].seen_at) : 0;
 };

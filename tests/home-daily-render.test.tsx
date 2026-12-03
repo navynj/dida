@@ -40,11 +40,11 @@ function ripple(over: Partial<RippleWithSplash> = {}): RippleWithSplash {
   return written({
     id: 'r1',
     author_id: 'a1',
-    thread_pool_id: null,
+    thread_group_id: null,
     video_previews: true,
     is_welcome: false,
     media_meta: {},
-    note: 'spec rewrite',
+    body: 'spec rewrite',
     media: [],
     occurred_on: '2026-09-19',
     occurred_time: '09:00:00',
@@ -52,8 +52,8 @@ function ripple(over: Partial<RippleWithSplash> = {}): RippleWithSplash {
     planned: false,
     participants: [],
     created_at: '2026-09-19T16:00:00.000Z',
-    parent_ripple_id: null,
-    splash_id: null,
+    parent_note_id: null,
+    page_id: null,
     started_at: null,
     ...over,
   });
@@ -112,7 +112,7 @@ describe('a Ripple on the axis', () => {
 
   it('gives a locked Ripple no marker of its own', () => {
     // SPEC: this view is mine alone; lock state surfaces in the mini sheet.
-    const { container } = row({ note: 'the thing I am not saying out loud yet' });
+    const { container } = row({ body: 'the thing I am not saying out loud yet' });
     expect(container.textContent).not.toMatch(/lock/i);
   });
 });

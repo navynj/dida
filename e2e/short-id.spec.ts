@@ -39,8 +39,13 @@ test.beforeAll(async () => {
   if (lane.error) throw lane.error;
   laneId = lane.data.id;
   const post = await admin
-    .from('splashes')
-    .insert({ owner_id: user, created_by: user, title: 'A walk', declared_lane_id: lane.data.id })
+    .from('pages')
+    .insert({
+      owner_id: user,
+      created_by: user,
+      title: 'A walk',
+      declared_category_id: lane.data.id,
+    })
     .select('id')
     .single();
   if (post.error) throw post.error;
@@ -62,7 +67,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  if (splash) await admin.from('splashes').delete().eq('id', splash);
+  if (splash) await admin.from('pages').delete().eq('id', splash);
   if (user) await admin.auth.admin.deleteUser(user);
 });
 

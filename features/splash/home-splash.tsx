@@ -55,7 +55,7 @@ export async function HomeSplash({ id }: { id: string }) {
   // alone, by its own id, as Home shows it (summarizeAll).
   const lone = board
     ? null
-    : (ripples.find((r) => r.id === id && !boards.some((b) => b.id === r.splash_id)) ?? null);
+    : (ripples.find((r) => r.id === id && !boards.some((b) => b.id === r.page_id)) ?? null);
   // Gone (a delete from this very sheet re-reads here as it closes): said,
   // never a 404 (review).
   if (!board && !lone) return <SplashGone />;
@@ -64,11 +64,11 @@ export async function HomeSplash({ id }: { id: string }) {
   // a record with exactly the ripples I can read.
   const { data: theirs } = board
     ? await supabase
-        .from('ripples')
+        .from('notes')
         .select(WITH_SPLASH)
-        .eq('splash_id', id)
+        .eq('page_id', id)
         .neq('author_id', profile.id)
-        .is('parent_ripple_id', null)
+        .is('parent_note_id', null)
         .returns<RippleWithSplash[]>()
     : { data: [] as RippleWithSplash[] };
   // A thread handed to a pool I left with remove (0061): still on my
@@ -85,7 +85,7 @@ export async function HomeSplash({ id }: { id: string }) {
 
   // The one order (H42g): by day inside a range, else as written; a frozen date places nothing.
   const blocks = orderBlocks(
-    board ? [...ripples.filter((r) => r.splash_id === id), ...others] : [lone!],
+    board ? [...ripples.filter((r) => r.page_id === id), ...others] : [lone!],
     board ? declaredRange(board) : null,
   );
   const summary = board
@@ -95,18 +95,18 @@ export async function HomeSplash({ id }: { id: string }) {
   // Someone besides me sees it: shared to a pool, or a pool's own (H25).
   const respondable =
     !!board &&
-    (board.own_pool_id !== null || placements.some((p) => p.splashId === board.id && p.shared));
+    (board.own_group_id !== null || placements.some((p) => p.splashId === board.id && p.shared));
   const responses = await getRippleResponses(
     supabase,
     blocks.map((r) => r.id),
   );
 
   const { data: lockRows } = await supabase
-    .from('ripple_audience')
-    .select('ripple_id')
+    .from('note_audience')
+    .select('note_id')
     .eq('target_type', 'lock')
     .in(
-      'ripple_id',
+      'note_id',
       blocks.length ? blocks.map((r) => r.id) : ['00000000-0000-0000-0000-000000000000'],
     );
 
@@ -147,11 +147,11 @@ export async function HomeSplash({ id }: { id: string }) {
   // Every place it could get a tab: the page keeps those with a response,
   // live, and shows the row from two (H33, H75 revised; thread-tabs).
   const responded = (pid: string): boolean =>
-    responses.replies.some((r) => r.thread_pool_id === pid) ||
-    responses.reactions.some((r) => r.thread_pool_id === pid);
+    responses.replies.some((r) => r.thread_group_id === pid) ||
+    responses.reactions.some((r) => r.thread_group_id === pid);
   const threads = placed
     .filter(
-      (p) => p.shared || others.some((r) => r.thread_pool_id === p.poolId) || responded(p.poolId),
+      (p) => p.shared || others.some((r) => r.thread_group_id === p.poolId) || responded(p.poolId),
     )
     .map((p) => ({
       poolId: p.poolId,
@@ -168,7 +168,7 @@ export async function HomeSplash({ id }: { id: string }) {
         splash={summary}
         blocks={blocks}
         photos={photos}
-        lockedIds={(lockRows ?? []).map((row) => row.ripple_id)}
+        lockedIds={(lockRows ?? []).map((row) => row.note_id)}
         categories={categories}
         timeZone={profile.timezone}
         today={today}

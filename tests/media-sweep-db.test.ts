@@ -66,14 +66,14 @@ beforeAll(async () => {
     .single();
   if (lane.error) throw lane.error;
   const made = await admin
-    .from('splashes')
-    .insert({ owner_id: ana, created_by: ana, title: 'Kept', declared_lane_id: lane.data.id })
+    .from('pages')
+    .insert({ owner_id: ana, created_by: ana, title: 'Kept', declared_category_id: lane.data.id })
     .select('id')
     .single();
   if (made.error) throw made.error;
   splash = made.data.id;
   const created = await admin
-    .from('pools')
+    .from('groups')
     .insert({ name: 'Sweep', owner_id: ana })
     .select('id')
     .single();
@@ -88,8 +88,8 @@ beforeAll(async () => {
   await put('ripple-media', unnamed.replace('.webp', '.d.webp'));
   await put('ripple-media', unnamed.replace('.webp', '.t.webp'));
   const ripple = await admin
-    .from('ripples')
-    .insert({ author_id: ana, splash_id: splash, media: [named] });
+    .from('notes')
+    .insert({ author_id: ana, page_id: splash, media: [named] });
   if (ripple.error) throw ripple.error;
 
   // A face a profile names, and one nobody's profile does; a pool's photo it does not name.
@@ -105,8 +105,8 @@ afterAll(async () => {
     const left = mine.filter((o) => o.bucket === bucket).map((o) => o.path);
     if (left.length) await storage.remove(bucket, left);
   }
-  await admin.from('splashes').delete().eq('id', splash);
-  await admin.from('pools').delete().eq('id', pool);
+  await admin.from('pages').delete().eq('id', splash);
+  await admin.from('groups').delete().eq('id', pool);
   for (const id of [ana, bare]) await admin.auth.admin.deleteUser(id);
 });
 

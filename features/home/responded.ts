@@ -21,7 +21,7 @@ export async function sharedSplashIds(
   const placed = known ?? (await getMyPlacements(supabase, me));
   return new Set([
     ...joints.map((j) => j.id),
-    ...mine.flatMap((s) => (s.own_pool_id ? [s.id] : [])),
+    ...mine.flatMap((s) => (s.own_group_id ? [s.id] : [])),
     ...placed.flatMap((p) => (p.shared ? [p.splashId] : [])),
   ]);
 }
@@ -52,8 +52,8 @@ export async function withResponded(
       ...card,
       responded: {
         value: {
-          reactions: responded.reactions.filter((r) => ids.has(r.ripple_id)),
-          replies: responded.replies.filter((r) => ids.has(r.ripple_id)),
+          reactions: responded.reactions.filter((r) => ids.has(r.note_id)),
+          replies: responded.replies.filter((r) => ids.has(r.note_id)),
         },
         locked,
         ...(mine?.ids.has(card.splash.id)

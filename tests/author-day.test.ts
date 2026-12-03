@@ -24,13 +24,13 @@ function splash(
     title: over.id,
     declared_start: null,
     declared_end: null,
-    declared_lane_id: null,
+    declared_category_id: null,
     icon: null,
     session_id: null,
     pinned_at: null,
-    pool_id: null,
-    pool_lane_id: null,
-    own_pool_id: null,
+    group_id: null,
+    group_category_id: null,
+    own_group_id: null,
     joint_invite_all: false,
     is_welcome: false,
     description: null,
@@ -45,15 +45,15 @@ function splash(
 function ripple(
   over: Partial<PoolRipple> & {
     id: string;
-    splash_id: string;
+    page_id: string;
     created_at: string;
     written_on: string;
   },
 ): PoolRipple {
   return {
     author_id: 'u-van',
-    thread_pool_id: null,
-    note: 'words',
+    thread_group_id: null,
+    body: 'words',
     media: [],
     occurred_on: null,
     occurred_time: null,
@@ -71,7 +71,7 @@ describe('the author’s local day', () => {
     const post = splash({ id: 'late', created_at: LATE, written_on: '2026-10-22' });
     const block = ripple({
       id: 'b',
-      splash_id: 'late',
+      page_id: 'late',
       created_at: LATE,
       written_on: '2026-10-22',
     });
@@ -102,12 +102,12 @@ describe('the author’s local day', () => {
           timeZone: SEOUL,
         },
       ],
-      lanes: [{ id: 'l', pool_id: 'p', name: 'Food', icon: '🍽️', description: null, position: 0 }],
+      lanes: [{ id: 'l', group_id: 'p', name: 'Food', icon: '🍽️', description: null, position: 0 }],
       placements: [
         { splashId: 'late', poolId: 'p', poolLaneId: 'l', shared: true, ownerId: 'u-van' },
       ],
       splashes: [splash({ id: 'late', created_at: LATE, written_on: '2026-10-22' })],
-      ripples: [ripple({ id: 'b', splash_id: 'late', created_at: LATE, written_on: '2026-10-22' })],
+      ripples: [ripple({ id: 'b', page_id: 'late', created_at: LATE, written_on: '2026-10-22' })],
       invites: [],
     };
     const [card] = poolCards(view, 'lane', 'u-seoul', SEOUL, NOW);

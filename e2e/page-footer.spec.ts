@@ -48,29 +48,29 @@ test.beforeAll(async () => {
   if (lane.error) throw lane.error;
   short = crypto.randomUUID();
   long = crypto.randomUUID();
-  const pages = await admin.from('splashes').insert([
+  const pages = await admin.from('pages').insert([
     {
       id: short,
       owner_id: id,
       title: 'A short page',
       declared_start: '2026-11-13',
-      declared_lane_id: lane.data.id,
+      declared_category_id: lane.data.id,
     },
     {
       id: long,
       owner_id: id,
       title: 'A long page',
       declared_start: '2026-11-12',
-      declared_lane_id: lane.data.id,
+      declared_category_id: lane.data.id,
     },
   ]);
   if (pages.error) throw pages.error;
-  const notes = await admin.from('ripples').insert([
-    { author_id: id, note: 'Coffee by the window.', splash_id: short },
+  const notes = await admin.from('notes').insert([
+    { author_id: id, note: 'Coffee by the window.', page_id: short },
     ...Array.from({ length: 24 }, (_, i) => ({
       author_id: id,
       note: `Note ${i + 1}. A paragraph long enough to take a few lines on a phone, so the page runs well past the sheet and its notes scroll under the add row.`,
-      splash_id: long,
+      page_id: long,
     })),
   ]);
   if (notes.error) throw notes.error;
@@ -78,7 +78,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   if (me.id) {
-    await admin.from('splashes').delete().eq('owner_id', me.id);
+    await admin.from('pages').delete().eq('owner_id', me.id);
     await admin.auth.admin.deleteUser(me.id);
   }
 });

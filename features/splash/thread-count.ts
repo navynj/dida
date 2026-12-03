@@ -6,10 +6,10 @@
 export function threadCount(
   poolId: string,
   me: string,
-  ripples: { author_id: string | null; thread_pool_id: string | null }[],
-  replies: { author_id: string; thread_pool_id: string | null }[],
+  ripples: { author_id: string | null; thread_group_id: string | null }[],
+  replies: { author_id: string; thread_group_id: string | null }[],
 ): number {
-  const theirs = (row: { author_id: string | null; thread_pool_id: string | null }): boolean =>
-    row.thread_pool_id === poolId && row.author_id !== null && row.author_id !== me;
+  const theirs = (row: { author_id: string | null; thread_group_id: string | null }): boolean =>
+    row.thread_group_id === poolId && row.author_id !== null && row.author_id !== me;
   return ripples.filter(theirs).length + replies.filter(theirs).length;
 }

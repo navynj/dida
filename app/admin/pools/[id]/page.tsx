@@ -25,7 +25,7 @@ export default async function AdminPool({ params, searchParams }: PageProps<'/ad
     read.people(db, id),
     read.events(db, id),
   ]);
-  const pool = pools.find((p) => p.pool_id === id);
+  const pool = pools.find((p) => p.group_id === id);
   if (!pool) notFound();
   const people = withOwnersJoined(readPeople, pools);
   const opens = people.length
@@ -57,7 +57,7 @@ export default async function AdminPool({ params, searchParams }: PageProps<'/ad
     <AdminFrame path={`/admin/pools/${id}`} zone={zone} trackingStart={start}>
       <h1 className="mb-4 text-lg font-semibold">{pool.name}</h1>
       <p className="text-pool-500 mb-1">
-        Created {formatAt(pool.created_at, zone)} · {pool.pool_id}
+        Created {formatAt(pool.created_at, zone)} · {pool.group_id}
       </p>
       <p className="text-pool-500 mb-6">{LOCKED_ON_POOL_PAGES}</p>
 

@@ -2,7 +2,7 @@ import type { Database } from '@/lib/database.types';
 import { getAuthUser, type DuringClient } from '@/lib/queries/profile';
 import type { IsoDate } from '@/lib/time';
 
-export type Ripple = Database['public']['Tables']['ripples']['Row'];
+export type Ripple = Database['public']['Tables']['notes']['Row'];
 
 /**
  * A block with the post it composes, because an unannotated block rests at
@@ -13,7 +13,7 @@ export type RippleWithSplash = Ripple & {
   splash?: { declared_start: string | null; title: string } | null;
 };
 
-export const WITH_SPLASH = '*, splash:splashes(declared_start, title)';
+export const WITH_SPLASH = '*, splash:pages(declared_start, title)';
 
 /**
  * One author's day, top level only. Chronological top to bottom (H2), with
@@ -32,11 +32,11 @@ export async function getRipplesForDate(
   occurredOn: IsoDate,
 ): Promise<RippleWithSplash[]> {
   const { data, error } = await supabase
-    .from('ripples')
+    .from('notes')
     .select(WITH_SPLASH)
     .eq('author_id', authorId)
     .eq('occurred_on', occurredOn)
-    .is('parent_ripple_id', null)
+    .is('parent_note_id', null)
     .order('occurred_time', { ascending: true, nullsFirst: true })
     .order('created_at', { ascending: true })
     .returns<RippleWithSplash[]>();

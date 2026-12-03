@@ -61,15 +61,15 @@ test.beforeAll(async () => {
     auth: { persistSession: false },
     global: { headers: { Authorization: `Bearer ${host.hash.get('access_token')}` } },
   });
-  const made = await asHost.rpc('create_pool', {
+  const made = await asHost.rpc('create_group', {
     p_name: 'Names',
     p_kind: null as unknown as 'friends',
-    p_lanes: [{ name: 'Trips', icon: '🏕', my_category_id: null }],
+    p_categories: [{ name: 'Trips', icon: '🏕', my_category_id: null }],
     p_include_history: false,
   });
   if (made.error) throw made.error;
   pool = made.data!;
-  const invite = await asHost.rpc('create_invite', { p_pool: pool });
+  const invite = await asHost.rpc('create_invite', { p_group: pool });
   if (invite.error) throw invite.error;
   token = invite.data![0].token;
 
@@ -78,7 +78,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  if (pool) await admin.from('pools').delete().eq('id', pool);
+  if (pool) await admin.from('groups').delete().eq('id', pool);
   for (const id of people) await admin.auth.admin.deleteUser(id);
 });
 

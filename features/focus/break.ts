@@ -42,18 +42,18 @@ export async function startBreak(sessionId: string): Promise<CommitResult> {
   }).formatToParts(new Date());
   const at = Object.fromEntries(local.map((part) => [part.type, part.value]));
 
-  const { data: parent } = await supabase.from('ripples').select('id').eq('id', sessionId).single();
+  const { data: parent } = await supabase.from('notes').select('id').eq('id', sessionId).single();
   if (!parent) return { ok: false, reason: 'error', message: 'That session is gone.' };
 
   const { data, error } = await supabase
-    .from('ripples')
+    .from('notes')
     .insert({
       author_id: user.id,
-      note: null,
+      body: null,
       occurred_on: `${at.year}-${at.month}-${at.day}`,
       occurred_time: `${at.hour}:${at.minute}`,
       ended_at: null,
-      parent_ripple_id: sessionId,
+      parent_note_id: sessionId,
     })
     .select('id')
     .single();
@@ -69,7 +69,7 @@ export async function startBreak(sessionId: string): Promise<CommitResult> {
 export async function endBreak(breakId: string): Promise<CommitResult> {
   const supabase = await createClient();
   const { error } = await supabase
-    .from('ripples')
+    .from('notes')
     .update({ ended_at: new Date().toISOString() })
     .eq('id', breakId)
     .is('ended_at', null);
@@ -98,7 +98,7 @@ export async function stopSessionWithBreak(
 
   const supabase = await createClient();
   const { error } = await supabase
-    .from('ripples')
+    .from('notes')
     .update({ ended_at: new Date().toISOString() })
     .eq('id', sessionId)
     .is('ended_at', null);

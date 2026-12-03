@@ -59,7 +59,7 @@ async function updateRippleWork(input: Edit): Promise<CommitResult> {
     return { ok: false, reason: 'error', message: 'A time needs a date.' };
   }
   // An end needs a beginning: a clock to follow, or by dates alone a date
-  // (the row's own rule, ripples_ended_needs_date).
+  // (the row's own rule, notes_ended_needs_date).
   if (edit.endInstant !== null) {
     if (edit.occurredOn === null) {
       return { ok: false, reason: 'error', message: 'An end needs a start.' };
@@ -73,8 +73,8 @@ async function updateRippleWork(input: Edit): Promise<CommitResult> {
   }
 
   const { data: before } = await supabase
-    .from('ripples')
-    .select('splash_id, media_meta')
+    .from('notes')
+    .select('page_id, media_meta')
     .eq('id', edit.id)
     .single();
   if (!before) return { ok: false, reason: 'error', message: 'That record is gone.' };
@@ -84,22 +84,22 @@ async function updateRippleWork(input: Edit): Promise<CommitResult> {
   const endedAt = edit.endInstant ?? edit.startInstant;
 
   const { error } = await supabase
-    .from('ripples')
+    .from('notes')
     .update({
-      note: edit.note?.length ? edit.note : null,
+      body: edit.note?.length ? edit.note : null,
       media: edit.media,
       media_meta: mediaMetaFor(edit.media, mediaMetaOf(before.media_meta), edit.mediaMeta ?? {}),
       occurred_on: edit.occurredOn,
       occurred_time: edit.occurredTime,
       ended_at: endedAt,
-      splash_id: edit.splashId,
+      page_id: edit.splashId,
     })
     .eq('id', edit.id);
 
   if (error) return { ok: false, reason: 'error', message: error.message };
 
   revalidatePath('/');
-  for (const splashId of [before.splash_id, edit.splashId]) {
+  for (const splashId of [before.page_id, edit.splashId]) {
     if (splashId) revalidatePath(splashPath(splashId));
   }
   return { ok: true, rippleId: edit.id };
@@ -114,11 +114,11 @@ export async function setRippleLock(rippleId: string, locked: boolean): Promise<
   const supabase = await createClient();
 
   const { error } = locked
-    ? await supabase.from('ripple_audience').insert({ ripple_id: rippleId, target_type: 'lock' })
+    ? await supabase.from('note_audience').insert({ note_id: rippleId, target_type: 'lock' })
     : await supabase
-        .from('ripple_audience')
+        .from('note_audience')
         .delete()
-        .eq('ripple_id', rippleId)
+        .eq('note_id', rippleId)
         .eq('target_type', 'lock');
 
   // A lock that is already there is not a failure to lock.
@@ -141,14 +141,14 @@ export async function deleteRipple(rippleId: string): Promise<CommitResult> {
   const supabase = await createClient();
 
   const { data: doomed } = await supabase
-    .from('ripples')
-    .select('id, media, splash_id')
-    .or(`id.eq.${rippleId},parent_ripple_id.eq.${rippleId}`);
+    .from('notes')
+    .select('id, media, page_id')
+    .or(`id.eq.${rippleId},parent_note_id.eq.${rippleId}`);
 
   const paths = (doomed ?? []).flatMap((row) => row.media);
-  const splashId = doomed?.find((row) => row.id === rippleId)?.splash_id ?? null;
+  const splashId = doomed?.find((row) => row.id === rippleId)?.page_id ?? null;
 
-  const { error } = await supabase.from('ripples').delete().eq('id', rippleId);
+  const { error } = await supabase.from('notes').delete().eq('id', rippleId);
   if (error) return { ok: false, reason: 'error', message: error.message };
 
   await removeRippleMedia(paths);

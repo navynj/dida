@@ -71,13 +71,13 @@ function card(id: string, title: string, day: string, over: Partial<Card> = {}):
       // A post owns its date and lane (H24); its block takes them.
       declared_start: day,
       declared_end: null,
-      declared_lane_id: 'c-food',
+      declared_category_id: 'c-food',
       session_id: null,
       icon: null,
       pinned_at: null,
-      pool_id: null,
-      pool_lane_id: null,
-      own_pool_id: null,
+      group_id: null,
+      group_category_id: null,
+      own_group_id: null,
       created_by: null,
       type: 'free',
       prompt: null,
@@ -87,7 +87,7 @@ function card(id: string, title: string, day: string, over: Partial<Card> = {}):
     [
       {
         id: `${id}-b`,
-        note: id,
+        body: id,
         occurred_on: day,
         occurred_time: null,
         created_at: `${day}T18:00:00.000Z`,

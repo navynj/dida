@@ -59,19 +59,19 @@ async function person(name: string): Promise<string> {
 }
 
 async function openPool(owner: string, members: string[]): Promise<string> {
-  const made = await asUser(owner).rpc('create_pool', {
+  const made = await asUser(owner).rpc('create_group', {
     p_name: 'Adapter',
     p_kind: null as unknown as 'friends',
-    p_lanes: [{ name: 'Trips', icon: '🧭', my_category_id: null }],
+    p_categories: [{ name: 'Trips', icon: '🧭', my_category_id: null }],
     p_include_history: false,
   });
   if (made.error) throw made.error;
   const id = made.data!;
   pools.push(id);
   if (members.length > 0) {
-    const token = (await asUser(owner).rpc('create_invite', { p_pool: id })).data![0].token;
+    const token = (await asUser(owner).rpc('create_invite', { p_group: id })).data![0].token;
     for (const who of members) {
-      const joined = await asUser(who).rpc('join_pool', {
+      const joined = await asUser(who).rpc('join_group', {
         p_token: token,
         p_links: [],
         p_include_history: false,
@@ -102,7 +102,7 @@ afterAll(async () => {
     );
   }
   await storage().remove(POOL_PHOTO_BUCKET, pools);
-  for (const id of pools) await admin.from('pools').delete().eq('id', id);
+  for (const id of pools) await admin.from('groups').delete().eq('id', id);
   for (const id of people) await admin.auth.admin.deleteUser(id);
 });
 
@@ -192,8 +192,8 @@ describe('media uploads', () => {
     ).data!.id;
     const splashId = crypto.randomUUID();
     const made = await asUser(ana)
-      .from('splashes')
-      .insert({ id: splashId, owner_id: ana, title: 'Sized', declared_lane_id: lane });
+      .from('pages')
+      .insert({ id: splashId, owner_id: ana, title: 'Sized', declared_category_id: lane });
     expect(made.error).toBeNull();
     const done = await commitRipple({
       categoryId: null,
@@ -212,13 +212,13 @@ describe('media uploads', () => {
     expect(done).toMatchObject({ ok: true });
     if (!done.ok) return;
     const row = await asUser(ana)
-      .from('ripples')
+      .from('notes')
       .select('media_meta')
       .eq('id', done.rippleId)
       .single();
     expect(row.data!.media_meta).toEqual({ [path]: { w: 2048, h: 1536, d: { w: 1024, h: 768 } } });
     // Someone who may not see the ripple reads nothing of it, sizes included.
-    const theirs = await asUser(cal).from('ripples').select('media_meta').eq('id', done.rippleId);
+    const theirs = await asUser(cal).from('notes').select('media_meta').eq('id', done.rippleId);
     expect(theirs.data).toEqual([]);
   });
 });
@@ -244,7 +244,7 @@ describe('a pool’s photo (H38)', () => {
     as.user = ben;
     expect(await removePoolPhoto(pool)).toEqual({ ok: true });
     expect(await storage().stat(POOL_PHOTO_BUCKET, pool)).toBeNull();
-    const row = await asAdmin().from('pools').select('photo_path').eq('id', pool).single();
+    const row = await asAdmin().from('groups').select('photo_path').eq('id', pool).single();
     expect(row.data!.photo_path).toBeNull();
   });
 

@@ -77,9 +77,9 @@ values
 -- ---------------------------------------------------------------------------
 
 with day as (select (now() at time zone 'America/Vancouver')::date as d)
-insert into public.sessions (id, owner_id, kind, title, month, declared_start, declared_end, lane_id, created_at)
+insert into public.sessions (id, owner_id, kind, title, month, declared_start, declared_end, category_id, created_at)
 select v.id, '8d798ff1-3d4e-4316-86e0-dd883cae41a0', v.kind::public.session_kind, v.title,
-       v.month, v.from_date, v.to_date, v.lane, (day.d - 30) + time '09:00'
+       v.month, v.from_date, v.to_date, v.category, (day.d - 30) + time '09:00'
   from day,
        lateral (values
          -- Last month, titled: the one monthly row this account has. Every
@@ -90,7 +90,7 @@ select v.id, '8d798ff1-3d4e-4316-86e0-dd883cae41a0', v.kind::public.session_kind
          -- flat, because the shelf already says what they are about.
          ('17a0d045-2890-4499-a480-6664028eb317', 'custom', 'Trips',
           null, day.d - 60, null, '0914a3a9-d7f0-4d15-8767-f272961147d0'::uuid)
-       ) as v(id, kind, title, month, from_date, to_date, lane);
+       ) as v(id, kind, title, month, from_date, to_date, category);
 
 -- ---------------------------------------------------------------------------
 -- splashes — posts (H21a, H24): each owns its lane and its range, and every
@@ -101,9 +101,9 @@ select v.id, '8d798ff1-3d4e-4316-86e0-dd883cae41a0', v.kind::public.session_kind
 -- Dates are relative to today so the ground, the shelves and the board are
 -- visible whenever this is run.
 with day as (select (now() at time zone 'America/Vancouver')::date as d)
-insert into public.splashes (id, owner_id, title, declared_start, declared_end, declared_lane_id, session_id, pinned_at, created_at)
+insert into public.pages (id, owner_id, title, declared_start, declared_end, declared_category_id, session_id, pinned_at, created_at)
 select v.id, '8d798ff1-3d4e-4316-86e0-dd883cae41a0', v.title,
-       v.from_date, v.to_date, v.lane, v.session,
+       v.from_date, v.to_date, v.category, v.session,
        case when v.pinned then (day.d - 1) + time '09:00' else null end,
        (day.d - v.made) + time '09:00'
   from day,
@@ -143,10 +143,10 @@ select v.id, '8d798ff1-3d4e-4316-86e0-dd883cae41a0', v.title,
          -- Future-dated: a post on a day still to come.
          ('af394992-07ea-4e4b-9889-520309aad051', 'dinner with mina', day.d + 3, null,
           '710a0e19-e5d3-4c90-b1a1-2e30665b3b98', null, false, 0)
-       ) as v(id, title, from_date, to_date, lane, session, pinned, made);
+       ) as v(id, title, from_date, to_date, category, session, pinned, made);
 
 -- Mina, in Seoul, and Jae, who went quiet five days ago: a post each per block.
-insert into public.splashes (id, owner_id, title, declared_start, declared_lane_id)
+insert into public.pages (id, owner_id, title, declared_start, declared_category_id)
 values
   ('759edb92-a404-487a-a730-7907ee0e2a76', 'a9a48458-96df-4da7-8b9d-b3f7a0b35351', 'seongsu, again',
    (now() at time zone 'Asia/Seoul')::date, '6ef82000-2b58-4721-bc3f-3ce6c1e0c084'),
@@ -166,8 +166,8 @@ values
 -- Every block of Yoonji's: its post, and when it was written (`made` days
 -- back, at `wrote`). Blocks of one post read in the order they were written.
 with day as (select (now() at time zone 'America/Vancouver')::date as d)
-insert into public.ripples (id, author_id, note, splash_id, created_at)
-select v.id, '8d798ff1-3d4e-4316-86e0-dd883cae41a0', v.note, v.splash,
+insert into public.notes (id, author_id, body, page_id, created_at)
+select v.id, '8d798ff1-3d4e-4316-86e0-dd883cae41a0', v.body, v.page,
        (day.d - v.made) at time zone 'America/Vancouver' + v.wrote
   from day,
        (values
@@ -210,9 +210,9 @@ select v.id, '8d798ff1-3d4e-4316-86e0-dd883cae41a0', v.note, v.splash,
           'that one song again', 1, interval '20 hours 10 minutes'),
          ('f4917f47-f6c2-4380-9feb-775621baeaa3', 'af394992-07ea-4e4b-9889-520309aad051',
           'dinner with mina', 0, interval '15 hours')
-       ) as v(id, splash, note, made, wrote);
+       ) as v(id, page, body, made, wrote);
 
-insert into public.ripples (id, author_id, note, splash_id)
+insert into public.notes (id, author_id, body, page_id)
 values
   ('a68f332b-956c-4510-a8ba-1fdcb2293eee', 'a9a48458-96df-4da7-8b9d-b3f7a0b35351', 'seongsu, again',
    '759edb92-a404-487a-a730-7907ee0e2a76'),
@@ -229,14 +229,14 @@ values
 -- audience — one locked Ripple, the fixture the RLS test is written against
 -- ---------------------------------------------------------------------------
 
-insert into public.ripple_audience (ripple_id, target_type)
+insert into public.note_audience (note_id, target_type)
 values ('8a8046d5-5b9c-4598-9550-ffff4fd9cdd5', 'lock');
 
 -- ---------------------------------------------------------------------------
 -- witness — Mina has seen one of Yoonji's drops
 -- ---------------------------------------------------------------------------
 
-insert into public.ripple_views (ripple_id, viewer_id)
+insert into public.note_views (note_id, viewer_id)
 values ('bc3c7207-bd71-401a-a26d-7bde347f6285', 'a9a48458-96df-4da7-8b9d-b3f7a0b35351');
 
 -- The trigger on ripples moved every profile's last_active_at to now(); put

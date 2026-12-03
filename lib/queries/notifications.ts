@@ -51,7 +51,7 @@ export async function getNotifications(
   const { data, error } = await supabase
     .from('notifications')
     .select(
-      'id, type, invited, count, created_at, read_at, actor_id, pool_id, splash_id, ripple_id, reply_id, actor:profiles!notifications_actor_id_fkey(display_name), pool:pools(name), splash:splashes(title, icon)',
+      'id, type, invited, count, created_at, read_at, actor_id, group_id, page_id, note_id, reply_id, actor:profiles!notifications_actor_id_fkey(display_name), pool:groups(name), splash:pages(title, icon)',
     )
     .order('created_at', { ascending: false })
     .limit(limit);
@@ -71,9 +71,9 @@ export async function getNotifications(
             poolName: row.pool.name,
             title: row.splash?.title || null,
             icon: row.splash?.icon || null,
-            poolId: row.pool_id,
-            splashId: row.splash_id,
-            rippleId: row.ripple_id,
+            poolId: row.group_id,
+            splashId: row.page_id,
+            rippleId: row.note_id,
             replyId: row.reply_id,
           },
         ]
@@ -105,11 +105,11 @@ export async function getPoolNotificationPrefs(
   me: string,
 ): Promise<PoolNotificationPrefs> {
   const [defaults, mine, settings] = await Promise.all([
-    supabase.from('pool_notification_defaults').select('type, value').eq('pool_id', poolId),
+    supabase.from('group_notification_defaults').select('type, value').eq('group_id', poolId),
     supabase
       .from('member_notification_prefs')
       .select('type, value')
-      .eq('pool_id', poolId)
+      .eq('group_id', poolId)
       .eq('user_id', me),
     supabase.from('notification_settings').select('paused').eq('user_id', me).maybeSingle(),
   ]);

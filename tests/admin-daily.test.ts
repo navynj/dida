@@ -6,7 +6,7 @@ import type { EventRow, OpenRow, PersonRow, UserEventRow } from '@/lib/admin/que
 
 /** The pool page's per-day series (H71): counts, a name and a colour, no id. */
 const person = (user: string, joined: string | null, over: Partial<PersonRow> = {}): PersonRow => ({
-  pool_id: 'p',
+  group_id: 'p',
   user_id: user,
   display_name: user.toUpperCase(),
   invited_at: joined,
@@ -16,11 +16,11 @@ const person = (user: string, joined: string | null, over: Partial<PersonRow> = 
   ...over,
 });
 const event = (user: string, kind: string, at: string): EventRow => ({
-  pool_id: 'p',
+  group_id: 'p',
   user_id: user,
   kind,
   at,
-  splash_id: 's',
+  page_id: 's',
   has_media: false,
 });
 const open = (user: string, at: string): OpenRow => ({
@@ -29,7 +29,7 @@ const open = (user: string, at: string): OpenRow => ({
   started_at: at,
   platform: 'ios-pwa',
   kind: 'direct',
-  notification_pool_id: null,
+  notification_group_id: null,
 });
 
 describe('poolChart', () => {
@@ -85,10 +85,10 @@ describe('poolChart', () => {
 describe('userChart', () => {
   const ev = (pool: string | null, kind: string, at: string, item: string): UserEventRow => ({
     user_id: 'ana',
-    pool_id: pool,
+    group_id: pool,
     kind,
     at,
-    splash_id: 's',
+    page_id: 's',
     has_media: false,
     item_key: item,
   });

@@ -39,13 +39,13 @@ function splash(over: Partial<Splash> = {}): Splash {
     title: 'Board night',
     declared_start: '2026-10-20',
     declared_end: null,
-    declared_lane_id: 'c-day',
+    declared_category_id: 'c-day',
     session_id: null,
     icon: null,
     pinned_at: null,
-    pool_id: null,
-    pool_lane_id: null,
-    own_pool_id: null,
+    group_id: null,
+    group_category_id: null,
+    own_group_id: null,
     joint_invite_all: false,
     is_welcome: false,
     description: null,
@@ -81,7 +81,7 @@ describe('the card’s menu (H45)', () => {
     for (const [c, scope] of [
       [card(), SCOPE],
       [card(), null],
-      [card({}, { own_pool_id: 'p-ours', declared_lane_id: null }), null],
+      [card({}, { own_group_id: 'p-ours', declared_category_id: null }), null],
       [card({ joint: true }), SCOPE],
     ] as const) {
       const view = menu(c, scope);

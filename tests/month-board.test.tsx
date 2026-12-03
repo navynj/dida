@@ -80,7 +80,7 @@ afterEach(cleanup);
 function block(id: string, day: string): SplashBlock {
   return {
     id,
-    note: id,
+    body: id,
     occurred_on: day,
     occurred_time: null,
     created_at: `${day}T18:00:00.000Z`,
@@ -101,13 +101,13 @@ function card(
       // A post owns its date and lane (H24); its block takes them.
       declared_start: day,
       declared_end: null,
-      declared_lane_id: 'c-food',
+      declared_category_id: 'c-food',
       session_id: null,
       icon: null,
       pinned_at: null,
-      pool_id: null,
-      pool_lane_id: null,
-      own_pool_id: null,
+      group_id: null,
+      group_category_id: null,
+      own_group_id: null,
       joint_invite_all: false,
       is_welcome: false,
       description: null,
@@ -296,22 +296,22 @@ describe('the board shows no reactions or replies (review)', () => {
       responded: {
         value: {
           reactions: c.ripples.map((r) => ({
-            ripple_id: r.id,
+            note_id: r.id,
             user_id: 'u-mina',
             emoji: '❤️',
             created_at: '2026-10-21T01:00:00Z',
-            thread_pool_id: null,
+            thread_group_id: null,
           })),
           replies: c.ripples.map((r) => ({
             id: `reply-${r.id}`,
-            ripple_id: r.id,
+            note_id: r.id,
             author_id: 'u-mina',
             body: 'so good',
             created_at: '2026-10-21T02:00:00Z',
             edited_at: null,
             hidden: false,
             former: false,
-            thread_pool_id: null,
+            thread_group_id: null,
           })),
         },
         locked: [],

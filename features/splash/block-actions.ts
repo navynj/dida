@@ -58,14 +58,14 @@ export async function addBlock(input: z.input<typeof NewBlock>): Promise<CommitR
   const user = await getAuthUser(supabase);
   if (!user) return { ok: false, reason: 'error', message: 'Sign in again to record this.' };
 
-  const { error } = await supabase.from('ripples').insert({
+  const { error } = await supabase.from('notes').insert({
     id: block.id,
     author_id: user.id,
-    note: block.note.length > 0 ? block.note : null,
+    body: block.note.length > 0 ? block.note : null,
     media: block.media,
     media_meta: mediaMetaFor(block.media, block.mediaMeta ?? {}),
-    splash_id: block.splashId,
-    ...(block.threadPoolId ? { thread_pool_id: block.threadPoolId } : {}),
+    page_id: block.splashId,
+    ...(block.threadPoolId ? { thread_group_id: block.threadPoolId } : {}),
     ...(block.occurredOn ? { occurred_on: block.occurredOn } : {}),
     ...(block.videoPreviews !== undefined ? { video_previews: block.videoPreviews } : {}),
   });
@@ -89,26 +89,26 @@ export async function editBlock(input: z.infer<typeof Block>): Promise<CommitRes
   const supabase = await createClient();
   // The sizes it already has: a kept photo keeps its entry (0070).
   const { data: before } = await supabase
-    .from('ripples')
+    .from('notes')
     .select('media_meta')
     .eq('id', block.id)
     .maybeSingle();
   const { data, error } = await supabase
-    .from('ripples')
+    .from('notes')
     .update({
-      note: block.note.length > 0 ? block.note : null,
+      body: block.note.length > 0 ? block.note : null,
       media: block.media,
       media_meta: mediaMetaFor(block.media, mediaMetaOf(before?.media_meta), block.mediaMeta ?? {}),
       ...(block.occurredOn ? { occurred_on: block.occurredOn } : {}),
       ...(block.videoPreviews !== undefined ? { video_previews: block.videoPreviews } : {}),
     })
     .eq('id', block.id)
-    .select('splash_id')
+    .select('page_id')
     .maybeSingle();
   if (error) return { ok: false, reason: 'error', message: said(error.message) };
   if (!data) return { ok: false, reason: 'error', message: 'That record is gone.' };
 
   revalidatePath('/');
-  if (data.splash_id) revalidatePath(splashPath(data.splash_id));
+  if (data.page_id) revalidatePath(splashPath(data.page_id));
   return { ok: true, rippleId: block.id };
 }

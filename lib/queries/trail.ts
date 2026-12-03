@@ -29,10 +29,10 @@ export async function getMyTrail(
   // Newest written first (H24): a block is placed by its post, and within it
   // by when it was written; its own date orders nothing.
   const { data, error } = await supabase
-    .from('ripples')
+    .from('notes')
     .select(WITH_SPLASH)
     .eq('author_id', authorId)
-    .is('parent_ripple_id', null)
+    .is('parent_note_id', null)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
     .returns<RippleWithSplash[]>();

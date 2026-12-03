@@ -31,7 +31,7 @@ export async function dispatchPushes(actorId: string): Promise<void> {
     .eq('actor_id', actorId)
     .is('pushed_at', null)
     .select(
-      'id, type, recipient_id, pool_id, splash_id, ripple_id, reply_id, invited, count, created_at',
+      'id, type, recipient_id, group_id, page_id, note_id, reply_id, invited, count, created_at',
     );
   if (error) throw error;
   const keys = vapidKeys();
@@ -39,8 +39,8 @@ export async function dispatchPushes(actorId: string): Promise<void> {
   // About a record only: one about the pool ("owner", 0063) is written as
   // pushed already, and would never be claimed here.
   const due = (claimed ?? []).flatMap((row) =>
-    row.splash_id && row.type !== 'owner' && now - Date.parse(row.created_at) < TOO_LATE_MS
-      ? [{ ...row, splash_id: row.splash_id }]
+    row.page_id && row.type !== 'owner' && now - Date.parse(row.created_at) < TOO_LATE_MS
+      ? [{ ...row, page_id: row.page_id }]
       : [],
   );
   if (!keys || due.length === 0) return;
@@ -53,9 +53,9 @@ export async function dispatchPushes(actorId: string): Promise<void> {
       .in('user_id', recipients),
     service.from('notification_settings').select('user_id, show_titles').in('user_id', recipients),
     service
-      .from('pools')
+      .from('groups')
       .select('id, name')
-      .in('id', [...new Set(due.map((row) => row.pool_id))]),
+      .in('id', [...new Set(due.map((row) => row.group_id))]),
     service.from('profiles').select('display_name').eq('id', actorId).single(),
   ]);
   const byUser = new Map<string, Subscription[]>();
@@ -70,9 +70,9 @@ export async function dispatchPushes(actorId: string): Promise<void> {
   const titles = new Map<string, string>();
   if (titled.length > 0) {
     const { data } = await service
-      .from('splashes')
+      .from('pages')
       .select('id, title')
-      .in('id', [...new Set(titled.map((row) => row.splash_id))]);
+      .in('id', [...new Set(titled.map((row) => row.page_id))]);
     for (const s of data ?? []) titles.set(s.id, s.title);
   }
 
@@ -98,8 +98,8 @@ export async function dispatchPushes(actorId: string): Promise<void> {
       .is('read_at', null);
     const payload = pushPayload(row as PushRow, {
       actorName: actor.data?.display_name ?? 'Someone',
-      poolName: poolNames.get(row.pool_id) ?? 'a group',
-      title: showsTitles.has(row.recipient_id) ? (titles.get(row.splash_id) ?? null) : null,
+      poolName: poolNames.get(row.group_id) ?? 'a group',
+      title: showsTitles.has(row.recipient_id) ? (titles.get(row.page_id) ?? null) : null,
       unread: unread ?? 0,
     });
     const result = await deliver(targets, payload, send);

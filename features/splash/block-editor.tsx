@@ -65,7 +65,7 @@ export function BlockEditor({
   onCancel: () => void;
 }) {
   const editing = target.kind === 'edit' ? target.block : null;
-  const [note, setNote] = useState(editing?.note ?? '');
+  const [note, setNote] = useState(editing?.body ?? '');
   const [media, setMedia] = useState<string[]>(editing?.media ?? []);
   // Its day: the one it has inside the range, else today's or the last.
   const [day, setDay] = useState<IsoDate | null>(() =>

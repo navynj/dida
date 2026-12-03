@@ -60,10 +60,10 @@ test.beforeAll(async () => {
   if (made.error) throw made.error;
   lane = made.data.id;
   await admin.from('my_categories').insert({ user_id: alone.id, name: 'Day', icon: '🌊' });
-  const created = await asUser(writer.id).rpc('create_pool', {
+  const created = await asUser(writer.id).rpc('create_group', {
     p_name: 'Our Pool',
     p_kind: null as unknown as 'friends',
-    p_lanes: [{ name: 'Day', icon: '☀', my_category_id: null }],
+    p_categories: [{ name: 'Day', icon: '☀', my_category_id: null }],
     p_include_history: false,
   });
   if (created.error) throw created.error;
@@ -71,10 +71,10 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  if (pool) await admin.from('pools').delete().eq('id', pool);
+  if (pool) await admin.from('groups').delete().eq('id', pool);
   for (const who of [writer, alone]) {
     if (!who.id) continue;
-    await admin.from('splashes').delete().eq('owner_id', who.id);
+    await admin.from('pages').delete().eq('owner_id', who.id);
     await admin.auth.admin.deleteUser(who.id);
   }
 });

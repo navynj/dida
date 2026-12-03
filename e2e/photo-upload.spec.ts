@@ -39,8 +39,13 @@ test.beforeAll(async () => {
     .single();
   if (lane.error) throw lane.error;
   const post = await admin
-    .from('splashes')
-    .insert({ owner_id: user, created_by: user, title: 'A walk', declared_lane_id: lane.data.id })
+    .from('pages')
+    .insert({
+      owner_id: user,
+      created_by: user,
+      title: 'A walk',
+      declared_category_id: lane.data.id,
+    })
     .select('id')
     .single();
   if (post.error) throw post.error;
@@ -67,7 +72,7 @@ test.afterAll(async () => {
     const paths = (data ?? []).map((o) => `${user}/${o.name}`);
     if (paths.length) await admin.storage.from('ripple-media').remove(paths); // storage-boundary: allow
   }
-  if (splash) await admin.from('splashes').delete().eq('id', splash);
+  if (splash) await admin.from('pages').delete().eq('id', splash);
   if (user) await admin.auth.admin.deleteUser(user);
 });
 
@@ -113,9 +118,9 @@ test('a picked photo goes up ready, with its display copy, thumbnail and size, a
     .poll(
       async () => {
         const { data } = await admin
-          .from('ripples')
+          .from('notes')
           .select('media, media_meta')
-          .eq('splash_id', splash)
+          .eq('page_id', splash)
           .maybeSingle();
         row = data;
         return data?.media.length ?? 0;

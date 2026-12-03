@@ -20,7 +20,7 @@ const at = (days: number, hours = 0): string =>
 
 function person(user: string, over: Partial<PersonRow> = {}): PersonRow {
   return {
-    pool_id: 'p',
+    group_id: 'p',
     user_id: user,
     display_name: user,
     invited_at: at(0),
@@ -31,11 +31,11 @@ function person(user: string, over: Partial<PersonRow> = {}): PersonRow {
   };
 }
 const event = (user: string, kind: string, when: string, media = false): EventRow => ({
-  pool_id: 'p',
+  group_id: 'p',
   user_id: user,
   kind,
   at: when,
-  splash_id: 's',
+  page_id: 's',
   has_media: media,
 });
 const open = (user: string, when: string, kind = 'direct'): OpenRow => ({
@@ -44,7 +44,7 @@ const open = (user: string, when: string, kind = 'direct'): OpenRow => ({
   started_at: when,
   platform: 'ios-pwa',
   kind,
-  notification_pool_id: null,
+  notification_group_id: null,
 });
 
 describe('returning on day N', () => {
@@ -88,13 +88,13 @@ describe('the funnel', () => {
   });
 
   it("keeps an owner's own join, as for one handed the pool after it was made", () => {
-    const pools = [{ pool_id: 'p', name: 'Crew', created_at: at(-5), owner_id: 'owner' }];
+    const pools = [{ group_id: 'p', name: 'Crew', created_at: at(-5), owner_id: 'owner' }];
     const [owner] = withOwnersJoined([person('owner', { is_owner: true })], pools);
     expect(owner.joined_at).toBe(at(0));
   });
 
   it('counts the owner from Joined on, joined when the pool was made without a member row', () => {
-    const pools = [{ pool_id: 'p', name: 'Crew', created_at: at(-2), owner_id: 'owner' }];
+    const pools = [{ group_id: 'p', name: 'Crew', created_at: at(-2), owner_id: 'owner' }];
     // No join of the owner's own: the pool's making, day -2, stands in.
     const people = withOwnersJoined(
       [person('owner', { is_owner: true, joined_at: null }), person('ana', { joined_at: null })],
@@ -119,7 +119,7 @@ describe('the funnel', () => {
 
 describe('pools and members', () => {
   it("rates a pool by others' activity: the admin's own writes keep nothing alive", () => {
-    const pools = [{ pool_id: 'p', name: 'Crew', created_at: at(0), owner_id: 'admin' }];
+    const pools = [{ group_id: 'p', name: 'Crew', created_at: at(0), owner_id: 'admin' }];
     const events = [event('ana', 'splash', at(2)), event('admin', 'splash', at(9))];
     const [crew] = poolSummaries(pools, [person('admin')], events, [], 'admin', T0 + 10 * DAY_MS);
     expect(crew.lastActivity).toBe(Date.parse(at(9)));
@@ -129,19 +129,19 @@ describe('pools and members', () => {
 
   it('marks a pool inactive after three quiet days and knows whether the admin is in it', () => {
     const pools = [
-      { pool_id: 'p', name: 'Crew', created_at: at(0), owner_id: 'owner' },
-      { pool_id: 'q', name: 'Quiet', created_at: at(0), owner_id: 'owner' },
+      { group_id: 'p', name: 'Crew', created_at: at(0), owner_id: 'owner' },
+      { group_id: 'q', name: 'Quiet', created_at: at(0), owner_id: 'owner' },
     ];
-    const people = [person('admin'), person('ana', { pool_id: 'q', left_at: at(2) })];
+    const people = [person('admin'), person('ana', { group_id: 'q', left_at: at(2) })];
     const events = [
       event('ana', 'ripple', at(9)),
-      { ...event('ana', 'splash', at(1)), pool_id: 'q' },
+      { ...event('ana', 'splash', at(1)), group_id: 'q' },
     ];
     const [crew, quiet] = poolSummaries(
       pools,
       people,
       events,
-      [{ pool_id: 'q' }],
+      [{ group_id: 'q' }],
       'admin',
       T0 + 10 * DAY_MS,
     );
@@ -174,7 +174,7 @@ describe('notification stats', () => {
     const n = (over: Partial<NotificationRow>): NotificationRow => ({
       notification_id: crypto.randomUUID(),
       user_id: 'ana',
-      pool_id: 'p',
+      group_id: 'p',
       type: 'reply',
       delivered_at: at(0),
       clicked_at: null,
