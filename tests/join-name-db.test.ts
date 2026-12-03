@@ -50,9 +50,9 @@ const nameOf = async (id: string) =>
 const memberOf = async (id: string) =>
   (
     await asAdmin()
-      .from('pool_members')
+      .from('group_members')
       .select('user_id')
-      .eq('pool_id', pool)
+      .eq('group_id', pool)
       .eq('user_id', id)
       .is('left_at', null)
   ).data!.length === 1;
@@ -61,20 +61,20 @@ beforeAll(async () => {
   ana = await person('Ana');
   ben = await person('Ben');
   cal = await person('  ');
-  const made = await asUser(ana).rpc('create_pool', {
+  const made = await asUser(ana).rpc('create_group', {
     p_name: 'Names',
     p_kind: null as unknown as 'friends',
-    p_lanes: [{ name: 'Trips', icon: '🏕', my_category_id: null }],
+    p_categories: [{ name: 'Trips', icon: '🏕', my_category_id: null }],
     p_include_history: false,
   });
   if (made.error) throw made.error;
   pool = made.data!;
-  token = (await asUser(ana).rpc('create_invite', { p_pool: pool })).data![0].token;
+  token = (await asUser(ana).rpc('create_invite', { p_group: pool })).data![0].token;
 });
 
 afterAll(async () => {
   const admin = asAdmin();
-  if (pool) await admin.from('pools').delete().eq('id', pool);
+  if (pool) await admin.from('groups').delete().eq('id', pool);
   for (const id of [ana, ben, cal].filter(Boolean)) await admin.auth.admin.deleteUser(id);
 });
 

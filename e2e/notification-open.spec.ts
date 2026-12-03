@@ -60,8 +60,8 @@ function ok<T>(result: { data: T; error: unknown }): NonNullable<T> {
 async function ripple(who: string, splash: string, note: string, side = false): Promise<string> {
   return ok(
     await asUser(who)
-      .from('ripples')
-      .insert({ author_id: who, note, splash_id: splash, thread_pool_id: side ? pool : null })
+      .from('notes')
+      .insert({ author_id: who, body: note, page_id: splash, thread_group_id: side ? pool : null })
       .select('id')
       .single(),
   ).id;
@@ -70,10 +70,10 @@ async function ripple(who: string, splash: string, note: string, side = false): 
 async function reply(who: string, rid: string, body: string): Promise<string> {
   return ok(
     await asUser(who).rpc('add_reply', {
-      p_ripple: rid,
+      p_note: rid,
       p_body: body,
       p_id: crypto.randomUUID(),
-      p_pool: pool,
+      p_group: pool,
     }),
   )!;
 }
@@ -81,10 +81,10 @@ async function reply(who: string, rid: string, body: string): Promise<string> {
 async function ownPoolRecord(who: string, title: string): Promise<string> {
   const id = crypto.randomUUID();
   ok(
-    await asUser(who).rpc('create_own_pool_splash', {
+    await asUser(who).rpc('create_own_group_page', {
       p_id: id,
-      p_pool: pool,
-      p_pool_lane: lane,
+      p_group: pool,
+      p_group_category: lane,
       p_title: title,
     }),
   );
@@ -100,16 +100,20 @@ test.beforeAll(async () => {
   cookie = await sessionCookie(a.email);
 
   pool = ok(
-    await asUser(ana).rpc('create_pool', {
+    await asUser(ana).rpc('create_group', {
       p_name: 'Notify',
       p_kind: null as unknown as 'friends',
-      p_lanes: [{ name: 'Trips', icon: '🏕', my_category_id: null }],
+      p_categories: [{ name: 'Trips', icon: '🏕', my_category_id: null }],
       p_include_history: false,
     }),
   )!;
-  lane = ok(await asUser(ana).from('pool_lanes').select('id').eq('pool_id', pool).single()).id;
-  const token = ok(await asUser(ana).rpc('create_invite', { p_pool: pool }))![0].token;
-  ok(await asUser(ben).rpc('join_pool', { p_token: token, p_links: [], p_include_history: false }));
+  lane = ok(
+    await asUser(ana).from('group_categories').select('id').eq('group_id', pool).single(),
+  ).id;
+  const token = ok(await asUser(ana).rpc('create_invite', { p_group: pool }))![0].token;
+  ok(
+    await asUser(ben).rpc('join_group', { p_token: token, p_links: [], p_include_history: false }),
+  );
   // Every type reaches Ana's bell.
   for (const [type, value] of [
     ['new_post', 'all'],
@@ -119,24 +123,24 @@ test.beforeAll(async () => {
     ok(
       await asUser(ana)
         .from('member_notification_prefs')
-        .upsert({ pool_id: pool, user_id: ana, type, value }),
+        .upsert({ group_id: pool, user_id: ana, type, value }),
     );
   }
 
   // An invite: Ben's record together, Ana asked to add her side.
   const tofino = crypto.randomUUID();
   ok(
-    await asUser(ben).rpc('create_together_splash', {
+    await asUser(ben).rpc('create_together_page', {
       p_id: tofino,
-      p_pool: pool,
-      p_pool_lane: lane,
+      p_group: pool,
+      p_group_category: lane,
       p_title: 'Tofino',
       p_icon: '',
       p_declared_start: null as unknown as string,
       p_invite_all: false,
     }),
   );
-  ok(await asUser(ben).rpc('add_joint_invitees', { p_splash: tofino, p_users: [ana] }));
+  ok(await asUser(ben).rpc('add_joint_invitees', { p_page: tofino, p_users: [ana] }));
   await ripple(ben, tofino, 'Ben’s side');
   cases.push({ name: 'an invite', splash: tofino, title: 'Tofino', anchor: null });
 
@@ -169,17 +173,17 @@ test.beforeAll(async () => {
   // A reaction on my block.
   ok(
     await asUser(ben)
-      .from('ripple_reactions')
-      .insert({ ripple_id: soup, user_id: ben, emoji: '👏', thread_pool_id: pool }),
+      .from('note_reactions')
+      .insert({ note_id: soup, user_id: ben, emoji: '👏', thread_group_id: pool }),
   );
   cases.push({ name: 'a reaction', splash: mine, title: 'Ana’s soup', anchor: `block-${soup}` });
 });
 
 test.afterAll(async () => {
-  if (pool) await admin.from('pools').delete().eq('id', pool);
+  if (pool) await admin.from('groups').delete().eq('id', pool);
   for (const id of [ana, ben].filter(Boolean)) {
-    await admin.from('ripples').delete().eq('author_id', id);
-    await admin.from('splashes').delete().eq('owner_id', id);
+    await admin.from('notes').delete().eq('author_id', id);
+    await admin.from('pages').delete().eq('owner_id', id);
     await admin.auth.admin.deleteUser(id);
   }
 });
@@ -194,9 +198,9 @@ async function notificationFor(c: Case): Promise<string> {
   const rows = ok(
     await admin
       .from('notifications')
-      .select('id, type, invited, reply_id, ripple_id')
+      .select('id, type, invited, reply_id, note_id')
       .eq('recipient_id', ana)
-      .eq('splash_id', c.splash),
+      .eq('page_id', c.splash),
   );
   const row = rows.find((r) =>
     c.anchor?.startsWith('reply-')

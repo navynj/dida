@@ -70,7 +70,7 @@ const NewPool = z.object({
 });
 
 /**
- * "Open a new Pool" (0011 `create_pool`): the pool, its lanes and my
+ * "Open a new Pool" (0011 `create_group`): the pool, its lanes and my
  * membership as one act. No lane of mine is connected (H45).
  */
 export async function createPool(input: z.infer<typeof NewPool>): Promise<Made> {
@@ -79,13 +79,13 @@ export async function createPool(input: z.infer<typeof NewPool>): Promise<Made> 
     return { ok: false, message: 'A group needs a name and at least one category.' };
   const pool = parsed.data;
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc('create_pool', {
+  const { data, error } = await supabase.rpc('create_group', {
     p_name: pool.name,
     // The kind is no longer chosen or written (2026-10-23): the column is
     // nullable with no default, so it stays null. The function still takes
     // the argument, and the generated type reads it as required.
-    p_kind: null as unknown as Database['public']['Enums']['pool_kind'],
-    p_lanes: pool.lanes.map((lane) => ({
+    p_kind: null as unknown as Database['public']['Enums']['group_kind'],
+    p_categories: pool.lanes.map((lane) => ({
       name: lane.name,
       icon: lane.icon,
       description: lane.description,
@@ -142,7 +142,7 @@ async function joinPoolWork(input: z.infer<typeof Join>): Promise<Made> {
       .eq('id', user.id);
     if (nameError) return { ok: false, message: said(nameError) };
   }
-  const { data, error } = await supabase.rpc('join_pool', {
+  const { data, error } = await supabase.rpc('join_group', {
     p_token: parsed.data.token,
     p_links: [],
     p_include_history: false,
@@ -156,7 +156,7 @@ async function joinPoolWork(input: z.infer<typeof Join>): Promise<Made> {
 export async function setPoolInviteAll(poolId: string, on: boolean): Promise<Done> {
   if (!z.uuid().safeParse(poolId).success) return { ok: false, message: 'That group is gone.' };
   const supabase = await createClient();
-  const { error } = await supabase.rpc('set_pool_invite_all', { p_pool: poolId, p_on: on });
+  const { error } = await supabase.rpc('set_group_invite_all', { p_group: poolId, p_on: on });
   if (error) return { ok: false, message: said(error) };
   revalidatePool(poolId);
   return { ok: true };
@@ -166,7 +166,7 @@ export async function setPoolInviteAll(poolId: string, on: boolean): Promise<Don
 export async function setPoolOnHome(poolId: string, on: boolean): Promise<Done> {
   if (!z.uuid().safeParse(poolId).success) return { ok: false, message: 'That group is gone.' };
   const supabase = await createClient();
-  const { error } = await supabase.rpc('set_pool_on_home', { p_pool: poolId, p_on: on });
+  const { error } = await supabase.rpc('set_group_on_home', { p_group: poolId, p_on: on });
   if (error) return { ok: false, message: said(error) };
   revalidatePool(poolId);
   return { ok: true };
@@ -176,7 +176,7 @@ export async function setPoolOnHome(poolId: string, on: boolean): Promise<Done> 
 export async function setPoolPhoto(poolId: string, on: boolean): Promise<Done> {
   if (!z.uuid().safeParse(poolId).success) return { ok: false, message: 'That group is gone.' };
   const supabase = await createClient();
-  const { error } = await supabase.rpc('set_pool_photo', { p_pool: poolId, p_on: on });
+  const { error } = await supabase.rpc('set_group_photo', { p_group: poolId, p_on: on });
   if (error) {
     return {
       ok: false,
@@ -192,7 +192,7 @@ export async function setPoolPhoto(poolId: string, on: boolean): Promise<Done> {
 /**
  * Where a pool's new photo goes (0024, H38): a signed PUT for the pool's own
  * path, issued only to a current member — the same test the bucket's policy
- * makes (`is_pool_member_object`, 0059), asked here, through my session,
+ * makes (`is_group_member_object`, 0059), asked here, through my session,
  * before any URL exists. `setPoolPhoto` names it once the bytes are there.
  */
 export async function requestPoolPhotoUpload(
@@ -204,7 +204,7 @@ export async function requestPoolPhotoUpload(
     return { ok: false, message: 'That photo’s type isn’t one we keep.' };
   }
   const supabase = await createClient();
-  const { data: member, error } = await supabase.rpc('is_pool_member_object', {
+  const { data: member, error } = await supabase.rpc('is_group_member_object', {
     object_name: poolId,
   });
   if (error) return { ok: false, message: error.message };
@@ -223,7 +223,7 @@ export async function requestPoolPhotoUpload(
 
 /**
  * "Remove photo" (0024, H38): the row stops naming it, which only a current
- * member may do (`set_pool_photo` checks), and then its bytes go — a hard
+ * member may do (`set_group_photo` checks), and then its bytes go — a hard
  * delete, storage included. Run again after a failure, it finishes.
  */
 export async function removePoolPhoto(poolId: string): Promise<Done> {
@@ -244,8 +244,8 @@ export async function renamePool(poolId: string, name: string): Promise<Done> {
     .safeParse({ poolId, name });
   if (!parsed.success) return { ok: false, message: 'A group needs a name of 1–60 characters.' };
   const supabase = await createClient();
-  const { error } = await supabase.rpc('rename_pool', {
-    p_pool: parsed.data.poolId,
+  const { error } = await supabase.rpc('rename_group', {
+    p_group: parsed.data.poolId,
     p_name: parsed.data.name,
   });
   if (error) return { ok: false, message: said(error) };
@@ -261,12 +261,12 @@ export type Invite =
 export async function createInvite(poolId: string): Promise<Invite> {
   if (!z.uuid().safeParse(poolId).success) return { ok: false, message: 'That group is gone.' };
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc('create_invite', { p_pool: poolId });
+  const { data, error } = await supabase.rpc('create_invite', { p_group: poolId });
   const row = data?.[0];
   if (error || !row) return { ok: false, message: said(error) };
   // Readable by members, so the link can be revoked the moment it exists.
   const { data: made } = await supabase
-    .from('pool_invites')
+    .from('group_invites')
     .select('id')
     .eq('token', row.token)
     .single();
@@ -292,7 +292,7 @@ export async function revokeInvite(poolId: string, inviteId: string): Promise<Do
 export async function leavePool(poolId: string, keep: boolean): Promise<Done> {
   if (!z.uuid().safeParse(poolId).success) return { ok: false, message: 'That group is gone.' };
   const supabase = await createClient();
-  const { error } = await supabase.rpc('leave_pool', { p_pool: poolId, p_keep: keep });
+  const { error } = await supabase.rpc('leave_group', { p_group: poolId, p_keep: keep });
   if (error) return { ok: false, message: said(error) };
   revalidatePool(poolId);
   return { ok: true };
@@ -323,19 +323,19 @@ export async function savePoolLane(
     description: lane.description || null,
   };
   if (lane.id) {
-    const { error } = await supabase.from('pool_lanes').update(fields).eq('id', lane.id);
+    const { error } = await supabase.from('group_categories').update(fields).eq('id', lane.id);
     if (error) return { ok: false, message: said(error) };
   } else {
     const { data: last } = await supabase
-      .from('pool_lanes')
+      .from('group_categories')
       .select('position')
-      .eq('pool_id', lane.poolId)
+      .eq('group_id', lane.poolId)
       .order('position', { ascending: false })
       .limit(1)
       .maybeSingle();
     const { data: made, error } = await supabase
-      .from('pool_lanes')
-      .insert({ ...fields, pool_id: lane.poolId, position: (last?.position ?? -1) + 1 })
+      .from('group_categories')
+      .insert({ ...fields, group_id: lane.poolId, position: (last?.position ?? -1) + 1 })
       .select('id')
       .single();
     if (error) return { ok: false, message: said(error) };
@@ -360,10 +360,10 @@ export async function reorderPoolLanes(poolId: string, ids: string[]): Promise<D
   const supabase = await createClient();
   for (const [position, id] of parsed.data.ids.entries()) {
     const { data, error } = await supabase
-      .from('pool_lanes')
+      .from('group_categories')
       .update({ position })
       .eq('id', id)
-      .eq('pool_id', parsed.data.poolId)
+      .eq('group_id', parsed.data.poolId)
       .select('id');
     if (error) return { ok: false, message: said(error) };
     if (!data?.length) return { ok: false, message: 'Only a member of this group can do that.' };
@@ -399,28 +399,28 @@ export async function setPlacement(
   if (!user) return { ok: false, message: 'Sign in again to change this.' };
 
   const { data: existing } = await supabase
-    .from('splash_placements')
-    .select('pool_lane_id')
-    .eq('splash_id', splashId)
-    .eq('pool_id', poolId)
+    .from('page_placements')
+    .select('group_category_id')
+    .eq('page_id', splashId)
+    .eq('group_id', poolId)
     .maybeSingle();
-  const lane = poolLaneId ?? existing?.pool_lane_id ?? null;
+  const lane = poolLaneId ?? existing?.group_category_id ?? null;
   if (shared && !lane) return { ok: false, message: 'Pick where it goes in that group.' };
 
   const { error } = existing
     ? await supabase
-        .from('splash_placements')
+        .from('page_placements')
         .update({
           shared,
           updated_at: new Date().toISOString(),
-          ...(shared && lane ? { pool_lane_id: lane } : {}),
+          ...(shared && lane ? { group_category_id: lane } : {}),
         })
-        .eq('splash_id', splashId)
-        .eq('pool_id', poolId)
+        .eq('page_id', splashId)
+        .eq('group_id', poolId)
     : shared && lane
       ? await supabase
-          .from('splash_placements')
-          .insert({ splash_id: splashId, pool_id: poolId, pool_lane_id: lane })
+          .from('page_placements')
+          .insert({ page_id: splashId, group_id: poolId, group_category_id: lane })
       : { error: null };
   if (error) return { ok: false, message: said(error) };
   revalidatePool(poolId);
@@ -446,8 +446,8 @@ export async function setPlacementTogether(
   if (!parsed.success) return { ok: false, message: 'Some of those people aren’t in this group.' };
   const supabase = await createClient();
   const { error } = await supabase.rpc('set_placement_together', {
-    p_splash: splashId,
-    p_pool: poolId,
+    p_page: splashId,
+    p_group: poolId,
     p_users: picked,
     p_everyone: everyone,
   });
@@ -493,7 +493,7 @@ export async function addJointInvitees(
   if (users.length === 0 && !everyone) return { ok: true };
   const supabase = await createClient();
   const { error } = await supabase.rpc('add_joint_invitees', {
-    p_splash: splashId,
+    p_page: splashId,
     p_users: users,
     p_everyone: everyone,
   });
@@ -514,10 +514,7 @@ async function endRange(
   end: string | null,
 ): Promise<string | null> {
   if (!end) return null;
-  const { error } = await supabase
-    .from('splashes')
-    .update({ declared_end: end })
-    .eq('id', splashId);
+  const { error } = await supabase.from('pages').update({ declared_end: end }).eq('id', splashId);
   return error ? said(error) : null;
 }
 
@@ -560,10 +557,10 @@ async function createJointSplashWork(input: z.input<typeof Joint>): Promise<Made
   if (!user) return { ok: false, message: 'Sign in again to drop this.' };
 
   // Everyone said explicitly (0033): the column's default is the old app's.
-  const { error } = await supabase.rpc('create_together_splash', {
+  const { error } = await supabase.rpc('create_together_page', {
     p_id: joint.id,
-    p_pool: joint.poolId,
-    p_pool_lane: joint.poolLaneId,
+    p_group: joint.poolId,
+    p_group_category: joint.poolLaneId,
     p_title: joint.title,
     p_icon: joint.icon ?? '',
     p_declared_start: joint.declaredStart,
@@ -572,17 +569,17 @@ async function createJointSplashWork(input: z.input<typeof Joint>): Promise<Made
   if (error) return { ok: false, message: said(error) };
   const ended = await endRange(supabase, joint.id, joint.declaredEnd);
   if (ended) {
-    await supabase.rpc('delete_joint_splash', { p_splash: joint.id });
+    await supabase.rpc('delete_joint_page', { p_page: joint.id });
     return { ok: false, message: ended };
   }
   const others = joint.invitees.filter((id) => id !== user.id);
   if (others.length > 0) {
     const { error: inviteError } = await supabase.rpc('add_joint_invitees', {
-      p_splash: joint.id,
+      p_page: joint.id,
       p_users: others,
     });
     if (inviteError) {
-      await supabase.rpc('delete_joint_splash', { p_splash: joint.id });
+      await supabase.rpc('delete_joint_page', { p_page: joint.id });
       return { ok: false, message: said(inviteError) };
     }
   }
@@ -591,17 +588,17 @@ async function createJointSplashWork(input: z.input<typeof Joint>): Promise<Made
   // derived from my link to its pool lane.
   // A photo alone is a ripple too: it was dropped, so it lands.
   if (joint.body || joint.media.length > 0) {
-    const { error: blockError } = await supabase.from('ripples').insert({
+    const { error: blockError } = await supabase.from('notes').insert({
       author_id: user.id,
-      note: joint.body || null,
+      body: joint.body || null,
       media: joint.media,
       media_meta: mediaMetaFor(joint.media, joint.mediaMeta ?? {}),
-      splash_id: joint.id,
+      page_id: joint.id,
       ...(joint.blockDay && joint.declaredEnd ? { occurred_on: joint.blockDay } : {}),
     });
     if (blockError) {
       // The band without the words that opened it is not what was dropped.
-      await supabase.rpc('delete_joint_splash', { p_splash: joint.id });
+      await supabase.rpc('delete_joint_page', { p_page: joint.id });
       return { ok: false, message: said(blockError) };
     }
   }
@@ -613,11 +610,8 @@ async function createJointSplashWork(input: z.input<typeof Joint>): Promise<Made
 export async function deleteJointSplash(poolId: string, splashId: string): Promise<Done> {
   if (!z.uuid().safeParse(splashId).success) return { ok: false, message: 'That page is gone.' };
   const supabase = await createClient();
-  const { data: blocks } = await supabase
-    .from('ripples')
-    .select('id, media')
-    .eq('splash_id', splashId);
-  const { error } = await supabase.rpc('delete_joint_splash', { p_splash: splashId });
+  const { data: blocks } = await supabase.from('notes').select('id, media').eq('page_id', splashId);
+  const { error } = await supabase.rpc('delete_joint_page', { p_page: splashId });
   if (error) return { ok: false, message: said(error) };
   // Hard deletes include the objects (CLAUDE.md); every ripple was mine.
   await removeRippleMedia((blocks ?? []).flatMap((b) => b.media));
@@ -646,7 +640,7 @@ const OwnDrop = z.object({
  * My pool record (0033; once "Just mine", 0014): my record written in a pool,
  * on one of its lanes, with no lane of mine — the default from a pool.
  * The splash and its one placement are made together by the database
- * (`create_own_pool_splash`); the first ripple follows with no lane. A
+ * (`create_own_group_page`); the first ripple follows with no lane. A
  * ripple that will not land takes the splash back with it.
  */
 export async function dropOwnPoolSplash(input: z.infer<typeof OwnDrop>): Promise<Made> {
@@ -663,10 +657,10 @@ async function dropOwnPoolSplashWork(input: z.infer<typeof OwnDrop>): Promise<Ma
   if (!user) return { ok: false, message: 'Sign in again to drop this.' };
 
   const hasBlock = Boolean(drop.body) || drop.media.length > 0;
-  const { error } = await supabase.rpc('create_own_pool_splash', {
+  const { error } = await supabase.rpc('create_own_group_page', {
     p_id: drop.id,
-    p_pool: drop.poolId,
-    p_pool_lane: drop.poolLaneId,
+    p_group: drop.poolId,
+    p_group_category: drop.poolLaneId,
     p_title: drop.title,
     ...(drop.icon ? { p_icon: drop.icon } : {}),
     p_declared_start: drop.declaredStart,
@@ -674,22 +668,22 @@ async function dropOwnPoolSplashWork(input: z.infer<typeof OwnDrop>): Promise<Ma
   if (error) return { ok: false, message: said(error) };
   const ended = await endRange(supabase, drop.id, drop.declaredEnd);
   if (ended) {
-    await supabase.from('splashes').delete().eq('id', drop.id);
+    await supabase.from('pages').delete().eq('id', drop.id);
     return { ok: false, message: ended };
   }
 
   if (hasBlock) {
-    const { error: blockError } = await supabase.from('ripples').insert({
+    const { error: blockError } = await supabase.from('notes').insert({
       author_id: user.id,
-      note: drop.body || null,
+      body: drop.body || null,
       media: drop.media,
       media_meta: mediaMetaFor(drop.media, drop.mediaMeta ?? {}),
-      splash_id: drop.id,
+      page_id: drop.id,
       ...(drop.blockDay && drop.declaredEnd ? { occurred_on: drop.blockDay } : {}),
     });
     if (blockError) {
       // Deleting the splash takes its placement with it (0014 allows that).
-      await supabase.from('splashes').delete().eq('id', drop.id);
+      await supabase.from('pages').delete().eq('id', drop.id);
       return { ok: false, message: said(blockError) };
     }
   }
@@ -709,11 +703,11 @@ export async function deletePool(poolId: string): Promise<Done> {
   const supabase = await createClient();
   // Its photo, read while the row still says so: the teardown takes the row.
   const { data: pool } = await supabase
-    .from('pools')
+    .from('groups')
     .select('photo_path')
     .eq('id', poolId)
     .maybeSingle();
-  const { error } = await supabase.rpc('delete_pool', { p_pool: poolId });
+  const { error } = await supabase.rpc('delete_group', { p_group: poolId });
   if (error) return { ok: false, message: said(error) };
   revalidatePool(poolId);
   // A hard delete includes storage (CLAUDE.md): before this, a deleted
@@ -736,7 +730,7 @@ export async function transferPoolOwner(poolId: string, userId: string): Promise
     return { ok: false, message: 'Pick someone who is in this group.' };
   }
   const supabase = await createClient();
-  const { error } = await supabase.rpc('transfer_pool_owner', { p_pool: poolId, p_to: userId });
+  const { error } = await supabase.rpc('transfer_group_owner', { p_group: poolId, p_to: userId });
   if (error) return { ok: false, message: said(error) };
   revalidatePool(poolId);
   return { ok: true };
@@ -748,7 +742,7 @@ export async function removePoolMember(poolId: string, userId: string): Promise<
     return { ok: false, message: 'They aren’t in this group.' };
   }
   const supabase = await createClient();
-  const { error } = await supabase.rpc('remove_pool_member', { p_pool: poolId, p_user: userId });
+  const { error } = await supabase.rpc('remove_group_member', { p_group: poolId, p_user: userId });
   if (error) return { ok: false, message: said(error) };
   revalidatePool(poolId);
   return { ok: true };
@@ -760,9 +754,9 @@ export async function allowBackPoolMember(poolId: string, userId: string): Promi
     return { ok: false, message: 'That didn’t save. Try again.' };
   const supabase = await createClient();
   const { data, error } = await supabase
-    .from('pool_removed_members')
+    .from('group_removed_members')
     .delete()
-    .eq('pool_id', poolId)
+    .eq('group_id', poolId)
     .eq('user_id', userId)
     .select('user_id');
   if (error) return { ok: false, message: said(error) };
@@ -781,8 +775,8 @@ export async function moveToHome(splashId: string, laneId: string): Promise<Done
   if (!ids.success) return { ok: false, message: 'That didn’t save. Try again.' };
   const supabase = await createClient();
   const { error } = await supabase.rpc('move_to_home', {
-    p_splash: splashId,
-    p_my_lane: laneId,
+    p_page: splashId,
+    p_my_category: laneId,
   });
   if (error) return { ok: false, message: said(error) };
   revalidatePool();

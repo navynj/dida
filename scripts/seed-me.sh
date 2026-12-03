@@ -72,18 +72,18 @@ begin
   whistler := md5(me::text || ':splash-whistler')::uuid;
   redesign := md5(me::text || ':splash-redesign')::uuid;
 
-  insert into public.splashes (id, owner_id, title, declared_start, declared_end, declared_lane_id, created_at)
+  insert into public.pages (id, owner_id, title, declared_start, declared_end, declared_category_id, created_at)
   values
     (whistler, me, 'Whistler, two nights', today - 40, today - 37, place, (today - 41) + time '09:00'),
     (redesign, me, 'During redesign', null, null, day, (today - 26) + time '09:00')
   on conflict (id) do update
      set title = excluded.title, declared_start = excluded.declared_start,
-         declared_end = excluded.declared_end, declared_lane_id = excluded.declared_lane_id;
+         declared_end = excluded.declared_end, declared_category_id = excluded.declared_category_id;
 
   -- Shelves (H21e): last month titled (its lazy row), and a custom one with a lane.
   trips := md5(me::text || ':session-trips')::uuid;
   last_month := md5(me::text || ':session-last-month')::uuid;
-  insert into public.sessions (id, owner_id, kind, title, month, declared_start, lane_id)
+  insert into public.sessions (id, owner_id, kind, title, month, declared_start, category_id)
   values
     (last_month, me, 'monthly', 'The month the form changed', (date_trunc('month', today) - interval '1 month')::date, null, null),
     (trips, me, 'custom', 'Trips', null, today - 60, place)
@@ -93,9 +93,9 @@ begin
   -- the Trips shelf, and an untitled one-line post (H21a).
   weekend := md5(me::text || ':splash-weekend')::uuid;
   untitled := md5(me::text || ':splash-untitled')::uuid;
-  update public.splashes set session_id = trips where id = whistler;
-  update public.splashes set pinned_at = (today - 1) + time '09:00' where id = redesign;
-  insert into public.splashes (id, owner_id, title, declared_start, declared_end, declared_lane_id, session_id, created_at)
+  update public.pages set session_id = trips where id = whistler;
+  update public.pages set pinned_at = (today - 1) + time '09:00' where id = redesign;
+  insert into public.pages (id, owner_id, title, declared_start, declared_end, declared_category_id, session_id, created_at)
   values
     (weekend, me, 'The long weekend that ran over',
      (date_trunc('month', today) - interval '3 days')::date, (date_trunc('month', today) + interval '2 days')::date,
@@ -103,7 +103,7 @@ begin
     (untitled, me, '', null, null, null, null, today + time '08:10')
   on conflict (id) do update
      set title = excluded.title, declared_start = excluded.declared_start,
-         declared_end = excluded.declared_end, declared_lane_id = excluded.declared_lane_id,
+         declared_end = excluded.declared_end, declared_category_id = excluded.declared_category_id,
          session_id = excluded.session_id;
 
   -- `on_day`: days back for the occurred annotation (null = unannotated).
@@ -140,7 +140,7 @@ begin
         ('one', day,  'coffee went cold while I read the whole thing', null, null, null, 0, interval '8 hours 10 minutes', untitled)
       ) as v(slug, category, note, on_day, at_time, end_time, made, wrote, splash)
   loop
-    insert into public.ripples (id, author_id, category_id, note, occurred_on, occurred_time, ended_at, splash_id, created_at)
+    insert into public.notes (id, author_id, category_id, body, occurred_on, occurred_time, ended_at, page_id, created_at)
     values (
       md5(me::text || ':' || row_spec.slug)::uuid, me, row_spec.category, row_spec.note,
       case when row_spec.on_day is null then null else today - row_spec.on_day end,
@@ -156,12 +156,12 @@ begin
            occurred_on   = excluded.occurred_on,
            occurred_time = excluded.occurred_time,
            ended_at      = excluded.ended_at,
-           splash_id     = excluded.splash_id,
+           page_id     = excluded.page_id,
            created_at    = excluded.created_at;
     seeded := seeded + 1;
   end loop;
 
-  insert into public.ripple_audience (ripple_id, target_type)
+  insert into public.note_audience (note_id, target_type)
   values (md5(me::text || ':locked')::uuid, 'lock')
   on conflict do nothing;
 

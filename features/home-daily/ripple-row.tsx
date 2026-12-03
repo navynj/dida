@@ -88,7 +88,7 @@ export function RippleRow({
         className="flex flex-wrap items-baseline gap-2 pt-[calc(var(--spacing)*1.125)]"
         style={{ opacity: fade }}
       >
-        <p className="text-ink text-sm">{ripple.note}</p>
+        <p className="text-ink text-sm">{ripple.body}</p>
         {kind === 'timed' ? <DurationChip minutes={duration} /> : null}
       </div>
     </li>

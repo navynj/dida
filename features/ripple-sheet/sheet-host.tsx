@@ -47,8 +47,8 @@ export function RippleSheetHost({
 
   const ripple = ripples.find((r) => r.id === openId) ?? null;
   const locked = ripple ? lockedIds.includes(ripple.id) : false;
-  const splashTitle = ripple?.splash_id
-    ? (sheetContext.splashes.find((s) => s.id === ripple.splash_id)?.title ?? null)
+  const splashTitle = ripple?.page_id
+    ? (sheetContext.splashes.find((s) => s.id === ripple.page_id)?.title ?? null)
     : null;
 
   function close(): void {

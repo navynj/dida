@@ -90,13 +90,13 @@ export function emptyDraft(prefill: Prefill): Draft {
  */
 export function draftFrom(
   ripple: {
-    note: string | null;
+    body: string | null;
     media: string[];
     occurred_on: string | null;
     occurred_time: string | null;
     ended_at: string | null;
     started_at: string | null;
-    splash_id: string | null;
+    page_id: string | null;
   },
   timeZone: string,
 ): Draft {
@@ -120,10 +120,10 @@ export function draftFrom(
   return {
     // A block's lane is its post's (H24, 0042): none of its own to read back.
     categoryId: null,
-    note: ripple.note ?? '',
+    note: ripple.body ?? '',
     media: ripple.media,
     annotation,
-    splashId: ripple.splash_id,
+    splashId: ripple.page_id,
   };
 }
 

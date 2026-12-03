@@ -25,11 +25,11 @@ function ripple(over: Partial<RippleWithSplash> = {}): RippleWithSplash {
   return written({
     id: 'r1',
     author_id: 'a1',
-    thread_pool_id: null,
+    thread_group_id: null,
     video_previews: true,
     is_welcome: false,
     media_meta: {},
-    note: 'kitsilano beach',
+    body: 'kitsilano beach',
     media: [],
     occurred_on: null,
     occurred_time: null,
@@ -38,8 +38,8 @@ function ripple(over: Partial<RippleWithSplash> = {}): RippleWithSplash {
     planned: false,
     participants: [],
     created_at: '2026-09-19T16:00:00.000Z',
-    parent_ripple_id: null,
-    splash_id: null,
+    parent_note_id: null,
+    page_id: null,
     ...over,
   });
 }
@@ -72,7 +72,7 @@ describe('the detail sheet reads the record', () => {
   });
 
   it('names the board the fragment belongs to', () => {
-    const { getByText } = sheet({ ripple: ripple({ splash_id: 's1' }), splashTitle: 'Whistler' });
+    const { getByText } = sheet({ ripple: ripple({ page_id: 's1' }), splashTitle: 'Whistler' });
     expect(getByText('· Whistler')).toBeTruthy();
   });
 

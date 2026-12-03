@@ -14,7 +14,7 @@ describe('a server action step, by name', () => {
     expect(stepName(`${HOST}/rest/v1/splashes?id=eq.${ID}&select=*`, 'PATCH')).toBe(
       'PATCH splashes',
     );
-    expect(stepName(`${HOST}/rest/v1/rpc/move_pool_splash`, 'POST')).toBe('rpc move_pool_splash');
+    expect(stepName(`${HOST}/rest/v1/rpc/move_group_page`, 'POST')).toBe('rpc move_group_page');
     expect(stepName(`${HOST}/auth/v1/user`, 'GET')).toBe('GET auth/user');
     expect(stepName(`${HOST}/storage/v1/object/ripple-media/${ID}/beach.jpg`, 'POST')).toBe(
       'POST storage/object',

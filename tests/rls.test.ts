@@ -22,7 +22,7 @@ describe('signed out', () => {
   it('reaches nothing at all', async () => {
     const anon = anonymous();
 
-    for (const table of ['ripples', 'profiles', 'links', 'my_categories'] as const) {
+    for (const table of ['notes', 'profiles', 'links', 'my_categories'] as const) {
       const { data } = await anon.from(table).select('*');
       expect(data, table).toEqual([]);
     }
@@ -36,18 +36,16 @@ describe('signed out', () => {
  */
 describe('a former linked friend (0023)', () => {
   it('reads none of my ripples outside a shared pool, locked or not', async () => {
-    const { data, error } = await asUser(JAE).from('ripples').select('id').eq('author_id', YOONJI);
+    const { data, error } = await asUser(JAE).from('notes').select('id').eq('author_id', YOONJI);
     expect(error).toBeNull();
     expect(data).toEqual([]);
     for (const id of [UNLOCKED_RIPPLE, LOCKED_RIPPLE]) {
-      expect((await asUser(JAE).from('ripples').select('id').eq('id', id)).data).toEqual([]);
+      expect((await asUser(JAE).from('notes').select('id').eq('id', id)).data).toEqual([]);
     }
   });
 
   it('reads none of my splashes, nor my profile', async () => {
-    expect((await asUser(JAE).from('splashes').select('id').eq('owner_id', YOONJI)).data).toEqual(
-      [],
-    );
+    expect((await asUser(JAE).from('pages').select('id').eq('owner_id', YOONJI)).data).toEqual([]);
     expect((await asUser(JAE).from('profiles').select('id').eq('id', YOONJI)).data).toEqual([]);
   });
 
@@ -62,12 +60,12 @@ describe('a former linked friend (0023)', () => {
   });
 
   it('keeps a locked ripple visible to its author', async () => {
-    const { data } = await asUser(YOONJI).from('ripples').select('id').eq('id', LOCKED_RIPPLE);
+    const { data } = await asUser(YOONJI).from('notes').select('id').eq('id', LOCKED_RIPPLE);
     expect(data).toHaveLength(1);
   });
 
   it('shows nothing between people with neither a link nor a pool', async () => {
-    const { data } = await asUser(MINA).from('ripples').select('id').eq('id', JAE_RIPPLE);
+    const { data } = await asUser(MINA).from('notes').select('id').eq('id', JAE_RIPPLE);
     expect(data).toEqual([]);
   });
 });
@@ -76,16 +74,16 @@ describe('lock state', () => {
   it('does not expose audience rows to anyone but their author', async () => {
     // Reading the absence of a lock row would be enough to infer the presence
     // of one elsewhere, so routing is private in both directions.
-    const { data } = await asUser(JAE).from('ripple_audience').select('*');
+    const { data } = await asUser(JAE).from('note_audience').select('*');
 
     expect(data).toEqual([]);
   });
 
   it('exposes audience rows to the author', async () => {
     const { data } = await asUser(YOONJI)
-      .from('ripple_audience')
+      .from('note_audience')
       .select('*')
-      .eq('ripple_id', LOCKED_RIPPLE);
+      .eq('note_id', LOCKED_RIPPLE);
 
     expect(data).toHaveLength(1);
   });
@@ -94,9 +92,9 @@ describe('lock state', () => {
 describe('the witness signal', () => {
   it('lets the author read the view count', async () => {
     const { data, error } = await asUser(YOONJI)
-      .from('ripple_views')
+      .from('note_views')
       .select('*')
-      .eq('ripple_id', UNLOCKED_RIPPLE);
+      .eq('note_id', UNLOCKED_RIPPLE);
 
     expect(error).toBeNull();
     expect(data).toHaveLength(1);
@@ -105,41 +103,41 @@ describe('the witness signal', () => {
   it('never shows a viewer who else has looked', async () => {
     // A6: the signal is a count, and only the author has it. Not even one's
     // own view row is readable back.
-    const { data } = await asUser(MINA).from('ripple_views').select('*');
+    const { data } = await asUser(MINA).from('note_views').select('*');
 
     expect(data).toEqual([]);
   });
 
   // Recording a view of a ripple seen through a pool: pools-rls.test.ts.
   it('refuses a view from someone who cannot see the ripple (a former link)', async () => {
-    const { error } = await asUser(JAE).rpc('record_ripple_view', { rid: UNLOCKED_RIPPLE });
+    const { error } = await asUser(JAE).rpc('record_note_view', { rid: UNLOCKED_RIPPLE });
 
     expect(error).not.toBeNull();
   });
 
   it('refuses a view of a locked ripple', async () => {
-    const { error } = await asUser(MINA).rpc('record_ripple_view', { rid: LOCKED_RIPPLE });
+    const { error } = await asUser(MINA).rpc('record_note_view', { rid: LOCKED_RIPPLE });
 
     expect(error).not.toBeNull();
   });
 
   it('does not let an author witness themselves', async () => {
     // A no-op, not an error: opening one's own Ripple is routine.
-    const { error } = await asUser(YOONJI).rpc('record_ripple_view', { rid: UNLOCKED_RIPPLE });
+    const { error } = await asUser(YOONJI).rpc('record_note_view', { rid: UNLOCKED_RIPPLE });
     expect(error).toBeNull();
 
     const { data } = await asUser(YOONJI)
-      .from('ripple_views')
+      .from('note_views')
       .select('viewer_id')
-      .eq('ripple_id', UNLOCKED_RIPPLE);
+      .eq('note_id', UNLOCKED_RIPPLE);
 
     expect((data ?? []).map((view) => view.viewer_id)).toEqual([MINA]);
   });
 
   it('refuses a direct write to the view table', async () => {
     const { error } = await asUser(MINA)
-      .from('ripple_views')
-      .insert({ ripple_id: UNLOCKED_RIPPLE, viewer_id: MINA });
+      .from('note_views')
+      .insert({ note_id: UNLOCKED_RIPPLE, viewer_id: MINA });
 
     expect(error).not.toBeNull();
   });
@@ -167,7 +165,7 @@ describe('profiles', () => {
 
 describe('write paths', () => {
   it('refuses a ripple authored as someone else', async () => {
-    const { error } = await asUser(MINA).from('ripples').insert({
+    const { error } = await asUser(MINA).from('notes').insert({
       author_id: YOONJI,
       occurred_on: '2026-01-01',
     });
@@ -176,10 +174,10 @@ describe('write paths', () => {
   });
 
   it("refuses to delete another author's ripple", async () => {
-    await asUser(MINA).from('ripples').delete().eq('id', UNLOCKED_RIPPLE);
+    await asUser(MINA).from('notes').delete().eq('id', UNLOCKED_RIPPLE);
 
     // Delete of an invisible row is a silent no-op, so assert on the row.
-    const { data } = await asUser(YOONJI).from('ripples').select('id').eq('id', UNLOCKED_RIPPLE);
+    const { data } = await asUser(YOONJI).from('notes').select('id').eq('id', UNLOCKED_RIPPLE);
     expect(data).toHaveLength(1);
   });
 

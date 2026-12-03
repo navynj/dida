@@ -30,22 +30,22 @@ export async function fileOnHome(
   if (laneId) {
     const moved = await supabase
       .from('home_filing')
-      .update({ my_lane_id: laneId })
+      .update({ my_category_id: laneId })
       .eq('user_id', user.id)
-      .eq('splash_id', splashId)
-      .select('splash_id');
+      .eq('page_id', splashId)
+      .select('page_id');
     error = moved.error;
     if (!error && (moved.data ?? []).length === 0) {
       ({ error } = await supabase
         .from('home_filing')
-        .insert({ user_id: user.id, splash_id: splashId, my_lane_id: laneId }));
+        .insert({ user_id: user.id, page_id: splashId, my_category_id: laneId }));
     }
   } else {
     ({ error } = await supabase
       .from('home_filing')
       .delete()
       .eq('user_id', user.id)
-      .eq('splash_id', splashId));
+      .eq('page_id', splashId));
   }
   if (error) return { ok: false, message: 'That didn’t save. Try again.' };
   revalidatePath('/');

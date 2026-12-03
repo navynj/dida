@@ -81,11 +81,11 @@ const LANES = [
 function block(over: Partial<RippleWithSplash> & { id: string }): RippleWithSplash {
   return written({
     author_id: 'a1',
-    thread_pool_id: null,
+    thread_group_id: null,
     video_previews: true,
     is_welcome: false,
     media_meta: {},
-    note: 'fixture',
+    body: 'fixture',
     media: [],
     occurred_on: null,
     occurred_time: null,
@@ -94,8 +94,8 @@ function block(over: Partial<RippleWithSplash> & { id: string }): RippleWithSpla
     planned: false,
     participants: [],
     created_at: '2026-08-18T16:00:00.000Z',
-    parent_ripple_id: null,
-    splash_id: 's1',
+    parent_note_id: null,
+    page_id: 's1',
     ...over,
   });
 }
@@ -106,13 +106,13 @@ const board: Splash = {
   title: 'Whistler, two nights',
   declared_start: '2026-08-17',
   declared_end: '2026-08-20',
-  declared_lane_id: 'c-place',
+  declared_category_id: 'c-place',
   session_id: null,
   icon: null,
   pinned_at: null,
-  pool_id: null,
-  pool_lane_id: null,
-  own_pool_id: null,
+  group_id: null,
+  group_category_id: null,
+  own_group_id: null,
   joint_invite_all: false,
   is_welcome: false,
   description: null,
@@ -126,17 +126,17 @@ const board: Splash = {
 
 // Oldest first, as the page receives them.
 const blocks = [
-  block({ id: 'first', note: 'sea to sky', occurred_on: '2026-08-17', occurred_time: '11:30:00' }),
+  block({ id: 'first', body: 'sea to sky', occurred_on: '2026-08-17', occurred_time: '11:30:00' }),
   block({
     id: 'night',
-    note: 'the village',
+    body: 'the village',
     occurred_on: '2026-08-17',
     occurred_time: '21:15:00',
     media: ['a1/x.jpg'],
   }),
   block({
     id: 'later',
-    note: 'watched it back',
+    body: 'watched it back',
     occurred_on: '2026-08-20',
   }),
 ];
@@ -248,7 +248,7 @@ describe('the white page above the water (SPEC 5, H21c)', () => {
 
   it('offers + Category, capitalised as the draft card has it, on a post with no lane (H80)', () => {
     const { container } = page({
-      splash: summarizeSplash({ ...board, declared_lane_id: null }, blocks, TZ, NOW),
+      splash: summarizeSplash({ ...board, declared_category_id: null }, blocks, TZ, NOW),
     });
     expect(container.querySelector('[data-lane-tags]')!.textContent).toBe('+ Category');
   });
@@ -330,7 +330,7 @@ describe('the white page above the water (SPEC 5, H21c)', () => {
   });
 
   it('threads the ripples once someone else adds theirs, the author’s first', () => {
-    const mixed = [...blocks, block({ id: 'theirs', author_id: 'u-mina', note: 'mine too' })];
+    const mixed = [...blocks, block({ id: 'theirs', author_id: 'u-mina', body: 'mine too' })];
     const { container } = page({
       initials: 'YL',
       blocks: mixed,
@@ -349,7 +349,7 @@ describe('the white page above the water (SPEC 5, H21c)', () => {
   });
 
   it('edits the author’s block the same way in both layouts', () => {
-    const mixed = [...blocks, block({ id: 'theirs', author_id: 'u-mina', note: 'mine too' })];
+    const mixed = [...blocks, block({ id: 'theirs', author_id: 'u-mina', body: 'mine too' })];
     for (const props of [{}, { blocks: mixed, splash: summarizeSplash(board, mixed, TZ, NOW) }]) {
       const { container, unmount } = render(
         <PeopleProvider me="a1" people={{ a1: { name: 'Yoonji', photo: null } }}>
@@ -678,7 +678,7 @@ describe('the header menu', () => {
   });
 
   it('deletes a lone block’s post by deleting the block', async () => {
-    const lone = block({ id: 'r-lone', note: 'alone', splash_id: null });
+    const lone = block({ id: 'r-lone', body: 'alone', page_id: null });
     const { getByLabelText, getByText, container } = page({
       splash: summarizeOrphan(lone, TZ, NOW),
       blocks: [lone],
@@ -945,8 +945,8 @@ describe('the header’s date, the drop sheet’s control', () => {
 describe('a block read alone: its post is a joint splash of a pool I left (H23, H24)', () => {
   const lone = block({
     id: 'r-lone',
-    note: 'coffee went cold while I read the whole thing',
-    splash_id: null,
+    body: 'coffee went cold while I read the whole thing',
+    page_id: null,
   });
 
   it('reads as one, with its first words as a ghost title', () => {
@@ -974,15 +974,15 @@ describe('my record’s sides, a tab per pool (0035)', () => {
       block({
         id: 'side-a',
         author_id: 'u-mina',
-        note: 'from Crew',
-        thread_pool_id: 'p-crew',
+        body: 'from Crew',
+        thread_group_id: 'p-crew',
         created_at: '2026-08-19T10:00:00.000Z',
       }),
       block({
         id: 'side-b',
         author_id: 'u-jae',
-        note: 'from Club',
-        thread_pool_id: 'p-club',
+        body: 'from Club',
+        thread_group_id: 'p-club',
         created_at: '2026-08-19T09:00:00.000Z',
       }),
     ];
@@ -1024,17 +1024,17 @@ describe('my record’s sides, a tab per pool (0035)', () => {
 describe('the pool tabs and All’s labels (H75)', () => {
   const reply = (id: string, ripple: string, pool: string | null, at: number) => ({
     id,
-    ripple_id: ripple,
+    note_id: ripple,
     author_id: pool ? 'u-mina' : 'a1',
     body: `reply ${id}`,
     created_at: `2026-10-26T09:0${at}:00Z`,
     edited_at: null,
     hidden: false,
     former: false,
-    thread_pool_id: pool,
+    thread_group_id: pool,
   });
   const theirs = [
-    block({ id: 'side-a', author_id: 'u-mina', note: 'from Crew', thread_pool_id: 'p-crew' }),
+    block({ id: 'side-a', author_id: 'u-mina', body: 'from Crew', thread_group_id: 'p-crew' }),
   ];
   const threads = [
     { poolId: 'p-crew', label: 'Crew', off: false },
@@ -1243,14 +1243,14 @@ describe('tabs only for diaries with responses, a row from two (H33, H75 revised
   }));
   const reply = (id: string, pool: string, at: string, author = 'u-mina') => ({
     id,
-    ripple_id: 'first',
+    note_id: 'first',
     author_id: author,
     body: `reply ${id}`,
     created_at: at,
     edited_at: null,
     hidden: false,
     former: false,
-    thread_pool_id: pool,
+    thread_group_id: pool,
   });
   const owned = (over: Partial<Parameters<typeof SplashPage>[0]> = {}) =>
     render(
@@ -1286,8 +1286,8 @@ describe('tabs only for diaries with responses, a row from two (H33, H75 revised
     const side = block({
       id: 'side-3',
       author_id: 'u-mina',
-      note: 'from Diary 3',
-      thread_pool_id: 'p-3',
+      body: 'from Diary 3',
+      thread_group_id: 'p-3',
     });
     const { container } = owned({
       blocks: [...blocks, side],
@@ -1307,11 +1307,11 @@ describe('tabs only for diaries with responses, a row from two (H33, H75 revised
       responses: {
         reactions: [
           {
-            ripple_id: 'first',
+            note_id: 'first',
             user_id: 'u-jae',
             emoji: '🔥',
             created_at: '2026-10-26T11:00:00Z',
-            thread_pool_id: 'p-4',
+            thread_group_id: 'p-4',
           },
         ],
         replies: [reply('r1', 'p-2', '2026-10-26T10:00:00Z')],
@@ -1495,11 +1495,11 @@ describe('the dot for what others left on my block (H25)', () => {
             responses={{
               reactions: [
                 {
-                  ripple_id: 'first',
+                  note_id: 'first',
                   user_id: 'u-friend',
                   emoji: '🙏',
                   created_at: '2026-09-25T19:00:00.000Z',
-                  thread_pool_id: null,
+                  thread_group_id: null,
                 },
               ],
               replies: [],

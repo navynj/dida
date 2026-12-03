@@ -53,13 +53,13 @@ function splash(over: Partial<Splash> & { id: string }): Splash {
     title: '',
     declared_start: null,
     declared_end: null,
-    declared_lane_id: null,
+    declared_category_id: null,
     icon: null,
     session_id: null,
     pinned_at: null,
-    pool_id: null,
-    pool_lane_id: null,
-    own_pool_id: null,
+    group_id: null,
+    group_category_id: null,
+    own_group_id: null,
     joint_invite_all: false,
     is_welcome: false,
     description: null,
@@ -72,11 +72,11 @@ function splash(over: Partial<Splash> & { id: string }): Splash {
   });
 }
 
-function ripple(over: Partial<PoolRipple> & { id: string; splash_id: string }): PoolRipple {
+function ripple(over: Partial<PoolRipple> & { id: string; page_id: string }): PoolRipple {
   return written({
     author_id: ME,
-    thread_pool_id: null,
-    note: 'words',
+    thread_group_id: null,
+    body: 'words',
     media: [],
     occurred_on: '2026-10-21',
     occurred_time: null,
@@ -89,7 +89,7 @@ function ripple(over: Partial<PoolRipple> & { id: string; splash_id: string }): 
 
 const LANE = (id: string, pool: string, name: string, icon: string, position: number) => ({
   id,
-  pool_id: pool,
+  group_id: pool,
   name,
   icon,
   description: null,
@@ -135,12 +135,12 @@ const A: PoolView = {
     // Each owns its date (H24): the day its ripples used to say.
     splash({ id: 's-mine', title: 'Fried egg', declared_start: '2026-10-22' }),
     splash({ id: 's-mina', owner_id: MINA, title: 'Hiking', declared_start: '2026-10-21' }),
-    splash({ id: 's-own', own_pool_id: 'p-a', title: 'Just mine', declared_start: '2026-10-21' }),
+    splash({ id: 's-own', own_group_id: 'p-a', title: 'Just mine', declared_start: '2026-10-21' }),
     splash({
       id: 's-joint',
       owner_id: null,
-      pool_id: 'p-a',
-      pool_lane_id: 'l-media',
+      group_id: 'p-a',
+      group_category_id: 'l-media',
       created_by: MINA,
       title: 'Lost Ruins of Arnak',
       icon: '🏛️',
@@ -148,11 +148,11 @@ const A: PoolView = {
     }),
   ],
   ripples: [
-    ripple({ id: 'r-mine', splash_id: 's-mine', occurred_on: '2026-10-22' }),
-    ripple({ id: 'r-mina', splash_id: 's-mina', author_id: MINA }),
-    ripple({ id: 'r-own', splash_id: 's-own' }),
-    ripple({ id: 'r-j1', splash_id: 's-joint', author_id: MINA, occurred_on: '2026-10-20' }),
-    ripple({ id: 'r-j2', splash_id: 's-joint', author_id: ME, occurred_on: '2026-10-20' }),
+    ripple({ id: 'r-mine', page_id: 's-mine', occurred_on: '2026-10-22' }),
+    ripple({ id: 'r-mina', page_id: 's-mina', author_id: MINA }),
+    ripple({ id: 'r-own', page_id: 's-own' }),
+    ripple({ id: 'r-j1', page_id: 's-joint', author_id: MINA, occurred_on: '2026-10-20' }),
+    ripple({ id: 'r-j2', page_id: 's-joint', author_id: ME, occurred_on: '2026-10-20' }),
   ],
   invites: [],
   // Mina made it with me: someone besides its maker is invited, so it is filled (0033).
@@ -177,7 +177,7 @@ const B: PoolView = {
     { splashId: 's-study', poolId: 'p-b', poolLaneId: 'l-notes', shared: true, ownerId: ME },
   ],
   splashes: [splash({ id: 's-study', title: 'Chapter 3' })],
-  ripples: [ripple({ id: 'r-study', splash_id: 's-study' })],
+  ripples: [ripple({ id: 'r-study', page_id: 's-study' })],
   invites: [],
 };
 
@@ -360,7 +360,7 @@ describe('a joint splash on the grid (H23)', () => {
       ripples: [
         ...EVERYONE.ripples,
         ...writers.map((author_id, at) =>
-          ripple({ id: `r-x${at}`, splash_id: 's-joint', author_id, occurred_on: '2026-10-20' }),
+          ripple({ id: `r-x${at}`, page_id: 's-joint', author_id, occurred_on: '2026-10-20' }),
         ),
       ],
     };
@@ -395,18 +395,18 @@ describe('a joint splash on the grid (H23)', () => {
       responded: {
         reactions: [
           {
-            ripple_id: 'r-j1',
+            note_id: 'r-j1',
             user_id: ME,
             emoji: '❤️',
             created_at: '2026-10-21T01:00:00Z',
-            thread_pool_id: null,
+            thread_group_id: null,
           },
           {
-            ripple_id: 'r-j2',
+            note_id: 'r-j2',
             user_id: MINA,
             emoji: '🔥',
             created_at: '2026-10-21T02:00:00Z',
-            thread_pool_id: null,
+            thread_group_id: null,
           },
         ],
         replies: [],
@@ -1005,7 +1005,7 @@ describe('a day reads newest first, bands and marks alike (review)', () => {
       ...A.ripples,
       ripple({
         id: 'r-old',
-        splash_id: 's-old',
+        page_id: 's-old',
         occurred_on: '2026-10-20',
         created_at: '2026-10-19T18:00:00.000Z',
       }),
@@ -1090,7 +1090,7 @@ describe('a pool drawn with the Calendar’s pieces (review)', () => {
     const pictured: PoolView = {
       ...A,
       ripples: A.ripples.map((r) =>
-        r.splash_id === 's-mine' ? { ...r, media: [`${ME}/a.webp`, `${ME}/b.webp`] } : r,
+        r.page_id === 's-mine' ? { ...r, media: [`${ME}/a.webp`, `${ME}/b.webp`] } : r,
       ),
       laneLayouts: { 's-mine': { photos: { [`${ME}/a.webp`]: { hidden: true } } } },
     };

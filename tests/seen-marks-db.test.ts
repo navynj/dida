@@ -40,16 +40,16 @@ const unread = async (who: string) =>
       .from('notifications')
       .select('id')
       .eq('recipient_id', who)
-      .eq('splash_id', record)
+      .eq('page_id', record)
       .is('read_at', null)
   ).data!.length;
 
 async function reply(body: string): Promise<void> {
   const { error } = await asUser(ben).rpc('add_reply', {
-    p_ripple: ripple,
+    p_note: ripple,
     p_body: body,
     p_id: crypto.randomUUID(),
-    p_pool: alpha,
+    p_group: alpha,
   });
   expect(error).toBeNull();
 }
@@ -67,44 +67,45 @@ beforeAll(async () => {
   expect(
     (
       await asUser(ana)
-        .from('splashes')
-        .insert({ id: record, owner_id: ana, title: 'seen', declared_lane_id: days.data!.id })
+        .from('pages')
+        .insert({ id: record, owner_id: ana, title: 'seen', declared_category_id: days.data!.id })
     ).error,
   ).toBeNull();
   ripple = (
     await asUser(ana)
-      .from('ripples')
-      .insert({ author_id: ana, note: 'Ana wrote', splash_id: record })
+      .from('notes')
+      .insert({ author_id: ana, body: 'Ana wrote', page_id: record })
       .select('id')
       .single()
   ).data!.id;
-  const created = await asUser(ana).rpc('create_pool', {
+  const created = await asUser(ana).rpc('create_group', {
     p_name: 'Alpha',
     p_kind: 'friends',
-    p_lanes: [{ name: 'Days', icon: '☀️', my_category_id: null }],
+    p_categories: [{ name: 'Days', icon: '☀️', my_category_id: null }],
     p_include_history: false,
   });
   alpha = created.data!;
-  const invite = await asUser(ana).rpc('create_invite', { p_pool: alpha });
-  await asUser(ben).rpc('join_pool', {
+  const invite = await asUser(ana).rpc('create_invite', { p_group: alpha });
+  await asUser(ben).rpc('join_group', {
     p_token: invite.data![0].token,
     p_links: [],
     p_include_history: false,
   });
-  const lane = (await asUser(ana).from('pool_lanes').select('id').eq('pool_id', alpha)).data![0].id;
+  const lane = (await asUser(ana).from('group_categories').select('id').eq('group_id', alpha))
+    .data![0].id;
   await asUser(ana)
-    .from('splash_placements')
-    .insert({ splash_id: record, pool_id: alpha, pool_lane_id: lane });
+    .from('page_placements')
+    .insert({ page_id: record, group_id: alpha, group_category_id: lane });
   // Replies on my ripples notify me in this pool.
   await asUser(ana)
     .from('member_notification_prefs')
-    .upsert({ pool_id: alpha, user_id: ana, type: 'reply', value: 'on' });
+    .upsert({ group_id: alpha, user_id: ana, type: 'reply', value: 'on' });
 });
 
 afterAll(async () => {
   const admin = asAdmin();
-  await admin.from('splashes').delete().eq('id', record);
-  await admin.from('pools').delete().eq('id', alpha);
+  await admin.from('pages').delete().eq('id', record);
+  await admin.from('groups').delete().eq('id', alpha);
   for (const id of people) await admin.auth.admin.deleteUser(id);
 });
 
@@ -113,7 +114,7 @@ describe('seen marks (0078)', () => {
     await reply('first');
     expect(await unread(ana)).toBe(1);
     const { data, error } = await asUser(ana).rpc('mark_seen', {
-      p_splashes: [record],
+      p_pages: [record],
       p_read: false,
     });
     expect(error).toBeNull();
@@ -123,7 +124,7 @@ describe('seen marks (0078)', () => {
   });
 
   it('the record seen: its notifications read, the bell’s count returned', async () => {
-    const { data, error } = await asUser(ana).rpc('mark_seen', { p_splashes: [record] });
+    const { data, error } = await asUser(ana).rpc('mark_seen', { p_pages: [record] });
     expect(error).toBeNull();
     expect(await unread(ana)).toBe(0);
     expect(data).toBe(0);
@@ -131,24 +132,24 @@ describe('seen marks (0078)', () => {
 
   it('never moves a mark back', async () => {
     const first = (await getSeenMarks(asUser(ana))).splashes[record];
-    await asUser(ana).rpc('mark_seen', { p_splashes: [record] });
+    await asUser(ana).rpc('mark_seen', { p_pages: [record] });
     const second = (await getSeenMarks(asUser(ana))).splashes[record];
     expect(second >= first).toBe(true);
   });
 
   it('marks a pool I am in, never one I am not', async () => {
-    await asUser(ben).rpc('mark_seen', { p_pools: [alpha] });
+    await asUser(ben).rpc('mark_seen', { p_groups: [alpha] });
     expect((await getSeenMarks(asUser(ben))).pools[alpha]).toBeTruthy();
-    await asUser(cal).rpc('mark_seen', { p_pools: [alpha] });
+    await asUser(cal).rpc('mark_seen', { p_groups: [alpha] });
     expect((await getSeenMarks(asUser(cal))).pools[alpha]).toBeUndefined();
   });
 
   it('is read by its owner alone, and written only through mark_seen', async () => {
-    const theirs = await asUser(cal).from('splash_seen').select('user_id').eq('user_id', ana);
+    const theirs = await asUser(cal).from('page_seen').select('user_id').eq('user_id', ana);
     expect(theirs.data).toEqual([]);
     const forged = await asUser(cal)
-      .from('splash_seen')
-      .insert({ user_id: ana, splash_id: record, seen_at: new Date().toISOString() });
+      .from('page_seen')
+      .insert({ user_id: ana, page_id: record, seen_at: new Date().toISOString() });
     expect(forged.error).not.toBeNull();
   });
 });

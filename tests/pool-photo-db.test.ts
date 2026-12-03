@@ -51,23 +51,23 @@ async function person(name: string): Promise<string> {
   return data.user.id;
 }
 const version = async () =>
-  (await asAdmin().from('pools').select('photo_version').eq('id', pool).single()).data!
+  (await asAdmin().from('groups').select('photo_version').eq('id', pool).single()).data!
     .photo_version;
 
 beforeAll(async () => {
   ana = await person('Ana');
   ben = await person('Ben');
   cal = await person('Cal');
-  const made = await asUser(ana).rpc('create_pool', {
+  const made = await asUser(ana).rpc('create_group', {
     p_name: 'Faces',
     p_kind: null as unknown as 'friends',
-    p_lanes: [{ name: 'Trips', icon: '🏕', my_category_id: null }],
+    p_categories: [{ name: 'Trips', icon: '🏕', my_category_id: null }],
     p_include_history: false,
   });
   if (made.error) throw made.error;
   pool = made.data!;
-  token = (await asUser(ana).rpc('create_invite', { p_pool: pool })).data![0].token;
-  const joined = await asUser(ben).rpc('join_pool', {
+  token = (await asUser(ana).rpc('create_invite', { p_group: pool })).data![0].token;
+  const joined = await asUser(ben).rpc('join_group', {
     p_token: token,
     p_links: [],
     p_include_history: false,
@@ -79,7 +79,7 @@ afterAll(async () => {
   const admin = asAdmin();
   if (pool) {
     await admin.storage.from(POOL_PHOTO_BUCKET).remove([pool]);
-    await admin.from('pools').delete().eq('id', pool);
+    await admin.from('groups').delete().eq('id', pool);
   }
   for (const id of [ana, ben, cal].filter(Boolean)) await admin.auth.admin.deleteUser(id);
 });
@@ -127,16 +127,19 @@ describe('who sees it', () => {
     expect(url).toMatch(/^http/);
     expect((await fetch(url!)).status).toBe(200);
     expect(await signInvitePhoto('not-a-token')).toBeNull();
-    const other = (await asUser(ana).rpc('create_invite', { p_pool: pool })).data![0].token;
+    const other = (await asUser(ana).rpc('create_invite', { p_group: pool })).data![0].token;
     expect(await signInvitePhoto(other)).toMatch(/^http/);
-    const invite = (await asUser(ana).from('pool_invites').select('id').eq('token', other).single())
-      .data!.id;
+    const invite = (
+      await asUser(ana).from('group_invites').select('id').eq('token', other).single()
+    ).data!.id;
     expect((await asUser(ana).rpc('revoke_invite', { p_invite: invite })).error).toBeNull();
     expect(await signInvitePhoto(other)).toBeNull();
   });
 
   it('a member who left sees the neutral tile, no photo', async () => {
-    expect((await asUser(ben).rpc('leave_pool', { p_pool: pool, p_keep: true })).error).toBeNull();
+    expect(
+      (await asUser(ben).rpc('leave_group', { p_group: pool, p_keep: true })).error,
+    ).toBeNull();
     clearAvatarCache();
     expect((await signPoolPhotos(asUser(ben), [{ id: pool, version: 1 }]))[pool]).toBeNull();
   });

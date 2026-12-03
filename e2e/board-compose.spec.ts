@@ -50,8 +50,8 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   if (!person.id) return;
-  await admin.from('ripples').delete().eq('author_id', person.id);
-  await admin.from('splashes').delete().eq('owner_id', person.id);
+  await admin.from('notes').delete().eq('author_id', person.id);
+  await admin.from('pages').delete().eq('owner_id', person.id);
   await admin.auth.admin.deleteUser(person.id);
 });
 

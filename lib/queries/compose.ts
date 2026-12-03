@@ -14,11 +14,11 @@ export async function getRunningSession(
   authorId: string,
 ): Promise<RippleWithSplash | null> {
   const { data, error } = await supabase
-    .from('ripples')
+    .from('notes')
     .select('*, category:my_categories(name, icon)')
     .eq('author_id', authorId)
     .is('ended_at', null)
-    .is('parent_ripple_id', null)
+    .is('parent_note_id', null)
     .not('occurred_time', 'is', null)
     .eq('planned', false)
     .order('started_at', { ascending: false })
@@ -51,10 +51,10 @@ export async function findCollision(
   const to = (until ?? at).toISOString();
 
   const candidates = supabase
-    .from('ripples')
+    .from('notes')
     .select('*, category:my_categories(name, icon)')
     .eq('author_id', authorId)
-    .is('parent_ripple_id', null)
+    .is('parent_note_id', null)
     .eq('planned', false)
     .or(`ended_at.is.null,ended_at.gt.${from}`);
 
@@ -105,9 +105,9 @@ export async function getInnerRipples(
   if (parentIds.length === 0) return [];
 
   const { data, error } = await supabase
-    .from('ripples')
+    .from('notes')
     .select('*, category:my_categories(name, icon)')
-    .in('parent_ripple_id', parentIds)
+    .in('parent_note_id', parentIds)
     .order('started_at', { ascending: true })
     .returns<RippleWithSplash[]>();
 

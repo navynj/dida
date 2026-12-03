@@ -18,11 +18,11 @@ const ME = 'u-me';
 
 function reaction(ripple: string, user: string, emoji: string, at: string): ReactionRow {
   return {
-    ripple_id: ripple,
+    note_id: ripple,
     user_id: user,
     emoji,
     created_at: `2026-10-26T10:${at}:00Z`,
-    thread_pool_id: null,
+    thread_group_id: null,
   };
 }
 
@@ -35,14 +35,14 @@ function reply(
 ): ReplyRow {
   return {
     id,
-    ripple_id: ripple,
+    note_id: ripple,
     author_id: author,
     body: id,
     created_at: `2026-10-26T10:${at}:00Z`,
     edited_at: null,
     hidden: false,
     former: false,
-    thread_pool_id: null,
+    thread_group_id: null,
     ...over,
   };
 }
@@ -116,13 +116,13 @@ describe('one pool’s thread (0053)', () => {
   it('keeps that pool’s replies only — the owner’s from no pool are to the owner alone (H) — and its reactions with the owner’s', () => {
     const value = {
       reactions: [
-        { ...reaction('r1', 'u-a', '❤️', '01'), thread_pool_id: 'p-a' },
-        { ...reaction('r1', 'u-b', '🔥', '02'), thread_pool_id: 'p-b' },
+        { ...reaction('r1', 'u-a', '❤️', '01'), thread_group_id: 'p-a' },
+        { ...reaction('r1', 'u-b', '🔥', '02'), thread_group_id: 'p-b' },
         reaction('r1', ME, '👏', '03'),
       ],
       replies: [
-        reply('in-a', 'r1', 'u-a', '04', { thread_pool_id: 'p-a' }),
-        reply('in-b', 'r1', 'u-b', '05', { thread_pool_id: 'p-b' }),
+        reply('in-a', 'r1', 'u-a', '04', { thread_group_id: 'p-a' }),
+        reply('in-b', 'r1', 'u-b', '05', { thread_group_id: 'p-b' }),
         reply('owner', 'r1', ME, '06'),
       ],
     };
@@ -138,13 +138,13 @@ describe('every thread on the owner’s Home card, each said where it came from 
     const groups = byThread(
       {
         reactions: [
-          { ...reaction('r1', 'u-a', '❤️', '01'), thread_pool_id: 'p-church' },
+          { ...reaction('r1', 'u-a', '❤️', '01'), thread_group_id: 'p-church' },
           reaction('r1', ME, '👏', '02'),
         ],
         replies: [
           reply('gone', 'r1', 'u-c', '03'),
-          reply('in-b', 'r1', 'u-b', '04', { thread_pool_id: 'p-book' }),
-          reply('in-a', 'r1', 'u-a', '05', { thread_pool_id: 'p-church' }),
+          reply('in-b', 'r1', 'u-b', '04', { thread_group_id: 'p-book' }),
+          reply('in-a', 'r1', 'u-a', '05', { thread_group_id: 'p-church' }),
         ],
       },
       { owner: ME, pools: { 'p-church': 'Church', 'p-book': 'Book club' } },

@@ -117,21 +117,21 @@ export async function HomeScreen({
     await Promise.all([
       getJointSplashes(supabase, [
         ...new Set(
-          ripples.flatMap((r) => (r.splash_id && !mineIds.has(r.splash_id) ? [r.splash_id] : [])),
+          ripples.flatMap((r) => (r.page_id && !mineIds.has(r.page_id) ? [r.page_id] : [])),
         ),
       ]),
       friendIds.length
-        ? supabase.from('splashes').select('*').in('id', friendIds)
+        ? supabase.from('pages').select('*').in('id', friendIds)
         : Promise.resolve({ data: [] as Splash[] }),
       // Every ripple I can read on my records and theirs (0035): Home shows a
       // record with exactly those. On a friend's, only the pool I wrote in.
       mine.length + friendIds.length > 0
         ? supabase
-            .from('ripples')
+            .from('notes')
             .select(WITH_SPLASH)
-            .in('splash_id', [...mine.map((s) => s.id), ...friendIds])
+            .in('page_id', [...mine.map((s) => s.id), ...friendIds])
             .neq('author_id', profile.id)
-            .is('parent_ripple_id', null)
+            .is('parent_note_id', null)
             .returns<RippleWithSplash[]>()
         : Promise.resolve({ data: [] as RippleWithSplash[] }),
       // With, per pool, on my records (0035): filled on Home once any pool has
@@ -155,8 +155,8 @@ export async function HomeScreen({
   );
   const friendIdSet = new Set(friendIds);
   const theirs = [...(theirRows ?? []), ...handedRows].filter((r) => {
-    const friend = r.splash_id ? threadOf.get(r.splash_id) : undefined;
-    return !friend || !r.thread_pool_id || r.thread_pool_id === friend.poolId;
+    const friend = r.page_id ? threadOf.get(r.page_id) : undefined;
+    return !friend || !r.thread_group_id || r.thread_group_id === friend.poolId;
   });
   // The third wave, started together: what the joints and the others' ripples name.
   const namesRead = theirs.length
@@ -169,18 +169,18 @@ export async function HomeScreen({
     joints.length > 0
       ? Promise.all([
           supabase
-            .from('ripples')
-            .select('splash_id, author_id, created_at')
+            .from('notes')
+            .select('page_id, author_id, created_at')
             .in(
-              'splash_id',
+              'page_id',
               joints.map((j) => j.id),
             )
-            .is('parent_ripple_id', null)
+            .is('parent_note_id', null)
             .order('created_at'),
           supabase
-            .from('pool_members')
-            .select('pool_id, user_id')
-            .in('pool_id', [...new Set(joints.map((j) => j.pool_id!))])
+            .from('group_members')
+            .select('group_id, user_id')
+            .in('group_id', [...new Set(joints.map((j) => j.group_id!))])
             .is('left_at', null),
           getJointTogether(
             supabase,
@@ -191,14 +191,14 @@ export async function HomeScreen({
   const jointLanesRead =
     joints.length > 0
       ? supabase
-          .from('pool_lanes')
+          .from('group_categories')
           .select('id, name, icon')
-          .in('id', [...new Set(joints.map((j) => j.pool_lane_id!))])
+          .in('id', [...new Set(joints.map((j) => j.group_category_id!))])
       : null;
   // The calendar's layouts (0025): mine on Home; else, for a joint splash,
   // its pool's — wholly one or the other, never a mix. And the Lane view's,
   // kept apart (0045).
-  const jointPlaces = joints.map((j) => ({ splashId: j.id, poolId: j.pool_id! }));
+  const jointPlaces = joints.map((j) => ({ splashId: j.id, poolId: j.group_id! }));
   const layoutsRead = Promise.all([
     getHomeLayouts(supabase, profile.id, jointPlaces),
     getHomeLayouts(supabase, profile.id, jointPlaces, 'lane'),
@@ -209,7 +209,7 @@ export async function HomeScreen({
   const boards = [...mine, ...joints, ...friends];
   const summaries = summarizeSplashes(boards, [...ripples, ...theirs], profile.timezone, now);
   const poolName = new Map(pools.map((p) => [p.id, p.name]));
-  const jointPool = new Map(joints.map((j) => [j.id, j.pool_id!]));
+  const jointPool = new Map(joints.map((j) => [j.id, j.group_id!]));
   // Who started each joint splash: its title is theirs (H63).
   const jointMaker = new Map(joints.map((j) => [j.id, j.created_by]));
   // A joint entry sits in the lane of mine I filed it in, else in its pool's
@@ -228,16 +228,16 @@ export async function HomeScreen({
   );
   const ownAt = new Map(
     mine.flatMap((s) => {
-      if (!s.own_pool_id) return [];
-      const at = myPlacements.find((p) => p.splashId === s.id && p.poolId === s.own_pool_id);
+      if (!s.own_group_id) return [];
+      const at = myPlacements.find((p) => p.splashId === s.id && p.poolId === s.own_group_id);
       return at ? [[s.id, at] as const] : [];
     }),
   );
   const ownLane = new Map([...ownAt].map(([id, at]) => [id, at.poolLaneId] as const));
-  const ownShownIn = (s: { id: string; own_pool_id: string | null }): string | null =>
-    ownAt.get(s.id)?.poolId ?? s.own_pool_id;
+  const ownShownIn = (s: { id: string; own_group_id: string | null }): string | null =>
+    ownAt.get(s.id)?.poolId ?? s.own_group_id;
   const ownHome = new Map(
-    mine.flatMap((s) => (s.own_pool_id ? [[s.id, filings[s.id] ?? null] as const] : [])),
+    mine.flatMap((s) => (s.own_group_id ? [[s.id, filings[s.id] ?? null] as const] : [])),
   );
   // Who has written on each joint splash and which invitees have not (0033),
   // for its faces and its open slot on the Board. A pool I left shows neither
@@ -255,10 +255,12 @@ export async function HomeScreen({
     for (const j of joints) {
       const writers = [
         ...new Set(
-          (wrote ?? []).flatMap((r) => (r.splash_id === j.id && r.author_id ? [r.author_id] : [])),
+          (wrote ?? []).flatMap((r) => (r.page_id === j.id && r.author_id ? [r.author_id] : [])),
         ),
       ];
-      const current = (members ?? []).filter((m) => m.pool_id === j.pool_id).map((m) => m.user_id);
+      const current = (members ?? [])
+        .filter((m) => m.group_id === j.group_id)
+        .map((m) => m.user_id);
       jointFaces.set(j.id, {
         // Filled with Everyone on, or once anyone besides its maker is picked (0033).
         together: j.joint_invite_all || (together[j.id] ?? []).some((id) => id !== j.created_by),
@@ -278,7 +280,7 @@ export async function HomeScreen({
     const { data: lanes } = await jointLanesRead!;
     const laneById = new Map((lanes ?? []).map((l) => [l.id, l]));
     for (const j of joints) {
-      const lane = laneById.get(j.pool_lane_id!);
+      const lane = laneById.get(j.group_category_id!);
       if (lane) jointLane.set(j.id, { name: lane.name, icon: lane.icon });
     }
   }
@@ -290,9 +292,9 @@ export async function HomeScreen({
   const ownPools = [
     ...new Set([
       ...mine.flatMap((s) =>
-        s.own_pool_id && (ownHome.get(s.id) ?? null) === null ? [ownShownIn(s)!] : [],
+        s.own_group_id && (ownHome.get(s.id) ?? null) === null ? [ownShownIn(s)!] : [],
       ),
-      ...joints.flatMap((j) => ((linkedLane.get(j.id) ?? null) === null ? [j.pool_id!] : [])),
+      ...joints.flatMap((j) => ((linkedLane.get(j.id) ?? null) === null ? [j.group_id!] : [])),
       // A friend's record sits in the pool's column, or where I filed it (0035, H45).
       ...myThreads.flatMap((t) => (filings[t.splashId] ? [] : [t.poolId])),
       ...leftPool.values(),
@@ -303,7 +305,7 @@ export async function HomeScreen({
   const ownLanesRead =
     ownLane.size > 0
       ? supabase
-          .from('pool_lanes')
+          .from('group_categories')
           .select('id, icon')
           .in('id', [...new Set(ownLane.values())])
       : null;
@@ -351,18 +353,18 @@ export async function HomeScreen({
   const rangeOf = new Map(boards.map((b) => [b.id, declaredRange(b)]));
   const byKey = new Map<string, typeof ripples>();
   for (const ripple of [...ripples, ...theirs]) {
-    const key = ripple.splash_id ?? ripple.id;
+    const key = ripple.page_id ?? ripple.id;
     byKey.set(key, [...(byKey.get(key) ?? []), ripple]);
   }
   const inOrder = [...byKey].flatMap(([key, rows]) => orderBlocks(rows, rangeOf.get(key) ?? null));
   for (const ripple of inOrder) {
     // A part removed by a hand-over (0061) has no words, so no line here.
-    if ((!ripple.note && ripple.media.length === 0) || !ripple.author_id) continue;
-    const key = ripple.splash_id ?? ripple.id;
+    if ((!ripple.body && ripple.media.length === 0) || !ripple.author_id) continue;
+    const key = ripple.page_id ?? ripple.id;
     const author = ripple.author_id;
     const entry = {
       id: ripple.id,
-      note: ripple.note ?? '',
+      note: ripple.body ?? '',
       createdAt: ripple.created_at,
       byMe: author === profile.id,
       ...(author !== profile.id
@@ -376,18 +378,18 @@ export async function HomeScreen({
   // My record's sides, a line per pool: its members' ripples there (0035).
   const sidesOf = new Map<string, { label: string; count: number }[]>();
   for (const r of theirs) {
-    if (!r.splash_id || !r.thread_pool_id || !mineIds.has(r.splash_id)) continue;
-    const list = sidesOf.get(r.splash_id) ?? [];
-    const label = poolName.get(r.thread_pool_id) ?? 'A group you left';
+    if (!r.page_id || !r.thread_group_id || !mineIds.has(r.page_id)) continue;
+    const list = sidesOf.get(r.page_id) ?? [];
+    const label = poolName.get(r.thread_group_id) ?? 'A group you left';
     const at = list.find((x) => x.label === label);
     if (at) at.count += 1;
     else list.push({ label, count: 1 });
-    sidesOf.set(r.splash_id, list);
+    sidesOf.set(r.page_id, list);
   }
   // A card's photos, for the Board view: every image across its ripples, in their order.
   const photos = new Map<string, CardPhoto[]>();
   for (const ripple of inOrder) {
-    const key = ripple.splash_id ?? ripple.id;
+    const key = ripple.page_id ?? ripple.id;
     const list = photos.get(key) ?? [];
     const media = rippleMedia(ripple);
     if (media.length === 0) continue;
@@ -519,7 +521,7 @@ export async function HomeScreen({
       supabase,
       profile.id,
       ripples.flatMap((r) =>
-        r.splash_id && sharedIds.has(r.splash_id) ? [{ id: r.id, splashKey: r.splash_id }] : [],
+        r.page_id && sharedIds.has(r.page_id) ? [{ id: r.id, splashKey: r.page_id }] : [],
       ),
     ),
   ]);
@@ -574,12 +576,12 @@ function fromThread(t: MyThreadRipple): Splash {
     icon: t.icon,
     declared_start: t.declaredStart,
     declared_end: t.declaredEnd,
-    declared_lane_id: null,
+    declared_category_id: null,
     session_id: null,
     pinned_at: null,
-    pool_id: null,
-    pool_lane_id: null,
-    own_pool_id: null,
+    group_id: null,
+    group_category_id: null,
+    own_group_id: null,
     joint_invite_all: false,
     is_welcome: false,
     description: null,

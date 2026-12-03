@@ -37,17 +37,17 @@ test.beforeAll(async () => {
   await admin
     .from('my_theme_settings')
     .upsert({ user_id: me, home_color: 'blue', mode: 'dark', apply_everywhere: false });
-  const made2 = await asUser(me).rpc('create_pool', {
+  const made2 = await asUser(me).rpc('create_group', {
     p_name: 'Tint',
     p_kind: null as unknown as 'friends',
-    p_lanes: [{ name: 'Trips', icon: '🏕', my_category_id: null }],
+    p_categories: [{ name: 'Trips', icon: '🏕', my_category_id: null }],
     p_include_history: false,
   });
   if (made2.error) throw made2.error;
   pool = made2.data!;
   await asUser(me)
-    .from('member_pool_settings')
-    .upsert({ pool_id: pool, user_id: me, theme: 'pink', theme_mode: 'light' });
+    .from('member_group_settings')
+    .upsert({ group_id: pool, user_id: me, theme: 'pink', theme_mode: 'light' });
 
   const link = await admin.auth.admin.generateLink({ type: 'magiclink', email });
   if (link.error) throw link.error;
@@ -68,7 +68,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  if (pool) await admin.from('pools').delete().eq('id', pool);
+  if (pool) await admin.from('groups').delete().eq('id', pool);
   if (me) await admin.auth.admin.deleteUser(me);
 });
 
@@ -84,8 +84,8 @@ for (const mode of ['light', 'pastel'] as const) {
     test.skip(info.project.name !== 'phone', 'one width is enough');
     test.setTimeout(120_000);
     await asUser(me)
-      .from('member_pool_settings')
-      .upsert({ pool_id: pool, user_id: me, theme: 'pink', theme_mode: mode });
+      .from('member_group_settings')
+      .upsert({ group_id: pool, user_id: me, theme: 'pink', theme_mode: mode });
     const ref = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).hostname.split('.')[0];
     await page
       .context()

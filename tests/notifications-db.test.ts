@@ -39,35 +39,36 @@ async function person(name: string): Promise<string> {
 }
 
 async function openPool(name: string, members: string[]): Promise<[string, string]> {
-  const made = await asUser(ana).rpc('create_pool', {
+  const made = await asUser(ana).rpc('create_group', {
     p_name: name,
     p_kind: null as unknown as 'friends',
-    p_lanes: [{ name: 'Trips', icon: '🏕', my_category_id: null }],
+    p_categories: [{ name: 'Trips', icon: '🏕', my_category_id: null }],
     p_include_history: false,
   });
   if (made.error) throw made.error;
   const id = made.data!;
   pools.push(id);
-  const token = (await asUser(ana).rpc('create_invite', { p_pool: id })).data![0].token;
+  const token = (await asUser(ana).rpc('create_invite', { p_group: id })).data![0].token;
   for (const who of members) {
-    const joined = await asUser(who).rpc('join_pool', {
+    const joined = await asUser(who).rpc('join_group', {
       p_token: token,
       p_links: [],
       p_include_history: false,
     });
     if (joined.error) throw joined.error;
   }
-  const poolLane = (await asUser(ana).from('pool_lanes').select('id').eq('pool_id', id).single())
-    .data!.id;
+  const poolLane = (
+    await asUser(ana).from('group_categories').select('id').eq('group_id', id).single()
+  ).data!.id;
   return [id, poolLane];
 }
 
 type Row = {
   id: string;
   type: string;
-  pool_id: string;
-  splash_id: string;
-  ripple_id: string | null;
+  group_id: string;
+  page_id: string;
+  note_id: string | null;
   reply_id: string | null;
   actor_id: string;
   invited: boolean;
@@ -79,7 +80,7 @@ type Row = {
 /** What this person has, as they read it. */
 async function inbox(who: string, splash?: string): Promise<Row[]> {
   let query = asUser(who).from('notifications').select('*').order('created_at');
-  if (splash) query = query.eq('splash_id', splash);
+  if (splash) query = query.eq('page_id', splash);
   const { data, error } = await query;
   if (error) throw error;
   return data as Row[];
@@ -92,10 +93,10 @@ async function setMine(who: string, pool: string, type: Type, value: string | nu
       ? await client
           .from('member_notification_prefs')
           .delete()
-          .match({ pool_id: pool, user_id: who, type })
+          .match({ group_id: pool, user_id: who, type })
       : await client
           .from('member_notification_prefs')
-          .upsert({ pool_id: pool, user_id: who, type, value });
+          .upsert({ group_id: pool, user_id: who, type, value });
   if (done.error) throw done.error;
 }
 
@@ -103,8 +104,8 @@ async function setDefault(pool: string, type: Type, value: string | null) {
   const client = asUser(ana);
   const done =
     value === null
-      ? await client.from('pool_notification_defaults').delete().match({ pool_id: pool, type })
-      : await client.from('pool_notification_defaults').upsert({ pool_id: pool, type, value });
+      ? await client.from('group_notification_defaults').delete().match({ group_id: pool, type })
+      : await client.from('group_notification_defaults').upsert({ group_id: pool, type, value });
   if (done.error) throw done.error;
 }
 
@@ -117,8 +118,8 @@ async function setPaused(who: string, paused: boolean) {
 
 async function ripple(who: string, splash: string, pool: string | null = null): Promise<string> {
   const made = await asUser(who)
-    .from('ripples')
-    .insert({ author_id: who, note: 'words', splash_id: splash, thread_pool_id: pool })
+    .from('notes')
+    .insert({ author_id: who, body: 'words', page_id: splash, thread_group_id: pool })
     .select('id')
     .single();
   if (made.error) throw made.error;
@@ -126,17 +127,17 @@ async function ripple(who: string, splash: string, pool: string | null = null): 
 }
 
 async function reply(who: string, rid: string): Promise<string> {
-  const made = await asUser(who).rpc('add_reply', { p_ripple: rid, p_body: 'hi' });
+  const made = await asUser(who).rpc('add_reply', { p_note: rid, p_body: 'hi' });
   if (made.error) throw made.error;
   return made.data!;
 }
 
 async function poolRecord(pool: string, poolLane: string): Promise<string> {
   const id = crypto.randomUUID();
-  const made = await asUser(ana).rpc('create_own_pool_splash', {
+  const made = await asUser(ana).rpc('create_own_group_page', {
     p_id: id,
-    p_pool: pool,
-    p_pool_lane: poolLane,
+    p_group: pool,
+    p_group_category: poolLane,
     p_title: 'A pool record',
   });
   if (made.error) throw made.error;
@@ -145,10 +146,10 @@ async function poolRecord(pool: string, poolLane: string): Promise<string> {
 
 async function together(invite_all: boolean, invitees: string[]): Promise<string> {
   const id = crypto.randomUUID();
-  const made = await asUser(ana).rpc('create_together_splash', {
+  const made = await asUser(ana).rpc('create_together_page', {
     p_id: id,
-    p_pool: crew,
-    p_pool_lane: crewLane,
+    p_group: crew,
+    p_group_category: crewLane,
     p_title: 'Tofino',
     p_icon: '',
     p_declared_start: null as unknown as string,
@@ -156,7 +157,7 @@ async function together(invite_all: boolean, invitees: string[]): Promise<string
   });
   if (made.error) throw made.error;
   if (invitees.length > 0) {
-    const asked = await asUser(ana).rpc('add_joint_invitees', { p_splash: id, p_users: invitees });
+    const asked = await asUser(ana).rpc('add_joint_invitees', { p_page: id, p_users: invitees });
     if (asked.error) throw asked.error;
   }
   return id;
@@ -173,10 +174,10 @@ beforeAll(async () => {
 
 afterAll(async () => {
   const admin = asAdmin();
-  await admin.from('ripples').delete().in('author_id', people);
-  for (const id of pools) await admin.from('pools').delete().eq('id', id);
+  await admin.from('notes').delete().in('author_id', people);
+  for (const id of pools) await admin.from('groups').delete().eq('id', id);
   for (const id of people) {
-    await admin.from('splashes').delete().eq('owner_id', id);
+    await admin.from('pages').delete().eq('owner_id', id);
     await admin.auth.admin.deleteUser(id);
   }
 });
@@ -198,7 +199,7 @@ describe('the effective value', () => {
           for (const pool of [null, ...VALUES[type]]) {
             await setDefault(crew, type, pool);
             const { data, error } = await asUser(ben).rpc('my_notification_value', {
-              p_pool: crew,
+              p_group: crew,
               p_type: type,
             });
             expect(error).toBeNull();
@@ -223,7 +224,7 @@ describe('the effective value', () => {
     await setMine(ben, crew, 'reply', 'off');
     await setDefault(crew, 'reply', 'on');
     expect(
-      (await asUser(ben).rpc('my_notification_value', { p_pool: crew, p_type: 'reply' })).data,
+      (await asUser(ben).rpc('my_notification_value', { p_group: crew, p_type: 'reply' })).data,
     ).toBe('off');
     await setMine(ben, crew, 'reply', null);
     await setDefault(crew, 'reply', null);
@@ -233,27 +234,27 @@ describe('the effective value', () => {
 describe('who decides', () => {
   it('lets only the pool’s creator set its defaults', async () => {
     const theirs = await asUser(ben)
-      .from('pool_notification_defaults')
-      .insert({ pool_id: crew, type: 'reply', value: 'off' });
+      .from('group_notification_defaults')
+      .insert({ group_id: crew, type: 'reply', value: 'off' });
     expect(theirs.error).not.toBeNull();
     const outsider = await asUser(dee)
-      .from('pool_notification_defaults')
-      .insert({ pool_id: crew, type: 'reply', value: 'off' });
+      .from('group_notification_defaults')
+      .insert({ group_id: crew, type: 'reply', value: 'off' });
     expect(outsider.error).not.toBeNull();
     await setDefault(crew, 'reply', 'off');
     // A member reads them, so the screen can say what "Use pool default" means.
     const read = await asUser(ben)
-      .from('pool_notification_defaults')
+      .from('group_notification_defaults')
       .select('value')
-      .eq('pool_id', crew);
+      .eq('group_id', crew);
     expect(read.data).toEqual([{ value: 'off' }]);
     // Ben cannot change it, even as an update.
     await asUser(ben)
-      .from('pool_notification_defaults')
+      .from('group_notification_defaults')
       .update({ value: 'on' })
-      .match({ pool_id: crew, type: 'reply' });
+      .match({ group_id: crew, type: 'reply' });
     expect(
-      (await asUser(ben).from('pool_notification_defaults').select('value').eq('pool_id', crew))
+      (await asUser(ben).from('group_notification_defaults').select('value').eq('group_id', crew))
         .data,
     ).toEqual([{ value: 'off' }]);
     await setDefault(crew, 'reply', null);
@@ -262,11 +263,11 @@ describe('who decides', () => {
   it('lets only the member set their own, and only in a pool they are in', async () => {
     const forBen = await asUser(ana)
       .from('member_notification_prefs')
-      .insert({ pool_id: crew, user_id: ben, type: 'reply', value: 'off' });
+      .insert({ group_id: crew, user_id: ben, type: 'reply', value: 'off' });
     expect(forBen.error).not.toBeNull();
     const notMine = await asUser(dee)
       .from('member_notification_prefs')
-      .insert({ pool_id: crew, user_id: dee, type: 'reply', value: 'off' });
+      .insert({ group_id: crew, user_id: dee, type: 'reply', value: 'off' });
     expect(notMine.error).not.toBeNull();
     await setMine(ben, crew, 'reply', 'off');
     expect(
@@ -314,8 +315,8 @@ describe('new posts', () => {
     await asAdmin()
       .from('notifications')
       .update({ pushed_at: new Date().toISOString() })
-      .eq('splash_id', joint);
-    const asked = await asUser(ana).rpc('add_joint_invitees', { p_splash: joint, p_users: [ben] });
+      .eq('page_id', joint);
+    const asked = await asUser(ana).rpc('add_joint_invitees', { p_page: joint, p_users: [ben] });
     expect(asked.error).toBeNull();
     const [row] = await inbox(ben, joint);
     expect(row.invited).toBe(true);
@@ -350,21 +351,21 @@ describe('new posts', () => {
     expect(
       (
         await asUser(ana)
-          .from('splashes')
-          .insert({ id, owner_id: ana, title: 'Home', declared_lane_id: lane })
+          .from('pages')
+          .insert({ id, owner_id: ana, title: 'Home', declared_category_id: lane })
       ).error,
     ).toBeNull();
     expect(await inbox(ben, id)).toEqual([]);
     const placed = await asUser(ana)
-      .from('splash_placements')
-      .insert({ splash_id: id, pool_id: crew, pool_lane_id: crewLane });
+      .from('page_placements')
+      .insert({ page_id: id, group_id: crew, group_category_id: crewLane });
     expect(placed.error).toBeNull();
-    expect((await inbox(ben, id)).map((n) => [n.type, n.pool_id])).toEqual([['new_post', crew]]);
+    expect((await inbox(ben, id)).map((n) => [n.type, n.group_id])).toEqual([['new_post', crew]]);
     // Switched off, its unread notification goes with it.
     await asUser(ana)
-      .from('splash_placements')
+      .from('page_placements')
       .update({ shared: false })
-      .match({ splash_id: id, pool_id: crew });
+      .match({ page_id: id, group_id: crew });
     expect(await inbox(ben, id)).toEqual([]);
   });
 });
@@ -395,10 +396,10 @@ describe('replies', () => {
     // Ana replying on her own ripple, in its pool, notifies the others, never herself.
     const thirdId = crypto.randomUUID();
     const third = await asUser(ana).rpc('add_reply', {
-      p_ripple: rid,
+      p_note: rid,
       p_body: 'hi',
       p_id: thirdId,
-      p_pool: crew,
+      p_group: crew,
     });
     expect(third.error).toBeNull();
     expect((await inbox(ana, record)).filter((n) => n.reply_id === thirdId)).toEqual([]);
@@ -434,23 +435,23 @@ describe('replies', () => {
       await asAdmin().from('my_categories').select('id').eq('user_id', ana).limit(1).single()
     ).data!.id;
     await asUser(ana)
-      .from('splashes')
-      .insert({ id, owner_id: ana, title: 'Both', declared_lane_id: lane });
+      .from('pages')
+      .insert({ id, owner_id: ana, title: 'Both', declared_category_id: lane });
     for (const [pool, poolLane] of [
       [club, clubLane],
       [crew, crewLane],
     ]) {
       const placed = await asUser(ana)
-        .from('splash_placements')
-        .insert({ splash_id: id, pool_id: pool, pool_lane_id: poolLane });
+        .from('page_placements')
+        .insert({ page_id: id, group_id: pool, group_category_id: poolLane });
       expect(placed.error).toBeNull();
     }
     const mine = await ripple(ana, id);
     const said = await reply(ben, mine);
     // Ana made Crew before Club, so she joined it first.
-    expect((await inbox(ana, id)).filter((n) => n.reply_id === said).map((n) => n.pool_id)).toEqual(
-      [crew],
-    );
+    expect(
+      (await inbox(ana, id)).filter((n) => n.reply_id === said).map((n) => n.group_id),
+    ).toEqual([crew]);
 
     // Only that pool's settings count: off in Crew is off, though Club is on.
     await setMine(ana, crew, 'reply', 'off');
@@ -460,9 +461,9 @@ describe('replies', () => {
 
     // Dee shares only Club with Ana, so Dee's reply is Club's.
     const dees = await reply(dee, mine);
-    expect((await inbox(ana, id)).filter((n) => n.reply_id === dees).map((n) => n.pool_id)).toEqual(
-      [club],
-    );
+    expect(
+      (await inbox(ana, id)).filter((n) => n.reply_id === dees).map((n) => n.group_id),
+    ).toEqual([club]);
   });
 
   it('uses a member’s ripple’s thread pool', async () => {
@@ -471,27 +472,27 @@ describe('replies', () => {
       await asAdmin().from('my_categories').select('id').eq('user_id', ana).limit(1).single()
     ).data!.id;
     await asUser(ana)
-      .from('splashes')
-      .insert({ id, owner_id: ana, title: 'Threads', declared_lane_id: lane });
+      .from('pages')
+      .insert({ id, owner_id: ana, title: 'Threads', declared_category_id: lane });
     for (const [pool, poolLane] of [
       [crew, crewLane],
       [club, clubLane],
     ]) {
       await asUser(ana)
-        .from('splash_placements')
-        .insert({ splash_id: id, pool_id: pool, pool_lane_id: poolLane });
+        .from('page_placements')
+        .insert({ page_id: id, group_id: pool, group_category_id: poolLane });
     }
     await asUser(ana).rpc('set_placement_together', {
-      p_splash: id,
-      p_pool: club,
+      p_page: id,
+      p_group: club,
       p_users: [ben],
       p_everyone: false,
     });
     const bens = await ripple(ben, id, club);
     const said = await reply(ana, bens);
-    expect((await inbox(ben, id)).filter((n) => n.reply_id === said).map((n) => n.pool_id)).toEqual(
-      [club],
-    );
+    expect(
+      (await inbox(ben, id)).filter((n) => n.reply_id === said).map((n) => n.group_id),
+    ).toEqual([club]);
   });
 });
 
@@ -506,28 +507,26 @@ describe('reactions', () => {
       [cal, '🔥'],
     ]) {
       const left = await asUser(who)
-        .from('ripple_reactions')
-        .insert({ ripple_id: rid, user_id: who, emoji });
+        .from('note_reactions')
+        .insert({ note_id: rid, user_id: who, emoji });
       expect(left.error).toBeNull();
     }
-    const reactions = (await inbox(ana)).filter((n) => n.type === 'reaction' && n.pool_id === crew);
+    const reactions = (await inbox(ana)).filter(
+      (n) => n.type === 'reaction' && n.group_id === crew,
+    );
     expect(reactions).toHaveLength(1);
     expect(reactions[0].count).toBe(3);
     expect(reactions[0].actor_id).toBe(cal);
 
     // My own reaction on my ripple is no notification.
-    await asUser(ana)
-      .from('ripple_reactions')
-      .insert({ ripple_id: rid, user_id: ana, emoji: '👏' });
+    await asUser(ana).from('note_reactions').insert({ note_id: rid, user_id: ana, emoji: '👏' });
     expect((await inbox(ana)).filter((n) => n.type === 'reaction')[0].count).toBe(3);
   });
 
   it('stays off by the app default', async () => {
     const joint = await together(true, []);
     const rid = await ripple(cal, joint);
-    await asUser(ben)
-      .from('ripple_reactions')
-      .insert({ ripple_id: rid, user_id: ben, emoji: '❤️' });
+    await asUser(ben).from('note_reactions').insert({ note_id: rid, user_id: ben, emoji: '❤️' });
     expect((await inbox(cal)).filter((n) => n.type === 'reaction')).toEqual([]);
   });
 });
@@ -550,8 +549,8 @@ describe('reading', () => {
     const forged = await asUser(ben).from('notifications').insert({
       recipient_id: ana,
       type: 'new_post',
-      pool_id: crew,
-      splash_id: anas[0].splash_id,
+      group_id: crew,
+      page_id: anas[0].page_id,
       actor_id: ben,
     });
     expect(forged.error).not.toBeNull();
@@ -583,8 +582,10 @@ describe('reading', () => {
   });
 
   it('takes a leaver’s notifications in that pool away', async () => {
-    expect((await inbox(cal)).some((n) => n.pool_id === crew)).toBe(true);
-    expect((await asUser(cal).rpc('leave_pool', { p_pool: crew, p_keep: true })).error).toBeNull();
-    expect((await inbox(cal)).some((n) => n.pool_id === crew)).toBe(false);
+    expect((await inbox(cal)).some((n) => n.group_id === crew)).toBe(true);
+    expect(
+      (await asUser(cal).rpc('leave_group', { p_group: crew, p_keep: true })).error,
+    ).toBeNull();
+    expect((await inbox(cal)).some((n) => n.group_id === crew)).toBe(false);
   });
 });

@@ -26,7 +26,7 @@ export function RunningTimerNotice({
   return (
     <div role="alert" className="bg-pool-100 flex flex-col gap-2 rounded-lg px-3 py-2 text-sm">
       <p className="text-ink">
-        <span className="font-medium">{running.note ?? 'A session'}</span> is still running.
+        <span className="font-medium">{running.body ?? 'A session'}</span> is still running.
       </p>
       <div className="flex gap-3">
         <button

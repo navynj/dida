@@ -11,11 +11,11 @@ function session(over: Partial<RippleWithSplash> = {}): RippleWithSplash {
   return written({
     id: 'sess',
     author_id: 'a1',
-    thread_pool_id: null,
+    thread_group_id: null,
     video_previews: true,
     is_welcome: false,
     media_meta: {},
-    note: 'long afternoon',
+    body: 'long afternoon',
     media: [],
     occurred_on: '2027-07-08',
     occurred_time: '09:00:00',
@@ -25,14 +25,14 @@ function session(over: Partial<RippleWithSplash> = {}): RippleWithSplash {
     planned: false,
     participants: [],
     created_at: '2027-07-08T16:00:00.000Z',
-    parent_ripple_id: null,
-    splash_id: null,
+    parent_note_id: null,
+    page_id: null,
     ...over,
   });
 }
 
 function child(from: string, to: string): RippleWithSplash {
-  return session({ id: `c-${from}`, parent_ripple_id: 'sess', started_at: from, ended_at: to });
+  return session({ id: `c-${from}`, parent_note_id: 'sess', started_at: from, ended_at: to });
 }
 
 describe('where a retroactive inner ripple lands', () => {

@@ -124,7 +124,7 @@ const POOL_PHOTOS: PhotoKind = {
   path: (id) => id,
   label: 'pool photo',
   visible: async (supabase, ids) => {
-    const { data, error } = await supabase.rpc('visible_pool_photos', { pids: ids });
+    const { data, error } = await supabase.rpc('visible_group_photos', { pids: ids });
     if (error) throw error;
     return data;
   },

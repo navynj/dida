@@ -21,7 +21,7 @@ const NOW = new Date('2026-09-25T20:00:00.000Z');
 
 function block(over: Partial<SplashBlock> & { id: string }): SplashBlock {
   return {
-    note: 'fixture words',
+    body: 'fixture words',
     occurred_on: null,
     occurred_time: null,
     created_at: '2026-09-20T16:00:00.000Z',
@@ -36,13 +36,13 @@ function splash(over: Partial<Splash> = {}): Splash {
     title: 'Whistler',
     declared_start: null,
     declared_end: null,
-    declared_lane_id: null,
+    declared_category_id: null,
     session_id: null,
     icon: null,
     pinned_at: null,
-    pool_id: null,
-    pool_lane_id: null,
-    own_pool_id: null,
+    group_id: null,
+    group_category_id: null,
+    own_group_id: null,
     joint_invite_all: false,
     is_welcome: false,
     description: null,
@@ -86,9 +86,9 @@ describe('a block inherits its post’s lane and date (H24)', () => {
       block({ id: 'a', created_at: '2026-09-21T16:00:00Z' }),
       block({ id: 'b', created_at: '2026-09-23T16:00:00Z' }),
     ];
-    expect(summarizeSplash(splash({ declared_lane_id: 'c-day' }), blocks, TZ, NOW).laneIds).toEqual(
-      ['c-day'],
-    );
+    expect(
+      summarizeSplash(splash({ declared_category_id: 'c-day' }), blocks, TZ, NOW).laneIds,
+    ).toEqual(['c-day']);
     // Joint and Just mine have no lane of mine: their pool lane stands in elsewhere.
     expect(summarizeSplash(splash(), blocks, TZ, NOW).laneIds).toEqual([]);
   });
@@ -186,8 +186,8 @@ describe('an untitled post (H21a)', () => {
     const summary = summarizeSplash(
       splash({ title: '' }),
       [
-        block({ id: 'later', note: 'later words', created_at: '2026-09-22T16:00:00Z' }),
-        block({ id: 'first', note: 'first words here', created_at: '2026-09-21T16:00:00Z' }),
+        block({ id: 'later', body: 'later words', created_at: '2026-09-22T16:00:00Z' }),
+        block({ id: 'first', body: 'first words here', created_at: '2026-09-21T16:00:00Z' }),
       ],
       TZ,
       NOW,
@@ -212,8 +212,8 @@ describe('an untitled post (H21a)', () => {
     const all = summarizeAll(
       [splash()],
       [
-        { ...block({ id: 'member', created_at: '2026-09-10T16:00:00Z' }), splash_id: 's1' },
-        { ...block({ id: 'lone', created_at: '2026-09-24T16:00:00Z' }), splash_id: null },
+        { ...block({ id: 'member', created_at: '2026-09-10T16:00:00Z' }), page_id: 's1' },
+        { ...block({ id: 'lone', created_at: '2026-09-24T16:00:00Z' }), page_id: null },
       ],
       TZ,
       NOW,
@@ -235,8 +235,8 @@ describe('a block whose post cannot be read (H23)', () => {
     const all = summarizeAll(
       [splash()],
       [
-        { ...block({ id: 'member' }), splash_id: 's1' },
-        { ...block({ id: 'unseen' }), splash_id: 'joint-of-a-pool-i-left' },
+        { ...block({ id: 'member' }), page_id: 's1' },
+        { ...block({ id: 'unseen' }), page_id: 'joint-of-a-pool-i-left' },
       ],
       TZ,
       NOW,

@@ -48,9 +48,9 @@ const MINA = 'u-mina';
 const JOINT: Splash = {
   id: 's-joint',
   owner_id: null,
-  pool_id: 'p',
-  pool_lane_id: 'l-media',
-  own_pool_id: null,
+  group_id: 'p',
+  group_category_id: 'l-media',
+  own_group_id: null,
   joint_invite_all: false,
   is_welcome: false,
   description: null,
@@ -58,7 +58,7 @@ const JOINT: Splash = {
   title: 'Lost Ruins of Arnak',
   declared_start: null,
   declared_end: null,
-  declared_lane_id: null,
+  declared_category_id: null,
   icon: '🏛️',
   session_id: null,
   pinned_at: null,
@@ -78,11 +78,11 @@ function ripple(
   return {
     id,
     author_id: author,
-    thread_pool_id: null,
+    thread_group_id: null,
     video_previews: true,
     is_welcome: false,
     media_meta: {},
-    note,
+    body: note,
     media: [],
     occurred_on: null,
     occurred_time: null,
@@ -92,8 +92,8 @@ function ripple(
     participants: [],
     created_at: createdAt,
     written_on: '2026-10-22',
-    parent_ripple_id: null,
-    splash_id: 's-joint',
+    parent_note_id: null,
+    page_id: 's-joint',
     splash: { declared_start: null, title: 'Lost Ruins of Arnak' },
   };
 }
@@ -201,7 +201,7 @@ describe('who wrote it: the meta row, then each note’s own line (H80, twelfth 
   it('names someone’s record by its owner on the meta row, each note by its own author (H80)', () => {
     const side = {
       ...ripple('r-side', ME, 'my side', '2026-10-22T16:00:00.000Z'),
-      thread_pool_id: 'p',
+      thread_group_id: 'p',
     };
     const view = page([side, ripple('r-mina', MINA, 'Mina’s record')], {
       ...POOL,

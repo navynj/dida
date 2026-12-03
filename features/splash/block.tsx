@@ -93,14 +93,14 @@ export function BlockView({
         </span>
       ) : null}
 
-      {block.note ? (
+      {block.body ? (
         // Its words can be selected, to reply to them (H83), even inside the edit button.
         <p
           data-block-body={block.id}
           className="text-ink text-[15px]/[1.65] whitespace-pre-wrap select-text"
         >
           <QuotedNote
-            text={block.note}
+            text={block.body}
             marks={marks}
             open={openMark}
             onOpen={onOpenQuote}
@@ -141,7 +141,7 @@ export function BlockView({
   const videos =
     block.video_previews === false
       ? []
-      : videosIn(block.note).map((video) => <VideoPlayer key={video.id} video={video} />);
+      : videosIn(block.body).map((video) => <VideoPlayer key={video.id} video={video} />);
   if (!onEdit) {
     return (
       <div data-block={block.id} data-read-only className="flex w-full flex-col items-start gap-2">

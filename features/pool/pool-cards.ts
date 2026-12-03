@@ -58,10 +58,10 @@ export function poolCards(
   const laneOf = new Map(view.lanes.map((lane) => [lane.id, lane]));
   const byPost = new Map<string, PoolRipple[]>();
   for (const r of view.ripples) {
-    if (!r.splash_id) continue;
-    const list = byPost.get(r.splash_id);
+    if (!r.page_id) continue;
+    const list = byPost.get(r.page_id);
     if (list) list.push(r);
-    else byPost.set(r.splash_id, [r]);
+    else byPost.set(r.page_id, [r]);
   }
   const placementOf = new Map(view.placements.map((p) => [p.splashId, p]));
 
@@ -72,7 +72,7 @@ export function poolCards(
     // In the detail sheet's order (H42g): by day on a range, else as written.
     const blocks = orderBlocks(
       (byPost.get(splash.id) ?? []).filter(
-        (r) => !r.thread_pool_id || r.thread_pool_id === view.pool.id,
+        (r) => !r.thread_group_id || r.thread_group_id === view.pool.id,
       ),
       declaredRange(splash),
     );
@@ -88,10 +88,10 @@ export function poolCards(
     const authored = blocks.flatMap((r) => (r.author_id ? [{ ...r, author_id: r.author_id }] : []));
     // Its blocks with words or photos: the top card shows each one's photos under its words.
     const thread = authored
-      .filter((r) => r.note || r.media.length > 0)
+      .filter((r) => r.body || r.media.length > 0)
       .map((r) => ({
         id: r.id,
-        note: r.note ?? '',
+        note: r.body ?? '',
         createdAt: r.created_at,
         initials: initialsOf.get(r.author_id) ?? '',
         authorId: r.author_id,
@@ -106,7 +106,7 @@ export function poolCards(
     if (splash.owner_id === null) {
       // A joint splash: the pool's, so its pin is shared (any member) and it
       // is deleted only while every ripple on it is mine.
-      const lane = splash.pool_lane_id ? laneOf.get(splash.pool_lane_id) : undefined;
+      const lane = splash.group_category_id ? laneOf.get(splash.group_category_id) : undefined;
       const card = placeCard(summary, bodyOf(thread), timeZone, thread);
       const wrote = [...new Set(authored.map((r) => r.author_id))];
       cards.push({
@@ -130,12 +130,12 @@ export function poolCards(
         column:
           kind === 'members'
             ? (splash.created_by ?? wrote[0] ?? undefined)
-            : (splash.pool_lane_id ?? undefined),
+            : (splash.group_category_id ?? undefined),
         lane: lane ? { icon: lane.icon, name: lane.name } : null,
         origins: lane ? [originTag(view.pool.name, lane.icon, lane.name)] : undefined,
         branches: authored.map((r) => ({
           id: r.id,
-          column: kind === 'members' ? r.author_id : (splash.pool_lane_id ?? ''),
+          column: kind === 'members' ? r.author_id : (splash.group_category_id ?? ''),
           initials: initialsOf.get(r.author_id) ?? '',
           authorId: r.author_id,
         })),
@@ -216,8 +216,8 @@ export function poolCards(
           responded: view.responded
             ? {
                 value: {
-                  reactions: view.responded.reactions.filter((r) => ids.has(r.ripple_id)),
-                  replies: view.responded.replies.filter((r) => ids.has(r.ripple_id)),
+                  reactions: view.responded.reactions.filter((r) => ids.has(r.note_id)),
+                  replies: view.responded.replies.filter((r) => ids.has(r.note_id)),
                 },
                 locked: view.lockedIds ?? [],
                 pool: view.pool.id,

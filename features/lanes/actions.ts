@@ -98,9 +98,9 @@ export async function deleteLane(id: string): Promise<LaneResult> {
 
   // A lane holds posts (H24): its blocks take it from them.
   const { count, error: countError } = await supabase
-    .from('splashes')
+    .from('pages')
     .select('id', { count: 'exact', head: true })
-    .eq('declared_lane_id', id);
+    .eq('declared_category_id', id);
   if (countError) return { ok: false, message: countError.message };
 
   if (count && count > 0) {

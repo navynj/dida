@@ -55,10 +55,10 @@ test.beforeAll(async () => {
       global: { headers: { Authorization: `Bearer ${session.access_token}` } },
     },
   );
-  const created = await as.rpc('create_pool', {
+  const created = await as.rpc('create_group', {
     p_name: 'Switch',
     p_kind: null as unknown as 'friends',
-    p_lanes: [{ name: 'Walks', icon: '🚶', my_category_id: null }],
+    p_categories: [{ name: 'Walks', icon: '🚶', my_category_id: null }],
     p_include_history: false,
   });
   if (created.error) throw created.error;
@@ -66,7 +66,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  if (pool) await admin.from('pools').delete().eq('id', pool);
+  if (pool) await admin.from('groups').delete().eq('id', pool);
   if (user) await admin.auth.admin.deleteUser(user);
 });
 

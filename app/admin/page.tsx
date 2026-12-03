@@ -63,7 +63,7 @@ export default async function AdminOverview({ searchParams }: PageProps<'/admin'
         <Table
           head={['Group', 'Status', 'Last activity by others', 'Last activity (all)']}
           rows={summaries.map((s) => [
-            poolLink(s.pool.pool_id, s.pool.name),
+            poolLink(s.pool.group_id, s.pool.name),
             s.active ? 'active' : 'inactive',
             formatAt(s.lastOthersActivity, zone),
             <span key="all" className="text-pool-500">
@@ -94,12 +94,12 @@ export default async function AdminOverview({ searchParams }: PageProps<'/admin'
         <Table
           head={['Group', 'Link opens', ...FUNNEL_HEAD]}
           rows={summaries.map((s) => [
-            poolLink(s.pool.pool_id, s.pool.name),
+            poolLink(s.pool.group_id, s.pool.name),
             String(s.linkVisits),
             ...funnelCells(
               funnelOf(
-                perPool.filter((p) => p.pool_id === s.pool.pool_id),
-                events.filter((e) => e.pool_id === s.pool.pool_id),
+                perPool.filter((p) => p.group_id === s.pool.group_id),
+                events.filter((e) => e.group_id === s.pool.group_id),
                 activity,
                 now,
               ),

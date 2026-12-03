@@ -55,22 +55,22 @@ async function record(
     .id;
   const id = crypto.randomUUID();
   const made = await asUser(who)
-    .from('splashes')
+    .from('pages')
     .insert({
       id,
       owner_id: who,
       title,
       declared_start: todayIn(TZ),
-      declared_lane_id: lane,
+      declared_category_id: lane,
     });
   if (made.error) throw made.error;
   const ripple = await asUser(who)
-    .from('ripples')
-    .insert({ author_id: who, media: [path], note, splash_id: id });
+    .from('notes')
+    .insert({ author_id: who, media: [path], body: note, page_id: id });
   if (ripple.error) throw ripple.error;
   const placed = await asUser(who)
-    .from('splash_placements')
-    .insert({ splash_id: id, pool_id: pool, pool_lane_id: poolLane });
+    .from('page_placements')
+    .insert({ page_id: id, group_id: pool, group_category_id: poolLane });
   if (placed.error) throw placed.error;
   return path;
 }
@@ -81,26 +81,26 @@ test.beforeAll(async () => {
   await admin
     .from('my_theme_settings')
     .upsert({ user_id: tea.id, home_color: 'blue', mode: 'dark', apply_everywhere: false });
-  const made = await asUser(tea.id).rpc('create_pool', {
+  const made = await asUser(tea.id).rpc('create_group', {
     p_name: 'SENTINEL-POOL',
     p_kind: null as unknown as 'friends',
-    p_lanes: [{ name: 'Trips', icon: '🏕', my_category_id: null }],
+    p_categories: [{ name: 'Trips', icon: '🏕', my_category_id: null }],
     p_include_history: false,
   });
   if (made.error) throw made.error;
   pool = made.data!;
-  const token = (await asUser(tea.id).rpc('create_invite', { p_pool: pool })).data![0].token;
-  const joined = await asUser(mina.id).rpc('join_pool', {
+  const token = (await asUser(tea.id).rpc('create_invite', { p_group: pool })).data![0].token;
+  const joined = await asUser(mina.id).rpc('join_group', {
     p_token: token,
     p_links: [],
     p_include_history: false,
   });
   if (joined.error) throw joined.error;
   await asUser(tea.id)
-    .from('member_pool_settings')
-    .upsert({ pool_id: pool, user_id: tea.id, theme: 'pink', theme_mode: 'dark' });
+    .from('member_group_settings')
+    .upsert({ group_id: pool, user_id: tea.id, theme: 'pink', theme_mode: 'dark' });
   const poolLane = (
-    await asUser(tea.id).from('pool_lanes').select('id').eq('pool_id', pool).single()
+    await asUser(tea.id).from('group_categories').select('id').eq('group_id', pool).single()
   ).data!.id;
   // A video each: Tea's thumbnail is fetched by the server; Mina's never.
   await record(tea.id, 'Swim today', poolLane, `Song https://youtu.be/${TEA_VIDEO}`);
@@ -126,10 +126,10 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   if (objects.length > 0) await admin.storage.from(MEDIA_BUCKET).remove(objects);
-  await admin.from('ripples').delete().in('author_id', people);
-  if (pool) await admin.from('pools').delete().eq('id', pool);
+  await admin.from('notes').delete().in('author_id', people);
+  if (pool) await admin.from('groups').delete().eq('id', pool);
   for (const id of people) {
-    await admin.from('splashes').delete().eq('owner_id', id);
+    await admin.from('pages').delete().eq('owner_id', id);
     await admin.auth.admin.deleteUser(id);
   }
 });
@@ -273,8 +273,8 @@ test('in light mode the image is the white ground with the pool’s colour on it
   test.setTimeout(120_000);
   const me = people[0];
   await asUser(me)
-    .from('member_pool_settings')
-    .upsert({ pool_id: pool, user_id: me, theme: 'pink', theme_mode: 'light' });
+    .from('member_group_settings')
+    .upsert({ group_id: pool, user_id: me, theme: 'pink', theme_mode: 'light' });
   const ref = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).hostname.split('.')[0];
   await page.context().addCookies([{ name: `sb-${ref}-auth-token`, value: cookie, url: baseURL! }]);
   await page.goto(poolPath(pool));

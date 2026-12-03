@@ -26,11 +26,11 @@ export default async function JoinPage({ params }: PageProps<'/join/[token]'>) {
   // Invites are readable only by current members (RLS): a row here means
   // I am already in, whether or not the link is still live.
   const { data: mine } = await supabase
-    .from('pool_invites')
-    .select('pool_id')
+    .from('group_invites')
+    .select('group_id')
     .eq('token', token)
     .maybeSingle();
-  if (mine) redirect(poolPath(mine.pool_id));
+  if (mine) redirect(poolPath(mine.group_id));
 
   // The preview, and the pool's photo signed for ten minutes when the token
   // is valid, unexpired and unrevoked (0024, invite_photo; server only).
@@ -69,7 +69,7 @@ export default async function JoinPage({ params }: PageProps<'/join/[token]'>) {
       <InputSheetProvider>
         <JoinFlow
           token={token}
-          poolName={pool.pool_name}
+          poolName={pool.group_name}
           photo={photo}
           members={members}
           myName={profile.display_name}

@@ -47,7 +47,7 @@ describe('a cell reads the coalesced day (H20c, H21f)', () => {
     occurred_on: null,
     occurred_time: null,
     created_at: '2027-07-08T16:00:00.000Z',
-    lane_id: PLACE,
+    category_id: PLACE,
     ...over,
   });
 
@@ -163,11 +163,11 @@ describe("the Trail groups by the author's own days", () => {
     return written({
       id: 'r',
       author_id: 'a1',
-      thread_pool_id: null,
+      thread_group_id: null,
       video_previews: true,
       is_welcome: false,
       media_meta: {},
-      note: 'fixture',
+      body: 'fixture',
       media: [],
       occurred_on: '2027-07-08',
       occurred_time: '09:00:00',
@@ -176,8 +176,8 @@ describe("the Trail groups by the author's own days", () => {
       planned: false,
       participants: [],
       created_at: '2027-07-08T16:00:00.000Z',
-      parent_ripple_id: null,
-      splash_id: null,
+      parent_note_id: null,
+      page_id: null,
       ...over,
     });
   }

@@ -50,8 +50,8 @@ export function audienceFor({
         }))}
       pools={pools}
       invite
-      locked={board.own_pool_id}
-      moveHome={board.own_pool_id ? { lanes: categories, filed } : null}
+      locked={board.own_group_id}
+      moveHome={board.own_group_id ? { lanes: categories, filed } : null}
     />
   );
 }

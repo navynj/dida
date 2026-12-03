@@ -37,39 +37,40 @@ async function person(name: string): Promise<string> {
 }
 
 async function poolWith(name: string, who: string): Promise<[string, string]> {
-  const created = await asUser(ana).rpc('create_pool', {
+  const created = await asUser(ana).rpc('create_group', {
     p_name: name,
     p_kind: 'friends',
-    p_lanes: [{ name: 'Days', icon: '☀️', my_category_id: null }],
+    p_categories: [{ name: 'Days', icon: '☀️', my_category_id: null }],
     p_include_history: false,
   });
   expect(created.error).toBeNull();
   const id = created.data!;
   pools.push(id);
-  const invite = await asUser(ana).rpc('create_invite', { p_pool: id });
-  const joined = await asUser(who).rpc('join_pool', {
+  const invite = await asUser(ana).rpc('create_invite', { p_group: id });
+  const joined = await asUser(who).rpc('join_group', {
     p_token: invite.data![0].token,
     p_links: [],
     p_include_history: false,
   });
   expect(joined.error).toBeNull();
-  const lane = (await asUser(ana).from('pool_lanes').select('id').eq('pool_id', id)).data![0].id;
+  const lane = (await asUser(ana).from('group_categories').select('id').eq('group_id', id)).data![0]
+    .id;
   return [id, lane];
 }
 
 /** Ana's pool record in Alpha, with one ripple. */
 async function record(): Promise<string> {
   const id = crypto.randomUUID();
-  const made = await asUser(ana).rpc('create_own_pool_splash', {
+  const made = await asUser(ana).rpc('create_own_group_page', {
     p_id: id,
-    p_pool: alpha,
-    p_pool_lane: alphaLane,
+    p_group: alpha,
+    p_group_category: alphaLane,
     p_title: 'At the river',
   });
   expect(made.error).toBeNull();
   const wrote = await asUser(ana)
-    .from('ripples')
-    .insert({ author_id: ana, note: 'cold water', splash_id: id });
+    .from('notes')
+    .insert({ author_id: ana, body: 'cold water', page_id: id });
   expect(wrote.error).toBeNull();
   return id;
 }
@@ -77,13 +78,13 @@ async function record(): Promise<string> {
 const placements = async (sid: string) =>
   (
     await asAdmin()
-      .from('splash_placements')
-      .select('pool_id, shared')
-      .eq('splash_id', sid)
-      .order('pool_id')
+      .from('page_placements')
+      .select('group_id, shared')
+      .eq('page_id', sid)
+      .order('group_id')
   ).data ?? [];
 const reads = async (who: string, sid: string): Promise<boolean> =>
-  ((await asUser(who).from('splashes').select('id').eq('id', sid)).data ?? []).length === 1;
+  ((await asUser(who).from('pages').select('id').eq('id', sid)).data ?? []).length === 1;
 
 beforeAll(async () => {
   ana = await person('Ana');
@@ -95,8 +96,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
   const admin = asAdmin();
-  for (const id of people) await admin.from('splashes').delete().eq('owner_id', id);
-  for (const id of pools) await admin.from('pools').delete().eq('id', id);
+  for (const id of people) await admin.from('pages').delete().eq('owner_id', id);
+  for (const id of pools) await admin.from('groups').delete().eq('id', id);
   for (const id of people) await admin.auth.admin.deleteUser(id);
 });
 
@@ -105,10 +106,10 @@ describe('a pool record shared to my other pools (0056)', () => {
     const sid = await record();
     expect(await reads(cal, sid)).toBe(false);
     const placed = await asUser(ana)
-      .from('splash_placements')
-      .insert({ splash_id: sid, pool_id: beta, pool_lane_id: betaLane });
+      .from('page_placements')
+      .insert({ page_id: sid, group_id: beta, group_category_id: betaLane });
     expect(placed.error).toBeNull();
-    expect((await placements(sid)).map((p) => p.pool_id).sort()).toEqual([alpha, beta].sort());
+    expect((await placements(sid)).map((p) => p.group_id).sort()).toEqual([alpha, beta].sort());
     expect(await reads(cal, sid)).toBe(true);
     expect(await reads(ben, sid)).toBe(true);
   });
@@ -116,38 +117,38 @@ describe('a pool record shared to my other pools (0056)', () => {
   it('switches the other pool off and back, removes it; never its origin', async () => {
     const sid = await record();
     await asUser(ana)
-      .from('splash_placements')
-      .insert({ splash_id: sid, pool_id: beta, pool_lane_id: betaLane });
+      .from('page_placements')
+      .insert({ page_id: sid, group_id: beta, group_category_id: betaLane });
     const off = await asUser(ana)
-      .from('splash_placements')
+      .from('page_placements')
       .update({ shared: false })
-      .match({ splash_id: sid, pool_id: beta });
+      .match({ page_id: sid, group_id: beta });
     expect(off.error).toBeNull();
     expect(await reads(cal, sid)).toBe(false);
     const originOff = await asUser(ana)
-      .from('splash_placements')
+      .from('page_placements')
       .update({ shared: false })
-      .match({ splash_id: sid, pool_id: alpha });
+      .match({ page_id: sid, group_id: alpha });
     expect(originOff.error).not.toBeNull();
     const originGone = await asUser(ana)
-      .from('splash_placements')
+      .from('page_placements')
       .delete()
-      .match({ splash_id: sid, pool_id: alpha });
+      .match({ page_id: sid, group_id: alpha });
     expect(originGone.error).not.toBeNull();
     const gone = await asUser(ana)
-      .from('splash_placements')
+      .from('page_placements')
       .delete()
-      .match({ splash_id: sid, pool_id: beta });
+      .match({ page_id: sid, group_id: beta });
     expect(gone.error).toBeNull();
-    expect((await placements(sid)).map((p) => p.pool_id)).toEqual([alpha]);
+    expect((await placements(sid)).map((p) => p.group_id)).toEqual([alpha]);
   });
 
   it('is gone from every pool when deleted', async () => {
     const sid = await record();
     await asUser(ana)
-      .from('splash_placements')
-      .insert({ splash_id: sid, pool_id: beta, pool_lane_id: betaLane });
-    const deleted = await asUser(ana).from('splashes').delete().eq('id', sid);
+      .from('page_placements')
+      .insert({ page_id: sid, group_id: beta, group_category_id: betaLane });
+    const deleted = await asUser(ana).from('pages').delete().eq('id', sid);
     expect(deleted.error).toBeNull();
     expect(await placements(sid)).toEqual([]);
   });
@@ -155,8 +156,8 @@ describe('a pool record shared to my other pools (0056)', () => {
   it('keeps every placement when moved Home, taking a lane of mine', async () => {
     const sid = await record();
     await asUser(ana)
-      .from('splash_placements')
-      .insert({ splash_id: sid, pool_id: beta, pool_lane_id: betaLane });
+      .from('page_placements')
+      .insert({ page_id: sid, group_id: beta, group_category_id: betaLane });
     const lane = (
       await asAdmin()
         .from('my_categories')
@@ -164,34 +165,34 @@ describe('a pool record shared to my other pools (0056)', () => {
         .select('id')
         .single()
     ).data!.id;
-    const moved = await asUser(ana).rpc('splash_to_mine', { p_splash: sid, p_my_lane: lane });
+    const moved = await asUser(ana).rpc('page_to_mine', { p_page: sid, p_my_category: lane });
     expect(moved.error).toBeNull();
     const row = (
       await asAdmin()
-        .from('splashes')
-        .select('own_pool_id, declared_lane_id')
+        .from('pages')
+        .select('own_group_id, declared_category_id')
         .eq('id', sid)
         .single()
     ).data!;
-    expect(row).toEqual({ own_pool_id: null, declared_lane_id: lane });
-    expect((await placements(sid)).map((p) => p.pool_id).sort()).toEqual([alpha, beta].sort());
+    expect(row).toEqual({ own_group_id: null, declared_category_id: lane });
+    expect((await placements(sid)).map((p) => p.group_id).sort()).toEqual([alpha, beta].sort());
     // A Home record now: its old origin placement switches like any other.
     const off = await asUser(ana)
-      .from('splash_placements')
+      .from('page_placements')
       .update({ shared: false })
-      .match({ splash_id: sid, pool_id: alpha });
+      .match({ page_id: sid, group_id: alpha });
     expect(off.error).toBeNull();
   });
 
   it('stays in my other pools when I leave its origin', async () => {
     const sid = await record();
     await asUser(ana)
-      .from('splash_placements')
-      .insert({ splash_id: sid, pool_id: beta, pool_lane_id: betaLane });
+      .from('page_placements')
+      .insert({ page_id: sid, group_id: beta, group_category_id: betaLane });
     // Ana leaves Alpha, removing her records there (keep: false), as a
     // member: the owner cannot leave (0064).
     await handOn(alpha, ana, ben);
-    const left = await asUser(ana).rpc('leave_pool', { p_pool: alpha, p_keep: false });
+    const left = await asUser(ana).rpc('leave_group', { p_group: alpha, p_keep: false });
     expect(left.error).toBeNull();
     expect(await reads(ben, sid)).toBe(false);
     expect(await reads(cal, sid)).toBe(true);

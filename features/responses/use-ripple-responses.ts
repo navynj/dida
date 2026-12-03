@@ -59,14 +59,14 @@ export function useRippleResponses(
         const id = crypto.randomUUID();
         const row: ReplyRow = {
           id,
-          ripple_id: rippleId,
+          note_id: rippleId,
           author_id: me,
           body,
           created_at: new Date().toISOString(),
           edited_at: null,
           hidden: false,
           former: false,
-          thread_pool_id: to,
+          thread_group_id: to,
           quote: quote?.text ?? null,
           quote_at: quote?.at ?? null,
         };

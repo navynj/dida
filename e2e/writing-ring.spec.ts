@@ -45,23 +45,23 @@ test.beforeAll(async () => {
     .single();
   if (lane.error) throw lane.error;
   page_ = crypto.randomUUID();
-  const splash = await admin.from('splashes').insert({
+  const splash = await admin.from('pages').insert({
     id: page_,
     owner_id: id,
     title: 'A quiet morning',
     declared_start: '2026-11-13',
-    declared_lane_id: lane.data.id,
+    declared_category_id: lane.data.id,
   });
   if (splash.error) throw splash.error;
   const note = await admin
-    .from('ripples')
-    .insert({ author_id: id, note: 'Coffee by the window.', splash_id: page_ });
+    .from('notes')
+    .insert({ author_id: id, body: 'Coffee by the window.', page_id: page_ });
   if (note.error) throw note.error;
 });
 
 test.afterAll(async () => {
   if (me.id) {
-    await admin.from('splashes').delete().eq('owner_id', me.id);
+    await admin.from('pages').delete().eq('owner_id', me.id);
     await admin.auth.admin.deleteUser(me.id);
   }
 });

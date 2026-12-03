@@ -53,7 +53,7 @@ const written: string[] = [];
 
 afterEach(async () => {
   if (written.length === 0) return;
-  await asAdmin().from('ripples').delete().in('id', written);
+  await asAdmin().from('notes').delete().in('id', written);
   written.length = 0;
 });
 
@@ -62,7 +62,7 @@ type Row = {
   occurred_time: string | null;
   ended_at?: string | null;
   planned?: boolean;
-  parent_ripple_id?: string | null;
+  parent_note_id?: string | null;
 };
 
 /** Vancouver is UTC-8 on this date — before DST starts — so 09:00 is 17:00Z. */
@@ -76,16 +76,16 @@ async function insert(row: Row) {
   written.push(id);
 
   return asAdmin()
-    .from('ripples')
+    .from('notes')
     .insert({
       id,
       author_id: author,
-      note: 'fixture',
+      body: 'fixture',
       occurred_on: DAY,
       occurred_time: row.occurred_time,
       ended_at: row.ended_at ?? null,
       planned: row.planned ?? false,
-      parent_ripple_id: row.parent_ripple_id ?? null,
+      parent_note_id: row.parent_note_id ?? null,
     })
     .select('id');
 }
@@ -104,7 +104,7 @@ describe.skip('overlap is allowed (H20c)', () => {
     expect(error).toBeNull();
 
     const { data: rows } = await asAdmin()
-      .from('ripples')
+      .from('notes')
       .select('id')
       .in('id', [first, data![0].id]);
     expect(rows).toHaveLength(2);
@@ -118,7 +118,7 @@ describe.skip('overlap is allowed (H20c)', () => {
   });
 
   it('no longer carries the constraint at all', async () => {
-    const { data } = await asAdmin().rpc('ripple_author', {
+    const { data } = await asAdmin().rpc('note_author', {
       rid: '00000000-0000-0000-0000-000000000000',
     });
     // The function is reachable, so the schema is the live one; the
@@ -129,8 +129,8 @@ describe.skip('overlap is allowed (H20c)', () => {
 
   it('accepts an unannotated fragment: no date, no time', async () => {
     const { data, error } = await asAdmin()
-      .from('ripples')
-      .insert({ author_id: author, note: 'posted, not placed' })
+      .from('notes')
+      .insert({ author_id: author, body: 'posted, not placed' })
       .select('id, occurred_on, started_at');
     written.push(data![0].id);
 
@@ -141,9 +141,9 @@ describe.skip('overlap is allowed (H20c)', () => {
 
   it('refuses a time without a date', async () => {
     const { error } = await asAdmin()
-      .from('ripples')
+      .from('notes')
       .insert({ author_id: author, occurred_time: '09:00' });
-    expect(error?.message).toMatch(/ripples_time_needs_date/);
+    expect(error?.message).toMatch(/notes_time_needs_date/);
   });
 });
 
@@ -154,7 +154,7 @@ describe.skip('containment (dormant with inner ripples, H20b)', () => {
     const { error } = await insert({
       occurred_time: '11:00',
       ended_at: utc('11:00'),
-      parent_ripple_id: parent,
+      parent_note_id: parent,
     });
     expect(error?.message).toMatch(/within its parent/i);
   });
@@ -164,13 +164,13 @@ describe.skip('containment (dormant with inner ripples, H20b)', () => {
     const { data } = await insert({
       occurred_time: '09:20',
       ended_at: utc('09:50'),
-      parent_ripple_id: parent,
+      parent_note_id: parent,
     });
 
     const { error } = await insert({
       occurred_time: '09:30',
       ended_at: utc('09:30'),
-      parent_ripple_id: data![0].id,
+      parent_note_id: data![0].id,
     });
     expect(error?.message).toMatch(/cannot carry inner ripples/i);
   });
@@ -182,7 +182,7 @@ describe.skip('inner ripples on the axis (dormant, H20b)', () => {
     const inner = await insert({
       occurred_time: '09:40',
       ended_at: utc('09:40'),
-      parent_ripple_id: parent,
+      parent_note_id: parent,
     });
     expect(inner.error).toBeNull();
 

@@ -146,7 +146,7 @@ export function rippleMedia(ripple: {
   id: string;
   media: string[];
   media_meta?: unknown;
-  note: string | null;
+  body: string | null;
   video_previews?: boolean;
 }): RippleMediaItem[] {
   const meta = mediaMetaOf(ripple.media_meta);
@@ -157,7 +157,7 @@ export function rippleMedia(ripple: {
   if (ripple.video_previews === false) return photos;
   return [
     ...photos,
-    ...videosIn(ripple.note).map((video) => ({
+    ...videosIn(ripple.body).map((video) => ({
       rippleId: ripple.id,
       path: `${VIDEO_PREFIX}${video.id}`,
       video,

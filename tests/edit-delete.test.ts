@@ -63,7 +63,7 @@ afterAll(async () => {
 
 const written: string[] = [];
 afterEach(async () => {
-  if (written.length) await asAdmin().from('ripples').delete().in('id', written);
+  if (written.length) await asAdmin().from('notes').delete().in('id', written);
   written.length = 0;
 });
 
@@ -78,16 +78,16 @@ async function insert(row: {
   written.push(id);
 
   return asAdmin()
-    .from('ripples')
+    .from('notes')
     .insert({
       id,
       author_id: author,
-      note: 'fixture',
+      body: 'fixture',
       occurred_on: DAY,
       occurred_time: row.time,
       ended_at: row.endedAt ?? null,
       planned: row.planned ?? false,
-      parent_ripple_id: row.parent ?? null,
+      parent_note_id: row.parent ?? null,
       media: row.media ?? [],
     })
     .select('id, created_at, started_at, ended_at');
@@ -99,7 +99,7 @@ describe.skip('editing revalidates the rules it moves through', () => {
     const movable = await insert({ time: '11:00', endedAt: utc('11:00') });
 
     const { error } = await asAdmin()
-      .from('ripples')
+      .from('notes')
       .update({ occurred_time: '09:30' })
       .eq('id', movable.data![0].id);
 
@@ -110,13 +110,13 @@ describe.skip('editing revalidates the rules it moves through', () => {
     const row = await insert({ time: '09:00', endedAt: utc('09:00') });
 
     const { error } = await asAdmin()
-      .from('ripples')
+      .from('notes')
       .update({ occurred_on: null, occurred_time: null, ended_at: null })
       .eq('id', row.data![0].id);
     expect(error).toBeNull();
 
     const { data } = await asAdmin()
-      .from('ripples')
+      .from('notes')
       .select('occurred_on, started_at')
       .eq('id', row.data![0].id)
       .single();
@@ -133,7 +133,7 @@ describe.skip('editing revalidates the rules it moves through', () => {
     });
 
     const { error } = await asAdmin()
-      .from('ripples')
+      .from('notes')
       .update({ occurred_time: '12:00', ended_at: utc('12:15') })
       .eq('id', child.data![0].id);
 
@@ -144,7 +144,7 @@ describe.skip('editing revalidates the rules it moves through', () => {
     const movable = await insert({ time: '09:00', endedAt: utc('09:00') });
 
     const { error } = await asAdmin()
-      .from('ripples')
+      .from('notes')
       .update({ occurred_time: '14:00', ended_at: utc('14:00') })
       .eq('id', movable.data![0].id);
 
@@ -156,18 +156,18 @@ describe.skip('editing revalidates the rules it moves through', () => {
     const before = row.data![0].created_at;
 
     await asAdmin()
-      .from('ripples')
-      .update({ note: 'corrected', occurred_time: '15:00', ended_at: utc('15:00') })
+      .from('notes')
+      .update({ body: 'corrected', occurred_time: '15:00', ended_at: utc('15:00') })
       .eq('id', row.data![0].id);
 
     const { data } = await asAdmin()
-      .from('ripples')
-      .select('created_at, note')
+      .from('notes')
+      .select('created_at, body')
       .eq('id', row.data![0].id)
       .single();
 
     expect(data!.created_at).toBe(before);
-    expect(data!.note).toBe('corrected');
+    expect(data!.body).toBe('corrected');
   });
 
   it('round-trips a drop to all-day and back', async () => {
@@ -175,11 +175,11 @@ describe.skip('editing revalidates the rules it moves through', () => {
     const admin = asAdmin();
 
     await admin
-      .from('ripples')
+      .from('notes')
       .update({ occurred_time: null, ended_at: null })
       .eq('id', row.data![0].id);
     const asNote = await admin
-      .from('ripples')
+      .from('notes')
       .select('occurred_time, started_at')
       .eq('id', row.data![0].id)
       .single();
@@ -188,11 +188,11 @@ describe.skip('editing revalidates the rules it moves through', () => {
     expect(asNote.data!.started_at).toBeNull();
 
     await admin
-      .from('ripples')
+      .from('notes')
       .update({ occurred_time: '16:00', ended_at: utc('16:00') })
       .eq('id', row.data![0].id);
     const back = await admin
-      .from('ripples')
+      .from('notes')
       .select('occurred_time, started_at')
       .eq('id', row.data![0].id)
       .single();
@@ -210,10 +210,10 @@ describe.skip('deleting', () => {
       parent: session.data![0].id,
     });
 
-    await asAdmin().from('ripples').delete().eq('id', session.data![0].id);
+    await asAdmin().from('notes').delete().eq('id', session.data![0].id);
 
     const { data } = await asAdmin()
-      .from('ripples')
+      .from('notes')
       .select('id')
       .in('id', [session.data![0].id, child.data![0].id]);
 
@@ -273,7 +273,7 @@ describe.skip('correcting a finished end (H17)', () => {
 
     // The child trigger cannot see this: the parent is what moved.
     const { error } = await asAdmin()
-      .from('ripples')
+      .from('notes')
       .update({ ended_at: utc('09:30') })
       .eq('id', session.data![0].id);
 
@@ -285,7 +285,7 @@ describe.skip('correcting a finished end (H17)', () => {
     await insert({ time: '10:30', endedAt: utc('10:30') });
 
     const { error } = await asAdmin()
-      .from('ripples')
+      .from('notes')
       .update({ ended_at: utc('11:00') })
       .eq('id', session.data![0].id);
 
@@ -297,7 +297,7 @@ describe.skip('correcting a finished end (H17)', () => {
     await insert({ time: '09:10', endedAt: utc('09:20'), parent: session.data![0].id });
 
     const { error } = await asAdmin()
-      .from('ripples')
+      .from('notes')
       .update({ ended_at: utc('09:40') })
       .eq('id', session.data![0].id);
 
@@ -308,14 +308,14 @@ describe.skip('correcting a finished end (H17)', () => {
     const session = await insert({ time: '09:00', endedAt: utc('10:00') });
 
     const { error } = await asAdmin()
-      .from('ripples')
+      .from('notes')
       .update({ ended_at: utc('12:00') })
       .eq('id', session.data![0].id);
 
     expect(error).toBeNull();
 
     const { data } = await asAdmin()
-      .from('ripples')
+      .from('notes')
       .select('ended_at')
       .eq('id', session.data![0].id)
       .single();
@@ -333,7 +333,7 @@ describe.skip('inner ripples are records like any other', () => {
     });
 
     const { error } = await asAdmin()
-      .from('ripples')
+      .from('notes')
       .update({ occurred_time: '13:00', ended_at: utc('13:15') })
       .eq('id', inside.data![0].id);
 
@@ -380,10 +380,10 @@ describe.skip('inner ripples are records like any other', () => {
       media: ['gone.jpg'],
     });
 
-    await asAdmin().from('ripples').delete().eq('id', inside.data![0].id);
+    await asAdmin().from('notes').delete().eq('id', inside.data![0].id);
 
     const { data } = await asAdmin()
-      .from('ripples')
+      .from('notes')
       .select('id, media')
       .in('id', [parent.data![0].id, inside.data![0].id]);
 

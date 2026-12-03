@@ -48,21 +48,21 @@ beforeAll(async () => {
     .insert({ id: me, display_name: 'Dee', timezone: 'America/Vancouver' });
   await admin.from('my_categories').insert({ id: LANE, user_id: me, name: 'Trips' });
   const client = asUser(me);
-  await client.from('splashes').insert([
+  await client.from('pages').insert([
     {
       id: RANGE,
       owner_id: me,
       title: 'Tofino',
       declared_start: '2026-10-08',
       declared_end: '2026-10-12',
-      declared_lane_id: LANE,
+      declared_category_id: LANE,
     },
     {
       id: ONE_DAY,
       owner_id: me,
       title: 'Lunch',
       declared_start: '2026-10-08',
-      declared_lane_id: LANE,
+      declared_category_id: LANE,
     },
   ]);
 });
@@ -70,8 +70,8 @@ beforeAll(async () => {
 afterAll(async () => {
   const admin = asAdmin();
   if (me) {
-    await admin.from('ripples').delete().eq('author_id', me);
-    await admin.from('splashes').delete().eq('owner_id', me);
+    await admin.from('notes').delete().eq('author_id', me);
+    await admin.from('pages').delete().eq('owner_id', me);
     await admin.auth.admin.deleteUser(me);
   }
 });
@@ -93,7 +93,7 @@ describe('a ripple’s own day inside a range (0031)', () => {
       occurredOn: '2026-10-10',
     });
     expect(done).toMatchObject({ ok: true });
-    const row = (await asUser(me).from('ripples').select('*').eq('id', id).single()).data!;
+    const row = (await asUser(me).from('notes').select('*').eq('id', id).single()).data!;
     expect(row).toMatchObject({
       occurred_on: '2026-10-10',
       occurred_time: null,

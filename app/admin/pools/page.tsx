@@ -64,9 +64,9 @@ export default async function AdminPools({ searchParams }: PageProps<'/admin/poo
           ]}
           rows={shown.map((s) => [
             <Link
-              key={s.pool.pool_id}
+              key={s.pool.group_id}
               className="underline"
-              href={`/admin/pools/${s.pool.pool_id}?tz=${zone}`}
+              href={`/admin/pools/${s.pool.group_id}?tz=${zone}`}
             >
               {s.pool.name}
             </Link>,

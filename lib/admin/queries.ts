@@ -11,23 +11,23 @@ import type { AdminDb } from './access';
 type Fn = Database['public']['Functions'];
 /** Generated types read every returned column as present; these may be null. */
 type Nullable<T, K extends keyof T> = Omit<T, K> & { [P in K]: T[P] | null };
-export type PoolRow = Nullable<Fn['admin_pools']['Returns'][number], 'owner_id'>;
+export type PoolRow = Nullable<Fn['admin_groups']['Returns'][number], 'owner_id'>;
 export type PersonRow = Nullable<
-  Fn['admin_pool_people']['Returns'][number],
+  Fn['admin_group_people']['Returns'][number],
   'joined_at' | 'left_at' | 'invited_at'
 >;
-export type EventRow = Fn['admin_pool_events']['Returns'][number];
-export type OpenRow = Nullable<Fn['admin_app_opens']['Returns'][number], 'notification_pool_id'>;
+export type EventRow = Fn['admin_group_events']['Returns'][number];
+export type OpenRow = Nullable<Fn['admin_app_opens']['Returns'][number], 'notification_group_id'>;
 export type NotificationRow = Nullable<
   Fn['admin_notifications']['Returns'][number],
   'clicked_at' | 'influenced_open_at'
 >;
 export type LinkVisitRow = Fn['admin_invite_link_visits']['Returns'][number];
 export type UserRow = Fn['admin_users']['Returns'][number];
-/** A write by a person: `pool_id` null is Home. */
+/** A write by a person: `group_id` null is Home. */
 export type UserEventRow = Nullable<
   Fn['admin_user_events']['Returns'][number],
-  'pool_id' | 'splash_id'
+  'group_id' | 'page_id'
 >;
 export type UserRecordRow = Fn['admin_user_records']['Returns'][number];
 export type PushStatusRow = Nullable<Fn['admin_push_status']['Returns'][number], 'last_used_at'>;
@@ -55,14 +55,14 @@ export async function trackingStart(db: AdminDb): Promise<string | null> {
 }
 
 export function pools(db: AdminDb): Promise<PoolRow[]> {
-  return everyRow((from, to) => db.rpc('admin_pools').order('pool_id').range(from, to));
+  return everyRow((from, to) => db.rpc('admin_groups').order('group_id').range(from, to));
 }
 
 export function people(db: AdminDb, pool: string | null = null): Promise<PersonRow[]> {
   return everyRow((from, to) =>
     db
-      .rpc('admin_pool_people', pool ? { p_pool: pool } : {})
-      .order('pool_id')
+      .rpc('admin_group_people', pool ? { p_group: pool } : {})
+      .order('group_id')
       .order('user_id')
       .range(from, to),
   );
@@ -72,12 +72,12 @@ export function events(db: AdminDb, pool: string | null = null): Promise<EventRo
   // Every column in the order, so no row falls between two pages.
   return everyRow((from, to) =>
     db
-      .rpc('admin_pool_events', pool ? { p_pool: pool } : {})
+      .rpc('admin_group_events', pool ? { p_group: pool } : {})
       .order('at')
-      .order('pool_id')
+      .order('group_id')
       .order('user_id')
       .order('kind')
-      .order('splash_id')
+      .order('page_id')
       .range(from, to),
   );
 }
@@ -99,7 +99,7 @@ export function notifications(db: AdminDb): Promise<NotificationRow[]> {
 
 export function linkVisits(db: AdminDb): Promise<LinkVisitRow[]> {
   return everyRow((from, to) =>
-    db.rpc('admin_invite_link_visits').order('opened_at').order('pool_id').range(from, to),
+    db.rpc('admin_invite_link_visits').order('opened_at').order('group_id').range(from, to),
   );
 }
 
@@ -115,7 +115,7 @@ export function userEvents(db: AdminDb, user: string | null = null): Promise<Use
       .order('at')
       .order('user_id')
       .order('item_key')
-      .order('pool_id', { nullsFirst: true })
+      .order('group_id', { nullsFirst: true })
       .order('kind')
       .range(from, to),
   );
@@ -125,7 +125,7 @@ export function userRecords(db: AdminDb, user: string | null = null): Promise<Us
   return everyRow((from, to) =>
     db
       .rpc('admin_user_records', user ? { p_user: user } : {})
-      .order('splash_id')
+      .order('page_id')
       .range(from, to),
   );
 }

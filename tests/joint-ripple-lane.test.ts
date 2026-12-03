@@ -54,10 +54,10 @@ beforeAll(async () => {
   await admin
     .from('my_categories')
     .insert([{ id: ANA_TRIPS, user_id: ana, name: 'Trips', icon: '•' }]);
-  const made = await asUser(ana).rpc('create_pool', {
+  const made = await asUser(ana).rpc('create_group', {
     p_name: 'Joint lanes',
     p_kind: null as unknown as 'friends',
-    p_lanes: [
+    p_categories: [
       { name: 'Trips', icon: '🏕', my_category_id: ANA_TRIPS },
       { name: 'Days', icon: '📓', my_category_id: null },
     ],
@@ -65,16 +65,17 @@ beforeAll(async () => {
   });
   if (made.error) throw made.error;
   pool = made.data!;
-  const lanes = (await asUser(ana).from('pool_lanes').select('id, name').eq('pool_id', pool)).data!;
+  const lanes = (await asUser(ana).from('group_categories').select('id, name').eq('group_id', pool))
+    .data!;
   trips = lanes.find((l) => l.name === 'Trips')!.id;
   days = lanes.find((l) => l.name === 'Days')!.id;
 });
 
 afterAll(async () => {
   const admin = asAdmin();
-  if (ana) await admin.from('ripples').delete().eq('author_id', ana);
-  if (joints.length) await admin.from('splashes').delete().in('id', joints);
-  if (pool) await admin.from('pools').delete().eq('id', pool);
+  if (ana) await admin.from('notes').delete().eq('author_id', ana);
+  if (joints.length) await admin.from('pages').delete().in('id', joints);
+  if (pool) await admin.from('groups').delete().eq('id', pool);
   if (ana) await admin.auth.admin.deleteUser(ana);
 });
 
@@ -85,10 +86,10 @@ afterAll(async () => {
 async function addTo(poolLane: 'trips' | 'days', filed: boolean): Promise<{ home: string | null }> {
   const id = crypto.randomUUID();
   joints.push(id);
-  const opened = await asUser(ana).rpc('create_together_splash', {
+  const opened = await asUser(ana).rpc('create_together_page', {
     p_id: id,
-    p_pool: pool,
-    p_pool_lane: poolLane === 'trips' ? trips : days,
+    p_group: pool,
+    p_group_category: poolLane === 'trips' ? trips : days,
     p_title: `${poolLane} ${filed ? 'filed' : 'unfiled'}`,
     p_icon: '',
     p_declared_start: null as unknown as string,
@@ -98,7 +99,7 @@ async function addTo(poolLane: 'trips' | 'days', filed: boolean): Promise<{ home
   if (filed) {
     const filing = await asUser(ana)
       .from('home_filing')
-      .insert({ user_id: ana, splash_id: id, my_lane_id: ANA_TRIPS });
+      .insert({ user_id: ana, page_id: id, my_category_id: ANA_TRIPS });
     expect(filing.error).toBeNull();
   }
   const done = await addBlock({
@@ -109,13 +110,13 @@ async function addTo(poolLane: 'trips' | 'days', filed: boolean): Promise<{ home
   });
   expect(done).toMatchObject({ ok: true });
   const row = await asUser(ana)
-    .from('ripples')
-    .select('splash_id')
+    .from('notes')
+    .select('page_id')
     .eq('id', done.ok ? done.rippleId : '')
     .single();
-  expect(row.data!.splash_id).toBe(id);
-  const home = await asUser(ana).from('home_filing').select('my_lane_id').eq('splash_id', id);
-  return { home: home.data?.[0]?.my_lane_id ?? null };
+  expect(row.data!.page_id).toBe(id);
+  const home = await asUser(ana).from('home_filing').select('my_category_id').eq('page_id', id);
+  return { home: home.data?.[0]?.my_category_id ?? null };
 }
 
 describe('a ripple added to a joint splash (H24, H45)', () => {

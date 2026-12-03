@@ -57,8 +57,8 @@ export async function setBoardLayout(input: z.input<typeof Write>): Promise<Layo
   const { splashId, poolId, patch, clear, view } = parsed.data;
   const supabase = await createClient();
   const { data, error } = await supabase.rpc('set_board_layout', {
-    p_splash: splashId,
-    p_pool: poolId as string,
+    p_page: splashId,
+    p_group: poolId as string,
     // Videos stored by their id (part 5), drawn as photos.
     p_patch: storedLayout(patch) as never,
     p_clear: clear.map(storedClear),
@@ -92,7 +92,7 @@ export async function revertToPoolLayout(
   const { error } = await supabase
     .from('board_layouts')
     .delete()
-    .eq('splash_id', splashId)
+    .eq('page_id', splashId)
     .eq('scope', 'home')
     .eq('view', view);
   if (error) return { ok: false, message: 'The Home layout could not be removed.' };

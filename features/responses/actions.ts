@@ -13,7 +13,7 @@ import { QUOTE_MAX } from './quotes';
 
 /**
  * Reactions and replies (H25). Each is one call the database checks in full
- * (0030: can_see_ripple, the lock, who wrote what); these only shape the
+ * (0030: can_see_note, the lock, who wrote what); these only shape the
  * input and say a refusal in words.
  */
 
@@ -47,15 +47,15 @@ export async function setReaction(input: z.input<typeof Reaction>): Promise<Acti
   if (!user) return refused('Sign in again.');
   const { error } = on
     ? await supabase
-        .from('ripple_reactions')
+        .from('note_reactions')
         .upsert(
-          { ripple_id: rippleId, user_id: user.id, emoji, thread_pool_id: poolId },
-          { onConflict: 'ripple_id,user_id,emoji', ignoreDuplicates: true },
+          { note_id: rippleId, user_id: user.id, emoji, thread_group_id: poolId },
+          { onConflict: 'note_id,user_id,emoji', ignoreDuplicates: true },
         )
     : await supabase
-        .from('ripple_reactions')
+        .from('note_reactions')
         .delete()
-        .match({ ripple_id: rippleId, user_id: user.id, emoji });
+        .match({ note_id: rippleId, user_id: user.id, emoji });
   if (error)
     return refused(error.code === '42501' ? 'You can’t react to this note.' : error.message);
   revalidate();
@@ -87,18 +87,18 @@ export async function addReply(input: z.input<typeof NewReply>): Promise<ActionO
   const { quote } = parsed.data;
   const { error } = quote
     ? await supabase.rpc('add_quoted_reply', {
-        p_ripple: parsed.data.rippleId,
+        p_note: parsed.data.rippleId,
         p_body: parsed.data.body,
         p_id: parsed.data.id,
-        p_pool: parsed.data.poolId as string,
+        p_group: parsed.data.poolId as string,
         p_quote: quote.text,
         p_quote_at: quote.at,
       })
     : await supabase.rpc('add_reply', {
-        p_ripple: parsed.data.rippleId,
+        p_note: parsed.data.rippleId,
         p_body: parsed.data.body,
         p_id: parsed.data.id,
-        p_pool: parsed.data.poolId as string,
+        p_group: parsed.data.poolId as string,
       });
   if (error) return refused(error.message);
   revalidate();

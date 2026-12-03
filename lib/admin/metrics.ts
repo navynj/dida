@@ -35,7 +35,7 @@ const key = (pool: string, user: string): string => `${pool}:${user}`;
 export function activityOf(events: EventRow[], opens: OpenRow[]): Activity {
   const writes = new Map<string, number[]>();
   for (const e of events) {
-    const k = key(e.pool_id, e.user_id);
+    const k = key(e.group_id, e.user_id);
     writes.set(k, [...(writes.get(k) ?? []), ms(e.at)]);
   }
   const byUser = new Map<string, number[]>();
@@ -78,14 +78,14 @@ function tally(ratio: Ratio, answer: boolean | null): void {
 /**
  * A pool's owner joined when their member row says, and when the pool was
  * made only without one (asked in the session: "use their own
- * pool_members.joined_at if it exists, and fall back to pools.created_at
+ * group_members.joined_at if it exists, and fall back to pools.created_at
  * only when it doesn't"). An owner handed the pool keeps their own join.
  */
 export function withOwnersJoined(people: PersonRow[], pools: PoolRow[]): PersonRow[] {
-  const created = new Map(pools.map((p) => [p.pool_id, p.created_at]));
+  const created = new Map(pools.map((p) => [p.group_id, p.created_at]));
   return people.map((p) =>
-    p.is_owner && !p.joined_at && created.has(p.pool_id)
-      ? { ...p, joined_at: created.get(p.pool_id)! }
+    p.is_owner && !p.joined_at && created.has(p.group_id)
+      ? { ...p, joined_at: created.get(p.group_id)! }
       : p,
   );
 }
@@ -103,7 +103,7 @@ export function funnelOf(
   now: number,
 ): Funnel {
   const splashed = new Set(
-    events.filter((e) => e.kind === 'splash').map((e) => key(e.pool_id, e.user_id)),
+    events.filter((e) => e.kind === 'splash').map((e) => key(e.group_id, e.user_id)),
   );
   const funnel: Funnel = {
     invited: 0,
@@ -116,8 +116,8 @@ export function funnelOf(
     if (!p.is_owner) funnel.invited += 1;
     if (!p.joined_at) continue;
     funnel.joined += 1;
-    if (splashed.has(key(p.pool_id, p.user_id))) funnel.firstSplash += 1;
-    const times = activityTimes(activity, p.pool_id, p.user_id);
+    if (splashed.has(key(p.group_id, p.user_id))) funnel.firstSplash += 1;
+    const times = activityTimes(activity, p.group_id, p.user_id);
     for (const [n, slot] of [
       [3, funnel.day3],
       [7, funnel.day7],
@@ -147,13 +147,13 @@ export function poolSummaries(
   poolRows: PoolRow[],
   people: PersonRow[],
   events: EventRow[],
-  linkVisits: { pool_id: string }[],
+  linkVisits: { group_id: string }[],
   adminId: string,
   now: number,
 ): PoolSummary[] {
   const summaries = new Map<string, PoolSummary>(
     poolRows.map((pool) => [
-      pool.pool_id,
+      pool.group_id,
       {
         pool,
         members: 0,
@@ -167,13 +167,13 @@ export function poolSummaries(
     ]),
   );
   for (const p of people) {
-    const s = summaries.get(p.pool_id);
+    const s = summaries.get(p.group_id);
     if (!s || !p.joined_at || p.left_at) continue;
     s.members += 1;
     if (p.user_id === adminId) s.adminIsMember = true;
   }
   for (const e of events) {
-    const s = summaries.get(e.pool_id);
+    const s = summaries.get(e.group_id);
     if (!s) continue;
     s.counts[e.kind as WriteKind] += 1;
     s.lastActivity = Math.max(s.lastActivity ?? 0, ms(e.at));
@@ -182,7 +182,7 @@ export function poolSummaries(
     }
   }
   for (const v of linkVisits) {
-    const s = summaries.get(v.pool_id);
+    const s = summaries.get(v.group_id);
     if (s) s.linkVisits += 1;
   }
   for (const s of summaries.values()) {
@@ -210,7 +210,9 @@ export type MemberRow = {
 /** A pool's people, each with their own writes there and their opens anywhere. */
 export function memberRows(people: PersonRow[], events: EventRow[], opens: OpenRow[]): MemberRow[] {
   return people.map((person) => {
-    const mine = events.filter((e) => e.user_id === person.user_id && e.pool_id === person.pool_id);
+    const mine = events.filter(
+      (e) => e.user_id === person.user_id && e.group_id === person.group_id,
+    );
     const myOpens = opens.filter((o) => o.user_id === person.user_id);
     const counts: Record<WriteKind, number> = { splash: 0, ripple: 0, reply: 0, reaction: 0 };
     for (const e of mine) counts[e.kind as WriteKind] += 1;

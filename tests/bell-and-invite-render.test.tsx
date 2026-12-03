@@ -92,7 +92,7 @@ describe('the bell (0059)', () => {
 const invite = (over: Partial<PoolInvite>): PoolInvite =>
   ({
     id: 'i-1',
-    pool_id: 'p-a',
+    group_id: 'p-a',
     token: 'abc',
     created_by: 'u-me',
     created_at: '2026-10-27T00:00:00Z',

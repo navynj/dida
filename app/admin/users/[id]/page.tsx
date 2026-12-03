@@ -49,7 +49,7 @@ export default async function AdminUser({ params, searchParams }: PageProps<'/ad
   const user = users.find((u) => u.user_id === id);
   if (!user) notFound();
 
-  const poolNames = new Map(pools.map((p) => [p.pool_id, p.name]));
+  const poolNames = new Map(pools.map((p) => [p.group_id, p.name]));
   const memberships = withOwnersJoined(
     people.filter((p) => p.user_id === id),
     pools,
@@ -171,7 +171,7 @@ export default async function AdminUser({ params, searchParams }: PageProps<'/ad
       >
         <Table
           head={['Group', 'Sent', 'Tapped', 'Tap rate', 'Influenced', 'Median send → open']}
-          rows={notifyStatsBy(mine, (n) => n.pool_id).map((g) => [
+          rows={notifyStatsBy(mine, (n) => n.group_id).map((g) => [
             poolNames.get(g.key) ?? g.key,
             String(g.stats.sent),
             String(g.stats.tapped),

@@ -10,11 +10,11 @@ export default async function PoolTab() {
   const profile = await getMyProfile(supabase);
   if (!profile) redirect('/sign-in');
   const { data, error } = await supabase
-    .from('pool_members')
-    .select('pool_id')
+    .from('group_members')
+    .select('group_id')
     .eq('user_id', profile.id)
     .is('left_at', null)
     .order('joined_at', { ascending: false });
   if (error) throw error;
-  return <PoolIndex poolIds={data.map((row) => row.pool_id)} />;
+  return <PoolIndex poolIds={data.map((row) => row.group_id)} />;
 }

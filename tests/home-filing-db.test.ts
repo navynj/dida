@@ -54,39 +54,39 @@ async function laneOf(who: string, name: string): Promise<string> {
 }
 
 async function openPool(name: string, members: string[]): Promise<[string, string]> {
-  const made = await asUser(ana).rpc('create_pool', {
+  const made = await asUser(ana).rpc('create_group', {
     p_name: name,
     p_kind: null as unknown as 'friends',
-    p_lanes: [{ name: 'Days', icon: '☀️', my_category_id: null }],
+    p_categories: [{ name: 'Days', icon: '☀️', my_category_id: null }],
     p_include_history: false,
   });
   if (made.error) throw made.error;
   const id = made.data!;
   pools.push(id);
-  const token = (await asUser(ana).rpc('create_invite', { p_pool: id })).data![0].token;
+  const token = (await asUser(ana).rpc('create_invite', { p_group: id })).data![0].token;
   for (const who of members) {
-    const joined = await asUser(who).rpc('join_pool', {
+    const joined = await asUser(who).rpc('join_group', {
       p_token: token,
       p_links: [],
       p_include_history: false,
     });
     if (joined.error) throw joined.error;
   }
-  const lane = (await asUser(ana).from('pool_lanes').select('id').eq('pool_id', id).single()).data!
-    .id;
+  const lane = (await asUser(ana).from('group_categories').select('id').eq('group_id', id).single())
+    .data!.id;
   return [id, lane];
 }
 
 const sees = async (who: string, id: string): Promise<boolean> =>
-  ((await asUser(who).from('ripples').select('id').eq('id', id)).data ?? []).length === 1;
+  ((await asUser(who).from('notes').select('id').eq('id', id)).data ?? []).length === 1;
 
 const placement = async (pool: string) =>
   (
     await asUser(ana)
-      .from('splash_placements')
+      .from('page_placements')
       .select('shared')
-      .eq('splash_id', RECORD)
-      .eq('pool_id', pool)
+      .eq('page_id', RECORD)
+      .eq('group_id', pool)
       .single()
   ).data!.shared;
 
@@ -97,66 +97,66 @@ beforeAll(async () => {
   dee = await person('Dee');
   [alpha, alphaLane] = await openPool('Alpha', [ben, cal]);
   [beta, betaLane] = await openPool('Beta', [ben, cal]);
-  const made = await asUser(ana).rpc('create_own_pool_splash', {
+  const made = await asUser(ana).rpc('create_own_group_page', {
     p_id: RECORD,
-    p_pool: alpha,
-    p_pool_lane: alphaLane,
+    p_group: alpha,
+    p_group_category: alphaLane,
     p_title: 'Swim',
   });
   if (made.error) throw made.error;
   const shared = await asUser(ana)
-    .from('splash_placements')
-    .insert({ splash_id: RECORD, pool_id: beta, pool_lane_id: betaLane });
+    .from('page_placements')
+    .insert({ page_id: RECORD, group_id: beta, group_category_id: betaLane });
   if (shared.error) throw shared.error;
   const together = await asUser(ana).rpc('set_placement_together', {
-    p_splash: RECORD,
-    p_pool: beta,
+    p_page: RECORD,
+    p_group: beta,
     p_users: [cal],
     p_everyone: false,
   });
   if (together.error) throw together.error;
   const wrote = await asUser(cal)
-    .from('ripples')
-    .insert({ author_id: cal, note: 'Cal in Beta', splash_id: RECORD, thread_pool_id: beta })
+    .from('notes')
+    .insert({ author_id: cal, body: 'Cal in Beta', page_id: RECORD, thread_group_id: beta })
     .select('id')
     .single();
   if (wrote.error) throw wrote.error;
   calRipple = wrote.data.id;
   const withBen = await asUser(ana).rpc('set_placement_together', {
-    p_splash: RECORD,
-    p_pool: alpha,
+    p_page: RECORD,
+    p_group: alpha,
     p_users: [ben],
     p_everyone: false,
   });
   if (withBen.error) throw withBen.error;
   const benWrote = await asUser(ben)
-    .from('ripples')
-    .insert({ author_id: ben, note: 'Ben in Alpha', splash_id: RECORD, thread_pool_id: alpha })
+    .from('notes')
+    .insert({ author_id: ben, body: 'Ben in Alpha', page_id: RECORD, thread_group_id: alpha })
     .select('id')
     .single();
   if (benWrote.error) throw benWrote.error;
   benRipple = benWrote.data.id;
-  await asUser(dee).from('splashes').insert({ id: PRIVATE, owner_id: dee, title: 'Mine' });
+  await asUser(dee).from('pages').insert({ id: PRIVATE, owner_id: dee, title: 'Mine' });
 });
 
 afterAll(async () => {
   const admin = asAdmin();
-  await admin.from('ripples').delete().in('author_id', people);
-  for (const id of pools) await admin.from('pools').delete().eq('id', id);
+  await admin.from('notes').delete().in('author_id', people);
+  for (const id of pools) await admin.from('groups').delete().eq('id', id);
   for (const id of people) {
-    await admin.from('splashes').delete().eq('owner_id', id);
+    await admin.from('pages').delete().eq('owner_id', id);
     await admin.auth.admin.deleteUser(id);
   }
 });
 
 describe('filing a record on my Home', () => {
   it('Ben files Ana’s record into his lane; nothing about the record changes', async () => {
-    const before = (await asAdmin().from('splashes').select('*').eq('id', RECORD).single()).data;
+    const before = (await asAdmin().from('pages').select('*').eq('id', RECORD).single()).data;
     const filed = await asUser(ben)
       .from('home_filing')
-      .insert({ user_id: ben, splash_id: RECORD, my_lane_id: await laneOf(ben, 'Trips') });
+      .insert({ user_id: ben, page_id: RECORD, my_category_id: await laneOf(ben, 'Trips') });
     expect(filed.error).toBeNull();
-    const after = (await asAdmin().from('splashes').select('*').eq('id', RECORD).single()).data;
+    const after = (await asAdmin().from('pages').select('*').eq('id', RECORD).single()).data;
     expect(after).toEqual(before);
     expect(await placement(alpha)).toBe(true);
     expect(await placement(beta)).toBe(true);
@@ -168,8 +168,8 @@ describe('filing a record on my Home', () => {
         [],
       );
     }
-    expect((await asUser(ben).from('home_filing').select('splash_id')).data).toEqual([
-      { splash_id: RECORD },
+    expect((await asUser(ben).from('home_filing').select('page_id')).data).toEqual([
+      { page_id: RECORD },
     ]);
     expect((await asUser(ana).from('home_filing').select('*')).data).toEqual([]);
   });
@@ -177,26 +177,26 @@ describe('filing a record on my Home', () => {
   it('moves among my lanes, and taking it back is a delete', async () => {
     const moved = await asUser(ben)
       .from('home_filing')
-      .update({ my_lane_id: await laneOf(ben, 'Day') })
-      .eq('splash_id', RECORD)
-      .select('my_lane_id');
-    expect(moved.data).toEqual([{ my_lane_id: await laneOf(ben, 'Day') }]);
-    const back = await asUser(ben).from('home_filing').delete().eq('splash_id', RECORD).select();
+      .update({ my_category_id: await laneOf(ben, 'Day') })
+      .eq('page_id', RECORD)
+      .select('my_category_id');
+    expect(moved.data).toEqual([{ my_category_id: await laneOf(ben, 'Day') }]);
+    const back = await asUser(ben).from('home_filing').delete().eq('page_id', RECORD).select();
     expect(back.data).toHaveLength(1);
   });
 
   it('refuses a lane not mine, a record I cannot read, and filing for someone else', async () => {
     const notMine = await asUser(ben)
       .from('home_filing')
-      .insert({ user_id: ben, splash_id: RECORD, my_lane_id: await laneOf(ana, 'Day') });
+      .insert({ user_id: ben, page_id: RECORD, my_category_id: await laneOf(ana, 'Day') });
     expect(notMine.error).not.toBeNull();
     const unread = await asUser(ben)
       .from('home_filing')
-      .insert({ user_id: ben, splash_id: PRIVATE, my_lane_id: await laneOf(ben, 'Day') });
+      .insert({ user_id: ben, page_id: PRIVATE, my_category_id: await laneOf(ben, 'Day') });
     expect(unread.error).not.toBeNull();
     const forAna = await asUser(ben)
       .from('home_filing')
-      .insert({ user_id: ana, splash_id: RECORD, my_lane_id: await laneOf(ana, 'Day') });
+      .insert({ user_id: ana, page_id: RECORD, my_category_id: await laneOf(ana, 'Day') });
     expect(forAna.error).not.toBeNull();
   });
 });
@@ -205,37 +205,37 @@ describe('a pool record’s origin, and Move to Home (H45)', () => {
   const placements = async () =>
     (
       await asUser(ana)
-        .from('splash_placements')
-        .select('pool_id, pool_lane_id, shared')
-        .eq('splash_id', RECORD)
-        .order('pool_id')
+        .from('page_placements')
+        .select('group_id, group_category_id, shared')
+        .eq('page_id', RECORD)
+        .order('group_id')
     ).data!;
 
   it('stays locked on by default: its origin cannot be switched off or removed', async () => {
     const off = await asUser(ana)
-      .from('splash_placements')
+      .from('page_placements')
       .update({ shared: false })
-      .eq('splash_id', RECORD)
-      .eq('pool_id', alpha);
+      .eq('page_id', RECORD)
+      .eq('group_id', alpha);
     expect(off.error?.message).toMatch(/always shared to its pool/);
     const removed = await asUser(ana)
-      .from('splash_placements')
+      .from('page_placements')
       .delete()
-      .eq('splash_id', RECORD)
-      .eq('pool_id', alpha);
+      .eq('page_id', RECORD)
+      .eq('group_id', alpha);
     expect(removed.error?.message).toMatch(/always shared to its pool/);
     expect(await placement(alpha)).toBe(true);
   });
 
   it('moves to Home only as Ana’s, into a lane of hers', async () => {
     const byBen = await asUser(ben).rpc('move_to_home', {
-      p_splash: RECORD,
-      p_my_lane: await laneOf(ben, 'Day'),
+      p_page: RECORD,
+      p_my_category: await laneOf(ben, 'Day'),
     });
     expect(byBen.error).not.toBeNull();
     const intoBens = await asUser(ana).rpc('move_to_home', {
-      p_splash: RECORD,
-      p_my_lane: await laneOf(ben, 'Day'),
+      p_page: RECORD,
+      p_my_category: await laneOf(ben, 'Day'),
     });
     expect(intoBens.error).not.toBeNull();
   });
@@ -243,25 +243,25 @@ describe('a pool record’s origin, and Move to Home (H45)', () => {
   it('keeps every placement as it is, the origin’s included, and drops the filing', async () => {
     await asUser(ana)
       .from('home_filing')
-      .insert({ user_id: ana, splash_id: RECORD, my_lane_id: await laneOf(ana, 'Day') });
+      .insert({ user_id: ana, page_id: RECORD, my_category_id: await laneOf(ana, 'Day') });
     const before = await placements();
     const moved = await asUser(ana).rpc('move_to_home', {
-      p_splash: RECORD,
-      p_my_lane: await laneOf(ana, 'Trips'),
+      p_page: RECORD,
+      p_my_category: await laneOf(ana, 'Trips'),
     });
     expect(moved.error).toBeNull();
     expect(await placements()).toEqual(before);
-    expect(before).toContainEqual({ pool_id: alpha, pool_lane_id: alphaLane, shared: true });
+    expect(before).toContainEqual({ group_id: alpha, group_category_id: alphaLane, shared: true });
     const row = (
       await asAdmin()
-        .from('splashes')
-        .select('own_pool_id, declared_lane_id, owner_id')
+        .from('pages')
+        .select('own_group_id, declared_category_id, owner_id')
         .eq('id', RECORD)
         .single()
     ).data!;
     expect(row).toEqual({
-      own_pool_id: null,
-      declared_lane_id: await laneOf(ana, 'Trips'),
+      own_group_id: null,
+      declared_category_id: await laneOf(ana, 'Trips'),
       owner_id: ana,
     });
     expect((await asUser(ana).from('home_filing').select('*')).data).toEqual([]);
@@ -272,28 +272,28 @@ describe('a pool record’s origin, and Move to Home (H45)', () => {
 
   it('unlocks the origin: turned off, members’ ripples there are hidden, never deleted; the record stays on Home', async () => {
     const off = await asUser(ana)
-      .from('splash_placements')
+      .from('page_placements')
       .update({ shared: false })
-      .eq('splash_id', RECORD)
-      .eq('pool_id', alpha);
+      .eq('page_id', RECORD)
+      .eq('group_id', alpha);
     expect(off.error).toBeNull();
     expect(await placement(alpha)).toBe(false);
     expect(await sees(cal, benRipple)).toBe(false);
-    expect((await asAdmin().from('ripples').select('id').eq('id', benRipple)).data).toHaveLength(1);
+    expect((await asAdmin().from('notes').select('id').eq('id', benRipple)).data).toHaveLength(1);
     // Beta's side is untouched, and the record is Ana's, in her lane.
     expect(await sees(ben, calRipple)).toBe(true);
     const row = (
-      await asAdmin().from('splashes').select('declared_lane_id').eq('id', RECORD).single()
+      await asAdmin().from('pages').select('declared_category_id').eq('id', RECORD).single()
     ).data!;
-    expect(row.declared_lane_id).toBe(await laneOf(ana, 'Trips'));
+    expect(row.declared_category_id).toBe(await laneOf(ana, 'Trips'));
   });
 
   it('brings Ben’s ripple back when Ana shares it to Alpha again', async () => {
     const on = await asUser(ana)
-      .from('splash_placements')
+      .from('page_placements')
       .update({ shared: true })
-      .eq('splash_id', RECORD)
-      .eq('pool_id', alpha);
+      .eq('page_id', RECORD)
+      .eq('group_id', alpha);
     expect(on.error).toBeNull();
     expect(await sees(cal, benRipple)).toBe(true);
   });

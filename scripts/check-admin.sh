@@ -31,7 +31,7 @@ hits="$(grep -rnE '\.from\(|\.schema\(|\.storage\b|/rest/v1|/storage/v1' "${dirs
 hits="$(grep -rnE "\.rpc\(" "${dirs[@]}" | grep -vE "\.rpc\('admin_[a-z_]+'" || true)"
 [ -z "$hits" ] || report "Dashboard code calls a function that is not admin_*:" "$hits"
 
-content='splashes|ripples|ripple_replies|ripple_reactions|ripple_audience|splash_placements|splash_origins|profiles|notifications|pool_members|pools|media'
+content='pages|notes|note_replies|note_reactions|note_audience|page_placements|page_origins|profiles|notifications|group_members|groups|media'
 hits="$(grep -rnE "['\"\`](${content})['\"\`]" "${dirs[@]}" || true)"
 [ -z "$hits" ] || report "Dashboard code names a table:" "$hits"
 

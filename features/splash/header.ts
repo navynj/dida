@@ -62,14 +62,14 @@ export async function saveHeader(id: string, input: Header): Promise<SplashResul
 
   const supabase = await createClient();
   const { data, error } = await supabase
-    .from('splashes')
+    .from('pages')
     .update({
       title: header.title,
       // A post always has a date (H24): none sent leaves its range as it is.
       ...(header.declaredStart
         ? { declared_start: header.declaredStart, declared_end: header.declaredEnd }
         : {}),
-      declared_lane_id: header.declaredLaneId,
+      declared_category_id: header.declaredLaneId,
       icon: header.icon || null,
     })
     .eq('id', id)
@@ -95,12 +95,12 @@ async function headerLanded(
   id: string,
   header: Header,
 ): Promise<Splash | null> {
-  const { data, error } = await supabase.from('splashes').select('*').eq('id', id).maybeSingle();
+  const { data, error } = await supabase.from('pages').select('*').eq('id', id).maybeSingle();
   if (error || !data) return null;
   const holds =
     data.title === header.title &&
     (data.icon ?? null) === (header.icon || null) &&
-    data.declared_lane_id === header.declaredLaneId &&
+    data.declared_category_id === header.declaredLaneId &&
     (!header.declaredStart ||
       (data.declared_start === header.declaredStart && data.declared_end === header.declaredEnd));
   return holds ? data : null;

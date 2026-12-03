@@ -48,7 +48,7 @@ afterAll(async () => {
 
 const written: string[] = [];
 afterEach(async () => {
-  if (written.length) await asAdmin().from('ripples').delete().in('id', written);
+  if (written.length) await asAdmin().from('notes').delete().in('id', written);
   written.length = 0;
 });
 
@@ -61,16 +61,16 @@ async function insert(row: {
   written.push(id);
 
   return asAdmin()
-    .from('ripples')
+    .from('notes')
     .insert({
       id,
       author_id: author,
       occurred_on: DAY,
       occurred_time: row.time,
       ended_at: row.endedAt ?? null,
-      parent_ripple_id: row.parent ?? null,
+      parent_note_id: row.parent ?? null,
     })
-    .select('id, started_at, ended_at, parent_ripple_id');
+    .select('id, started_at, ended_at, parent_note_id');
 }
 
 describe.skip('a break is an inner ripple', () => {
@@ -83,13 +83,13 @@ describe.skip('a break is an inner ripple', () => {
     });
 
     expect(inside.error).toBeNull();
-    expect(inside.data![0].parent_ripple_id).toBe(session.data![0].id);
+    expect(inside.data![0].parent_note_id).toBe(session.data![0].id);
 
     const { data: topLevel } = await asAdmin()
-      .from('ripples')
+      .from('notes')
       .select('id')
       .eq('author_id', author)
-      .is('parent_ripple_id', null);
+      .is('parent_note_id', null);
     expect(topLevel!.map((r) => r.id)).not.toContain(inside.data![0].id);
   });
 
@@ -121,7 +121,7 @@ describe.skip('a break is an inner ripple', () => {
     });
 
     const { data } = await asAdmin()
-      .from('ripples')
+      .from('notes')
       .select('id, started_at, ended_at')
       .in('id', [brk.data![0].id, note.data![0].id]);
 
@@ -178,16 +178,16 @@ describe.skip('stopping during a break', () => {
     const admin = asAdmin();
     // The order under test: child, then parent.
     await admin
-      .from('ripples')
+      .from('notes')
       .update({ ended_at: utc('09:50') })
       .eq('id', open.data![0].id);
     await admin
-      .from('ripples')
+      .from('notes')
       .update({ ended_at: utc('10:00') })
       .eq('id', session.data![0].id);
 
     const { data } = await admin
-      .from('ripples')
+      .from('notes')
       .select('id, ended_at')
       .in('id', [session.data![0].id, open.data![0].id]);
 
@@ -209,7 +209,7 @@ describe.skip('the parent keeps gross time', () => {
     });
 
     const { data } = await asAdmin()
-      .from('ripples')
+      .from('notes')
       .select('started_at, ended_at')
       .eq('id', session.data![0].id)
       .single();

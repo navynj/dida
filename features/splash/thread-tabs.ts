@@ -19,19 +19,19 @@ export const TABS_FROM = 2;
  */
 export function respondingThreads(
   places: ThreadPlace[],
-  notes: { author_id: string | null; thread_pool_id: string | null; created_at: string }[],
+  notes: { author_id: string | null; thread_group_id: string | null; created_at: string }[],
   responses: RippleResponsesValue,
   me: string,
 ): ThreadTab[] {
   const tabs: ThreadTab[] = [];
   for (const place of places) {
     const times = [
-      ...notes.filter((n) => n.thread_pool_id === place.poolId).map((n) => n.created_at),
+      ...notes.filter((n) => n.thread_group_id === place.poolId).map((n) => n.created_at),
       ...responses.replies
-        .filter((r) => r.thread_pool_id === place.poolId)
+        .filter((r) => r.thread_group_id === place.poolId)
         .map((r) => r.created_at),
       ...responses.reactions
-        .filter((r) => r.thread_pool_id === place.poolId)
+        .filter((r) => r.thread_group_id === place.poolId)
         .map((r) => r.created_at),
     ];
     if (times.length === 0) continue;

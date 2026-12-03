@@ -133,7 +133,7 @@ if (apply) {
   const db = createClient(url, key, { auth: { persistSession: false } });
   for (const [table, idColumn, versionColumn, bucket] of [
     ['profiles', 'id', 'avatar_version', 'avatars'],
-    ['pools', 'id', 'photo_version', 'pool-photos'],
+    ['groups', 'id', 'photo_version', 'pool-photos'],
   ]) {
     for (const id of rewritten[bucket]) {
       const { data, error } = await db

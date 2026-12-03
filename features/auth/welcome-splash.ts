@@ -26,9 +26,9 @@ export async function plantWelcomeSplash(
 ): Promise<string | null> {
   const { data: claimed, error: claimError } = await supabase
     .from('profiles')
-    .update({ welcome_splash_created: true })
+    .update({ welcome_page_created: true })
     .eq('id', userId)
-    .eq('welcome_splash_created', false)
+    .eq('welcome_page_created', false)
     .select('timezone')
     .maybeSingle();
   if (claimError) {
@@ -39,7 +39,7 @@ export async function plantWelcomeSplash(
 
   const id = await writeWelcome(supabase, userId, claimed.timezone);
   if (!id) {
-    await supabase.from('profiles').update({ welcome_splash_created: false }).eq('id', userId);
+    await supabase.from('profiles').update({ welcome_page_created: false }).eq('id', userId);
   }
   return id;
 }
@@ -58,13 +58,13 @@ async function writeWelcome(
   }
 
   const { data: splash, error } = await supabase
-    .from('splashes')
+    .from('pages')
     .insert({
       owner_id: userId,
       title: WELCOME_SPLASH.title,
       icon: WELCOME_SPLASH.icon,
       declared_start: todayIn(timezone),
-      declared_lane_id: laneId,
+      declared_category_id: laneId,
       // Planted, not written: the dashboard leaves it out of counts (H71).
       is_welcome: true,
     })
@@ -75,16 +75,16 @@ async function writeWelcome(
     return null;
   }
 
-  const { error: blockError } = await supabase.from('ripples').insert({
+  const { error: blockError } = await supabase.from('notes').insert({
     author_id: userId,
-    note: WELCOME_SPLASH.note,
+    body: WELCOME_SPLASH.note,
     media: [WELCOME_SPLASH.photo],
-    splash_id: splash.id,
+    page_id: splash.id,
     is_welcome: true,
   });
   if (blockError) {
     // Half a welcome is not the one promised: take the splash back with it.
-    await supabase.from('splashes').delete().eq('id', splash.id);
+    await supabase.from('pages').delete().eq('id', splash.id);
     reportFailure('compose', blockError);
     return null;
   }

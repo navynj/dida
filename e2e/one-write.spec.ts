@@ -39,8 +39,13 @@ test.beforeAll(async () => {
     .single();
   if (lane.error) throw lane.error;
   const post = await admin
-    .from('splashes')
-    .insert({ owner_id: user, created_by: user, title: 'A walk', declared_lane_id: lane.data.id })
+    .from('pages')
+    .insert({
+      owner_id: user,
+      created_by: user,
+      title: 'A walk',
+      declared_category_id: lane.data.id,
+    })
     .select('id')
     .single();
   if (post.error) throw post.error;
@@ -62,7 +67,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  if (splash) await admin.from('splashes').delete().eq('id', splash);
+  if (splash) await admin.from('pages').delete().eq('id', splash);
   if (user) await admin.auth.admin.deleteUser(user);
 });
 
@@ -105,7 +110,7 @@ test('pinning a post asks the server once: the action, no second render', async 
   await page.waitForTimeout(1_500);
 
   expect(asked).toEqual(['action']);
-  const { data } = await admin.from('splashes').select('pinned_at').eq('id', splash).single();
+  const { data } = await admin.from('pages').select('pinned_at').eq('id', splash).single();
   expect(data?.pinned_at).not.toBeNull();
   // The page shows it, from the action's own answer.
   await more.click();

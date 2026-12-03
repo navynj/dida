@@ -86,19 +86,19 @@ test.beforeAll(async () => {
   ana = await person('Ana');
   ben = await person('Ben');
   pool = ok(
-    await asUser(ana.id).rpc('create_pool', {
+    await asUser(ana.id).rpc('create_group', {
       p_name: 'Quotes',
       p_kind: null as unknown as 'friends',
-      p_lanes: [{ name: 'Walks', icon: '🌊', my_category_id: null }],
+      p_categories: [{ name: 'Walks', icon: '🌊', my_category_id: null }],
       p_include_history: false,
     }),
   )!;
   const lane = ok(
-    await asUser(ana.id).from('pool_lanes').select('id').eq('pool_id', pool).single(),
+    await asUser(ana.id).from('group_categories').select('id').eq('group_id', pool).single(),
   ).id;
-  const token = ok(await asUser(ana.id).rpc('create_invite', { p_pool: pool }))![0].token;
+  const token = ok(await asUser(ana.id).rpc('create_invite', { p_group: pool }))![0].token;
   ok(
-    await asUser(ben.id).rpc('join_pool', {
+    await asUser(ben.id).rpc('join_group', {
       p_token: token,
       p_links: [],
       p_include_history: false,
@@ -106,27 +106,27 @@ test.beforeAll(async () => {
   );
   record = crypto.randomUUID();
   ok(
-    await asUser(ana.id).rpc('create_own_pool_splash', {
+    await asUser(ana.id).rpc('create_own_group_page', {
       p_id: record,
-      p_pool: pool,
-      p_pool_lane: lane,
+      p_group: pool,
+      p_group_category: lane,
       p_title: 'Low tide',
     }),
   );
   note = ok(
     await asUser(ana.id)
-      .from('ripples')
-      .insert({ author_id: ana.id, note: NOTE, splash_id: record })
+      .from('notes')
+      .insert({ author_id: ana.id, body: NOTE, page_id: record })
       .select('id')
       .single(),
   ).id;
 });
 
 test.afterAll(async () => {
-  if (pool) await admin.from('pools').delete().eq('id', pool);
+  if (pool) await admin.from('groups').delete().eq('id', pool);
   for (const id of [ana.id, ben.id].filter(Boolean)) {
-    await admin.from('ripples').delete().eq('author_id', id);
-    await admin.from('splashes').delete().eq('owner_id', id);
+    await admin.from('notes').delete().eq('author_id', id);
+    await admin.from('pages').delete().eq('owner_id', id);
     await admin.auth.admin.deleteUser(id);
   }
 });
@@ -232,10 +232,10 @@ test('words selected in my own note quote, without opening the editor', async ({
   // Ben's reply to other words of hers, for the mark below.
   ok(
     await asUser(ben.id).rpc('add_quoted_reply', {
-      p_ripple: note,
+      p_note: note,
       p_body: 'before the rain, always',
       p_id: crypto.randomUUID(),
-      p_pool: pool,
+      p_group: pool,
       p_quote: 'before the rain',
       p_quote_at: 28,
     }),

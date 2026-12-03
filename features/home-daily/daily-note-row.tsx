@@ -20,7 +20,7 @@ export function DailyNoteRow({ note }: { note: RippleWithSplash }) {
       onClick={() => openRipple(note.id)}
       className="text-ink flex items-baseline gap-2 text-left text-sm"
     >
-      <span>{note.note}</span>
+      <span>{note.body}</span>
     </button>
   );
 }

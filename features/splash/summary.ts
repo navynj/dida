@@ -2,7 +2,7 @@ import type { Database } from '@/lib/database.types';
 import { dayOf, flowInstant, restingInstant, type FlowKeyed } from '@/lib/flow-key';
 import { todayIn, type IsoDate } from '@/lib/time';
 
-export type Splash = Database['public']['Tables']['splashes']['Row'];
+export type Splash = Database['public']['Tables']['pages']['Row'];
 
 /**
  * How long after its last block a post stays open (H20e). Tunable. Since
@@ -16,7 +16,7 @@ const GHOST_TITLE_WORDS = 6;
 /** What a block contributes to its post: its key, its lane, its words. */
 export type SplashBlock = FlowKeyed & {
   id: string;
-  note: string | null;
+  body: string | null;
   /** A span's end, when the block has one: its last day counts for the range. */
   ended_at?: string | null;
 };
@@ -111,11 +111,11 @@ export function summarizeSplash(
   return {
     id: splash.id,
     title: splash.title,
-    ghostTitle: splash.title.trim() ? null : ghostTitle(written[0]?.note ?? null),
+    ghostTitle: splash.title.trim() ? null : ghostTitle(written[0]?.body ?? null),
     description: splash.description ?? null,
-    declaredLaneId: splash.declared_lane_id,
+    declaredLaneId: splash.declared_category_id,
     icon: splash.icon ?? null,
-    laneIds: splash.declared_lane_id ? [splash.declared_lane_id] : [],
+    laneIds: splash.declared_category_id ? [splash.declared_category_id] : [],
     declaredRange,
     range,
     count: blocks.length,
@@ -126,7 +126,7 @@ export function summarizeSplash(
     })),
     latestCreatedAt: latestCreatedAt ?? splash.created_at,
     writtenOn,
-    ownPoolId: splash.own_pool_id ?? null,
+    ownPoolId: splash.own_group_id ?? null,
     open: isSplashOpen(blocks.length, latestCreatedAt, now),
     createdAt: splash.created_at,
     pinnedAt: splash.pinned_at,
@@ -146,7 +146,7 @@ export function summarizeOrphan(block: SplashBlock, timeZone: string, now: Date)
   return {
     id: block.id,
     title: '',
-    ghostTitle: ghostTitle(block.note),
+    ghostTitle: ghostTitle(block.body),
     description: null,
     declaredLaneId: null,
     icon: null,
@@ -172,13 +172,13 @@ export function summarizeOrphan(block: SplashBlock, timeZone: string, now: Date)
 /**
  * Every post summarised against the blocks it holds, plus every splashless
  * block as a post of one, recent first. A block whose post is not among
- * `splashes` — a joint splash of a pool I have left, say (H23) — is never
+ * `pages` — a joint splash of a pool I have left, say (H23) — is never
  * dropped: it reads as a post of one, so nothing I wrote vanishes from my
  * own surfaces.
  */
 export function summarizeAll(
   splashes: Splash[],
-  blocks: (SplashBlock & { splash_id: string | null })[],
+  blocks: (SplashBlock & { page_id: string | null })[],
   timeZone: string,
   now: Date,
 ): SplashSummary[] {
@@ -186,13 +186,13 @@ export function summarizeAll(
   const orphans: SplashBlock[] = [];
   const known = new Set(splashes.map((splash) => splash.id));
   for (const block of blocks) {
-    if (block.splash_id === null || !known.has(block.splash_id)) {
+    if (block.page_id === null || !known.has(block.page_id)) {
       orphans.push(block);
       continue;
     }
-    const list = byPost.get(block.splash_id);
+    const list = byPost.get(block.page_id);
     if (list) list.push(block);
-    else byPost.set(block.splash_id, [block]);
+    else byPost.set(block.page_id, [block]);
   }
   return [
     ...splashes.map((splash) =>

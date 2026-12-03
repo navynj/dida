@@ -53,8 +53,8 @@ export function CardResponses({
   const groups = byThread(value, labels).filter(
     (g, at) =>
       at === 0 ||
-      g.value.reactions.some((r) => r.ripple_id === rippleId) ||
-      g.value.replies.some((r) => r.ripple_id === rippleId),
+      g.value.reactions.some((r) => r.note_id === rippleId) ||
+      g.value.replies.some((r) => r.note_id === rippleId),
   );
   return (
     <div data-card-threads={rippleId} className="flex flex-col gap-1.5">

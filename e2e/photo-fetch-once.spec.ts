@@ -52,12 +52,12 @@ test.beforeAll(async () => {
     .single();
   if (lane.error) throw lane.error;
   const post = await admin
-    .from('splashes')
+    .from('pages')
     .insert({
       owner_id: user,
       created_by: user,
       title: 'Two photos',
-      declared_lane_id: lane.data.id,
+      declared_category_id: lane.data.id,
     })
     .select('id')
     .single();
@@ -85,8 +85,8 @@ test.beforeAll(async () => {
     paths.push(path);
   }
   const ripple = await admin
-    .from('ripples')
-    .insert({ author_id: user, splash_id: splash, note: 'A walk', media: paths, media_meta: meta });
+    .from('notes')
+    .insert({ author_id: user, page_id: splash, body: 'A walk', media: paths, media_meta: meta });
   if (ripple.error) throw ripple.error;
 
   // My face, and a pool of mine with its photo: both drawn on Home's foot and header.
@@ -118,10 +118,10 @@ test.beforeAll(async () => {
       global: { headers: { Authorization: `Bearer ${session.access_token}` } },
     },
   );
-  const created = await as.rpc('create_pool', {
+  const created = await as.rpc('create_group', {
     p_name: 'Once',
     p_kind: null as unknown as 'friends',
-    p_lanes: [{ name: 'Walks', icon: '🚶', my_category_id: null }],
+    p_categories: [{ name: 'Walks', icon: '🚶', my_category_id: null }],
     p_include_history: false,
   });
   if (created.error) throw created.error;
@@ -130,7 +130,7 @@ test.beforeAll(async () => {
     .from('pool-photos')
     .upload(pool, await webp(256, 256, 220), { contentType: 'image/webp' });
   if (tile.error) throw tile.error;
-  await admin.from('pools').update({ photo_path: pool, photo_version: 1 }).eq('id', pool);
+  await admin.from('groups').update({ photo_path: pool, photo_version: 1 }).eq('id', pool);
 });
 
 test.afterAll(async () => {
@@ -139,10 +139,10 @@ test.afterAll(async () => {
     const stored = (data ?? []).map((o) => `${user}/${o.name}`);
     if (stored.length) await admin.storage.from('ripple-media').remove(stored); // storage-boundary: allow
   }
-  if (splash) await admin.from('splashes').delete().eq('id', splash);
+  if (splash) await admin.from('pages').delete().eq('id', splash);
   if (pool) {
     await admin.storage.from('pool-photos').remove([pool]); // storage-boundary: allow
-    await admin.from('pools').delete().eq('id', pool);
+    await admin.from('groups').delete().eq('id', pool);
   }
   if (user) await admin.storage.from('avatars').remove([user]); // storage-boundary: allow
   if (user) await admin.auth.admin.deleteUser(user);

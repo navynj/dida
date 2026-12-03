@@ -85,16 +85,16 @@ async function record(pool: string, poolLane: string, lane: string, title: strin
   objects.push(path);
   const id = crypto.randomUUID();
   const made = await asUser(me)
-    .from('splashes')
-    .insert({ id, owner_id: me, title, declared_start: todayIn(TZ), declared_lane_id: lane });
+    .from('pages')
+    .insert({ id, owner_id: me, title, declared_start: todayIn(TZ), declared_category_id: lane });
   if (made.error) throw made.error;
   const ripple = await asUser(me)
-    .from('ripples')
-    .insert({ author_id: me, media: [path], note: 'A note', splash_id: id });
+    .from('notes')
+    .insert({ author_id: me, media: [path], body: 'A note', page_id: id });
   if (ripple.error) throw ripple.error;
   const placed = await asUser(me)
-    .from('splash_placements')
-    .insert({ splash_id: id, pool_id: pool, pool_lane_id: poolLane });
+    .from('page_placements')
+    .insert({ page_id: id, group_id: pool, group_category_id: poolLane });
   if (placed.error) throw placed.error;
 }
 
@@ -113,20 +113,21 @@ test.beforeAll(async () => {
       .single()
   ).data!.id;
   for (const [i, p] of POOLS.entries()) {
-    const created = await asUser(me).rpc('create_pool', {
+    const created = await asUser(me).rpc('create_group', {
       p_name: p.name,
       p_kind: null as unknown as 'friends',
-      p_lanes: [{ name: p.name, icon: '🏕', my_category_id: null }],
+      p_categories: [{ name: p.name, icon: '🏕', my_category_id: null }],
       p_include_history: false,
     });
     if (created.error) throw created.error;
     const pool = created.data!;
     pools.push(pool);
     await asUser(me)
-      .from('member_pool_settings')
-      .upsert({ pool_id: pool, user_id: me, theme: p.color, theme_mode: p.mode });
-    const poolLane = (await asUser(me).from('pool_lanes').select('id').eq('pool_id', pool).single())
-      .data!.id;
+      .from('member_group_settings')
+      .upsert({ group_id: pool, user_id: me, theme: p.color, theme_mode: p.mode });
+    const poolLane = (
+      await asUser(me).from('group_categories').select('id').eq('group_id', pool).single()
+    ).data!.id;
     await record(pool, poolLane, lane, `A title long enough to wrap on the board ${i}`, PHOTO);
     await record(pool, poolLane, lane, `Short ${i}`, WIDE);
   }
@@ -151,10 +152,10 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   if (objects.length > 0) await admin.storage.from(MEDIA_BUCKET).remove(objects);
-  if (me) await admin.from('ripples').delete().eq('author_id', me);
-  if (pools.length > 0) await admin.from('pools').delete().in('id', pools);
+  if (me) await admin.from('notes').delete().eq('author_id', me);
+  if (pools.length > 0) await admin.from('groups').delete().in('id', pools);
   if (me) {
-    await admin.from('splashes').delete().eq('owner_id', me);
+    await admin.from('pages').delete().eq('owner_id', me);
     await admin.auth.admin.deleteUser(me);
   }
 });

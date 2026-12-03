@@ -67,10 +67,10 @@ export async function setMyNotificationPref(input: z.input<typeof Pref>): Promis
       ? await supabase
           .from('member_notification_prefs')
           .delete()
-          .match({ pool_id: poolId, user_id: user.id, type })
+          .match({ group_id: poolId, user_id: user.id, type })
       : await supabase
           .from('member_notification_prefs')
-          .upsert({ pool_id: poolId, user_id: user.id, type, value });
+          .upsert({ group_id: poolId, user_id: user.id, type, value });
   if (error) return refused(error.code === '42501' ? 'You’re not in this group.' : error.message);
   revalidatePath(poolPath(poolId));
   return { ok: true };
@@ -87,8 +87,13 @@ export async function setPoolNotificationDefault(
   const supabase = await createClient();
   const { error } =
     value === null
-      ? await supabase.from('pool_notification_defaults').delete().match({ pool_id: poolId, type })
-      : await supabase.from('pool_notification_defaults').upsert({ pool_id: poolId, type, value });
+      ? await supabase
+          .from('group_notification_defaults')
+          .delete()
+          .match({ group_id: poolId, type })
+      : await supabase
+          .from('group_notification_defaults')
+          .upsert({ group_id: poolId, type, value });
   if (error) {
     return refused(
       error.code === '42501' ? 'Only the group’s creator sets its defaults.' : error.message,

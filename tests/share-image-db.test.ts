@@ -67,10 +67,10 @@ async function photo(owner: string): Promise<string> {
 afterAll(async () => {
   const admin = asAdmin();
   if (objects.length > 0) await admin.storage.from(MEDIA_BUCKET).remove(objects);
-  await admin.from('ripples').delete().in('author_id', people);
-  for (const id of pools) await admin.from('pools').delete().eq('id', id);
+  await admin.from('notes').delete().in('author_id', people);
+  for (const id of pools) await admin.from('groups').delete().eq('id', id);
   for (const id of people) {
-    await admin.from('splashes').delete().eq('owner_id', id);
+    await admin.from('pages').delete().eq('owner_id', id);
     await admin.auth.admin.deleteUser(id);
   }
 });
@@ -78,44 +78,45 @@ afterAll(async () => {
 /** Ana's record "Tofino" shared to Crew: her photo and video on it, and Ben's side with his. */
 async function world() {
   const [ana, ben] = [await person('Ana'), await person('Ben')];
-  const made = await asUser(ana).rpc('create_pool', {
+  const made = await asUser(ana).rpc('create_group', {
     p_name: 'Crew',
     p_kind: null as unknown as 'friends',
-    p_lanes: [{ name: 'Trips', icon: '🧭', my_category_id: null }],
+    p_categories: [{ name: 'Trips', icon: '🧭', my_category_id: null }],
     p_include_history: false,
   });
   if (made.error) throw made.error;
   const crew = made.data!;
   pools.push(crew);
-  const token = (await asUser(ana).rpc('create_invite', { p_pool: crew })).data![0].token;
-  const joined = await asUser(ben).rpc('join_pool', {
+  const token = (await asUser(ana).rpc('create_invite', { p_group: crew })).data![0].token;
+  const joined = await asUser(ben).rpc('join_group', {
     p_token: token,
     p_links: [],
     p_include_history: false,
   });
   if (joined.error) throw joined.error;
-  const poolLane = (await asUser(ana).from('pool_lanes').select('id').eq('pool_id', crew).single())
-    .data!.id;
+  const poolLane = (
+    await asUser(ana).from('group_categories').select('id').eq('group_id', crew).single()
+  ).data!.id;
   const lane = (await asAdmin().from('my_categories').select('id').eq('user_id', ana).single())
     .data!.id;
 
   const record = crypto.randomUUID();
-  const splash = await asUser(ana).from('splashes').insert({
+  const splash = await asUser(ana).from('pages').insert({
     id: record,
     owner_id: ana,
     title: 'Tofino',
     declared_start: '2026-10-03',
-    declared_lane_id: lane,
+    declared_category_id: lane,
   });
   if (splash.error) throw splash.error;
   const placed = await asUser(ana)
-    .from('splash_placements')
-    .insert({ splash_id: record, pool_id: crew, pool_lane_id: poolLane });
+    .from('page_placements')
+    .insert({ page_id: record, group_id: crew, group_category_id: poolLane });
   if (placed.error) throw placed.error;
   // With Ben (0035): his side can be written.
   const together = await asUser(ana).rpc('set_placement_together', {
-    p_splash: record,
-    p_pool: crew,
+    p_page: record,
+    p_group: crew,
     p_users: [ben],
     p_everyone: false,
   });
@@ -124,24 +125,24 @@ async function world() {
   const anaPath = await photo(ana);
   const benPath = await photo(ben);
   const anaRipple = await asUser(ana)
-    .from('ripples')
+    .from('notes')
     .insert({
       author_id: ana,
       media: [anaPath],
-      note: `Watch https://youtu.be/${ANA_VIDEO}`,
-      splash_id: record,
+      body: `Watch https://youtu.be/${ANA_VIDEO}`,
+      page_id: record,
     })
     .select('id')
     .single();
   if (anaRipple.error) throw anaRipple.error;
   const benRipple = await asUser(ben)
-    .from('ripples')
+    .from('notes')
     .insert({
       author_id: ben,
       media: [benPath],
-      note: `Mine: https://youtu.be/${BEN_VIDEO}`,
-      splash_id: record,
-      thread_pool_id: crew,
+      body: `Mine: https://youtu.be/${BEN_VIDEO}`,
+      page_id: record,
+      thread_group_id: crew,
     })
     .select('id')
     .single();

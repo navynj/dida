@@ -162,17 +162,17 @@ export function userChart(
   const homeDay = new Map<string, number>();
   for (const e of events) {
     const i = cal.dayOf(e.at);
-    if (e.pool_id === null && e.kind === 'splash' && i !== undefined) homeDay.set(e.item_key, i);
+    if (e.group_id === null && e.kind === 'splash' && i !== undefined) homeDay.set(e.item_key, i);
   }
   for (const e of events) {
     const i = cal.dayOf(e.at);
     const k = kindIndex(e.kind);
     if (i === undefined || k < 0) continue;
-    const place = byPlace.get(e.pool_id);
+    const place = byPlace.get(e.group_id);
     if (place) {
       place.counts[i][k] += 1;
       const written =
-        e.pool_id !== null && e.kind === 'splash' ? homeDay.get(e.item_key) : undefined;
+        e.group_id !== null && e.kind === 'splash' ? homeDay.get(e.item_key) : undefined;
       if (written !== undefined && written < i) {
         place.sharedFromHome ??= cal.days.map(() => 0);
         place.sharedFromHome[i] += 1;

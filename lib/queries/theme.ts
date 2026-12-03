@@ -42,11 +42,11 @@ export async function getPoolColors(
   me: string,
 ): Promise<PoolColors> {
   const [pool, mine] = await Promise.all([
-    supabase.from('pools').select('theme, theme_mode').eq('id', poolId).maybeSingle(),
+    supabase.from('groups').select('theme, theme_mode').eq('id', poolId).maybeSingle(),
     supabase
-      .from('member_pool_settings')
+      .from('member_group_settings')
       .select('theme, theme_mode')
-      .eq('pool_id', poolId)
+      .eq('group_id', poolId)
       .eq('user_id', me)
       .maybeSingle(),
   ]);

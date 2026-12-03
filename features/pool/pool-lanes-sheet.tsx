@@ -26,7 +26,7 @@ export function PoolLanesSheet({ poolId, lanes }: { poolId: string; lanes: PoolL
         reorder={(ids) => reorderPoolLanes(poolId, ids)}
         draft={(lane, position) => ({
           id: lane.id,
-          pool_id: poolId,
+          group_id: poolId,
           name: lane.name,
           icon: lane.icon || null,
           description: lane.description,

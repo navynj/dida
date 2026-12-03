@@ -29,7 +29,7 @@ export default async function AdminNotifications({
     read.people(db),
     read.notifications(db),
   ]);
-  const poolName = new Map(pools.map((p) => [p.pool_id, p.name]));
+  const poolName = new Map(pools.map((p) => [p.group_id, p.name]));
   const personName = new Map(people.map((p) => [p.user_id, p.display_name]));
 
   return (
@@ -43,7 +43,7 @@ export default async function AdminNotifications({
       <Section title="Per group">
         <Table
           head={['Group', ...HEAD]}
-          rows={notifyStatsBy(sent, (n) => n.pool_id).map((g) => [
+          rows={notifyStatsBy(sent, (n) => n.group_id).map((g) => [
             poolName.get(g.key) ?? g.key,
             ...cells(g.stats),
           ])}

@@ -150,13 +150,13 @@ describe('the annotation chip (H20c)', () => {
 
 describe('the draft that edits a record', () => {
   const base = {
-    note: 'peak chair',
+    body: 'peak chair',
     media: [] as string[],
     occurred_on: null as string | null,
     occurred_time: null as string | null,
     ended_at: null as string | null,
     started_at: null as string | null,
-    splash_id: 's1' as string | null,
+    page_id: 's1' as string | null,
   };
 
   it('reads a plain fragment as unannotated', () => {

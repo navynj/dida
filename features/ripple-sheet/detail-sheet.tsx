@@ -95,8 +95,8 @@ export function DetailSheet({
               {splashTitle ? <span className="text-ink">· {splashTitle}</span> : null}
             </p>
             <p className="text-ink text-base">
-              {ripple.note ? (
-                <LinkedText text={ripple.note} />
+              {ripple.body ? (
+                <LinkedText text={ripple.body} />
               ) : (
                 <span className="text-pool-500">No note</span>
               )}

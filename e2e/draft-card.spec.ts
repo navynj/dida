@@ -56,13 +56,13 @@ test.beforeAll(async () => {
     ['far', 10],
   ] as const) {
     const post = await admin
-      .from('splashes')
+      .from('pages')
       .insert({
         owner_id: user,
         created_by: user,
         title: name,
         declared_start: daysAgo(back),
-        declared_lane_id: lane.data.id,
+        declared_category_id: lane.data.id,
       })
       .select('id')
       .single();
@@ -86,7 +86,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  if (user) await admin.from('splashes').delete().eq('owner_id', user);
+  if (user) await admin.from('pages').delete().eq('owner_id', user);
   if (user) await admin.auth.admin.deleteUser(user);
 });
 
@@ -218,7 +218,7 @@ test('compose writes on the stack (wide) or the page sheet (phone); Save seats i
   await page.waitForTimeout(1_500);
   expect(asked).toEqual(['action']);
 
-  const { data } = await admin.from('splashes').select('declared_start').eq('id', id).single();
+  const { data } = await admin.from('pages').select('declared_start').eq('id', id).single();
   expect(data?.declared_start).toBe(daysAgo(7));
   // Still where it was, with the real row in.
   await expect(top).toHaveAttribute('data-stack-card', id);
@@ -246,10 +246,10 @@ for (const count of [1, 2, 6]) {
       await admin.from('profiles').insert({ id: sharer, display_name: 'Sharer', timezone: ZONE });
       await admin.from('my_categories').insert({ user_id: sharer, name: 'Walks', icon: '🚶' });
       for (const name of names) {
-        const pool = await asUser(sharer).rpc('create_pool', {
+        const pool = await asUser(sharer).rpc('create_group', {
           p_name: name,
           p_kind: null as unknown as 'friends',
-          p_lanes: [
+          p_categories: [
             { name: 'Trips', icon: '🏕', my_category_id: null },
             { name: 'Food', icon: '🍜', my_category_id: null },
           ],
@@ -277,8 +277,8 @@ for (const count of [1, 2, 6]) {
     });
 
     test.afterAll(async () => {
-      for (const pool of pools) await admin.from('pools').delete().eq('id', pool);
-      if (sharer) await admin.from('splashes').delete().eq('owner_id', sharer);
+      for (const pool of pools) await admin.from('groups').delete().eq('id', pool);
+      if (sharer) await admin.from('pages').delete().eq('owner_id', sharer);
       if (sharer) await admin.auth.admin.deleteUser(sharer);
     });
 
@@ -489,22 +489,24 @@ for (const count of [1, 2, 6]) {
       await expect(page.locator('[data-draft-card]')).toHaveCount(0);
       const placed = async () => {
         const { data } = await admin
-          .from('splash_placements')
-          .select('pool_id, pool_lane_id, shared, splashes!inner(owner_id)')
+          .from('page_placements')
+          .select('group_id, group_category_id, shared, pages!inner(owner_id)')
           .eq('splashes.owner_id', sharer);
         return (data ?? []).filter((p) => p.shared);
       };
       await expect.poll(async () => (await placed()).length).toBe(on);
       const named = (name: string) => pools[names.indexOf(name)];
-      expect(new Set((await placed()).map((p) => p.pool_id))).toEqual(new Set(turnedOn.map(named)));
+      expect(new Set((await placed()).map((p) => p.group_id))).toEqual(
+        new Set(turnedOn.map(named)),
+      );
       const byHand = count < 6 ? 'test' : 'Family';
       const food = await admin
-        .from('pool_lanes')
+        .from('group_categories')
         .select('id')
-        .eq('pool_id', named(byHand))
+        .eq('group_id', named(byHand))
         .eq('name', 'Food')
         .single();
-      expect((await placed()).find((p) => p.pool_id === named(byHand))?.pool_lane_id).toBe(
+      expect((await placed()).find((p) => p.group_id === named(byHand))?.group_category_id).toBe(
         food.data?.id,
       );
     });

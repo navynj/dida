@@ -9,7 +9,7 @@ import { getRippleResponses } from '@/lib/queries/responses';
  * to words of Ana's note: the words must be the note's, and they are read
  * exactly where the reply is — by Alpha, by Ana — and by nobody who cannot
  * read the reply. Once Ana hides it, Dee reads neither its text nor its
- * words. The production app's add_reply and ripple_replies_in are untouched.
+ * words. The production app's add_reply and note_replies_in are untouched.
  *
  * Needs the local stack; excluded from the CI config like every DB test.
  */
@@ -39,8 +39,8 @@ async function person(name: string): Promise<string> {
 }
 
 async function join(pool: string, who: string): Promise<void> {
-  const invite = await asUser(ana).rpc('create_invite', { p_pool: pool });
-  const joined = await asUser(who).rpc('join_pool', {
+  const invite = await asUser(ana).rpc('create_invite', { p_group: pool });
+  const joined = await asUser(who).rpc('join_group', {
     p_token: invite.data![0].token,
     p_links: [],
     p_include_history: false,
@@ -49,7 +49,7 @@ async function join(pool: string, who: string): Promise<void> {
 }
 
 const quotesFor = async (who: string) =>
-  ((await asUser(who).rpc('ripple_reply_quotes_in', { p_ripples: [ripple] })).data ?? []) as {
+  ((await asUser(who).rpc('note_reply_quotes_in', { p_notes: [ripple] })).data ?? []) as {
     id: string;
     quote: string;
     quote_at: number;
@@ -67,37 +67,38 @@ beforeAll(async () => {
     .select('id')
     .single();
   const made = await asUser(ana)
-    .from('splashes')
-    .insert({ id: record, owner_id: ana, title: 'sea', declared_lane_id: days.data!.id });
+    .from('pages')
+    .insert({ id: record, owner_id: ana, title: 'sea', declared_category_id: days.data!.id });
   expect(made.error).toBeNull();
   ripple = (
     await asUser(ana)
-      .from('ripples')
-      .insert({ author_id: ana, note: NOTE, splash_id: record })
+      .from('notes')
+      .insert({ author_id: ana, body: NOTE, page_id: record })
       .select('id')
       .single()
   ).data!.id;
-  const created = await asUser(ana).rpc('create_pool', {
+  const created = await asUser(ana).rpc('create_group', {
     p_name: 'Alpha',
     p_kind: 'friends',
-    p_lanes: [{ name: 'Days', icon: '☀️', my_category_id: null }],
+    p_categories: [{ name: 'Days', icon: '☀️', my_category_id: null }],
     p_include_history: false,
   });
   expect(created.error).toBeNull();
   alpha = created.data!;
   await join(alpha, ben);
   await join(alpha, dee);
-  const lane = (await asUser(ana).from('pool_lanes').select('id').eq('pool_id', alpha)).data![0].id;
+  const lane = (await asUser(ana).from('group_categories').select('id').eq('group_id', alpha))
+    .data![0].id;
   const placed = await asUser(ana)
-    .from('splash_placements')
-    .insert({ splash_id: record, pool_id: alpha, pool_lane_id: lane });
+    .from('page_placements')
+    .insert({ page_id: record, group_id: alpha, group_category_id: lane });
   expect(placed.error).toBeNull();
 });
 
 afterAll(async () => {
   const admin = asAdmin();
-  await admin.from('splashes').delete().eq('id', record);
-  await admin.from('pools').delete().eq('id', alpha);
+  await admin.from('pages').delete().eq('id', record);
+  await admin.from('groups').delete().eq('id', alpha);
   for (const id of people) await admin.auth.admin.deleteUser(id);
 });
 
@@ -107,10 +108,10 @@ describe('a reply that quotes its note (0077)', () => {
   it('is written with the words it answers', async () => {
     quoted = crypto.randomUUID();
     const { error } = await asUser(ben).rpc('add_quoted_reply', {
-      p_ripple: ripple,
+      p_note: ripple,
       p_body: 'it always turns',
       p_id: quoted,
-      p_pool: alpha,
+      p_group: alpha,
       p_quote: 'the sea turned',
       p_quote_at: 23,
     });
@@ -119,10 +120,10 @@ describe('a reply that quotes its note (0077)', () => {
 
   it('refuses words that are not the note’s', async () => {
     const { error } = await asUser(ben).rpc('add_quoted_reply', {
-      p_ripple: ripple,
+      p_note: ripple,
       p_body: 'never said',
       p_id: crypto.randomUUID(),
-      p_pool: alpha,
+      p_group: alpha,
       p_quote: 'the storm',
       p_quote_at: 0,
     });
@@ -131,10 +132,10 @@ describe('a reply that quotes its note (0077)', () => {
 
   it('refuses a reader who cannot reply', async () => {
     const { error } = await asUser(cal).rpc('add_quoted_reply', {
-      p_ripple: ripple,
+      p_note: ripple,
       p_body: 'outsider',
       p_id: crypto.randomUUID(),
-      p_pool: alpha,
+      p_group: alpha,
       p_quote: 'calm',
       p_quote_at: 12,
     });
@@ -155,7 +156,7 @@ describe('a reply that quotes its note (0077)', () => {
   });
 
   it('leaves the production app’s read as it was', async () => {
-    const { data, error } = await asUser(ben).rpc('ripple_replies_in', { p_ripples: [ripple] });
+    const { data, error } = await asUser(ben).rpc('note_replies_in', { p_notes: [ripple] });
     expect(error).toBeNull();
     expect(data!.map((r) => r.id)).toContain(quoted);
     expect(Object.keys(data![0])).not.toContain('quote');

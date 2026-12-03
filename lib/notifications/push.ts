@@ -18,9 +18,9 @@ export type PushPayload = {
 export type PushRow = {
   id: string;
   type: NotificationType;
-  pool_id: string;
-  splash_id: string;
-  ripple_id: string | null;
+  group_id: string;
+  page_id: string;
+  note_id: string | null;
   reply_id: string | null;
   invited: boolean;
   count: number;
@@ -44,16 +44,16 @@ export function pushPayload(
     // takes the marker out of the address as it lands.
     url: withOpenMarker(
       notificationPath({
-        poolId: row.pool_id,
-        splashId: row.splash_id,
-        rippleId: row.ripple_id,
+        poolId: row.group_id,
+        splashId: row.page_id,
+        rippleId: row.note_id,
         replyId: row.reply_id,
       }),
       row.id,
     ),
     // A pool's reactions replace one another on the lock screen, as they
     // fold into one notification in the list.
-    tag: row.type === 'reaction' ? `reaction:${row.pool_id}` : row.id,
+    tag: row.type === 'reaction' ? `reaction:${row.group_id}` : row.id,
     unread: facts.unread,
   };
 }

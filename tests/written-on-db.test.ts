@@ -26,8 +26,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
   if (!author) return;
-  await asAdmin().from('ripples').delete().eq('author_id', author);
-  await asAdmin().from('splashes').delete().eq('owner_id', author);
+  await asAdmin().from('notes').delete().eq('author_id', author);
+  await asAdmin().from('pages').delete().eq('owner_id', author);
   await asAdmin().auth.admin.deleteUser(author);
 });
 
@@ -35,11 +35,11 @@ describe('written_on (0013)', () => {
   it('is the author’s local date at 23:30 in Vancouver, whatever the client sends', async () => {
     const db = asUser(author);
     const { data: post } = await db
-      .from('splashes')
+      .from('pages')
       .insert({
         owner_id: author,
         title: 'late',
-        declared_lane_id: LANE,
+        declared_category_id: LANE,
         created_at: '2026-10-23T06:30:00.000Z',
         written_on: '1999-01-01',
       })
@@ -52,16 +52,16 @@ describe('written_on (0013)', () => {
     const db = asUser(author);
     // Every ripple belongs to a splash (H24).
     const { data: post } = await db
-      .from('splashes')
-      .insert({ owner_id: author, title: 'zones', declared_lane_id: LANE })
+      .from('pages')
+      .insert({ owner_id: author, title: 'zones', declared_category_id: LANE })
       .select('id')
       .single();
     const { data: first } = await db
-      .from('ripples')
+      .from('notes')
       .insert({
         author_id: author,
-        splash_id: post!.id,
-        note: 'van',
+        page_id: post!.id,
+        body: 'van',
         created_at: '2026-10-23T06:30:00.000Z',
       })
       .select('id, written_on')
@@ -69,23 +69,20 @@ describe('written_on (0013)', () => {
     expect(first!.written_on).toBe('2026-10-22');
 
     await asAdmin().from('profiles').update({ timezone: 'Asia/Seoul' }).eq('id', author);
-    await db
-      .from('ripples')
-      .update({ note: 'edited', written_on: '2030-01-01' })
-      .eq('id', first!.id);
+    await db.from('notes').update({ body: 'edited', written_on: '2030-01-01' }).eq('id', first!.id);
     const { data: again } = await db
-      .from('ripples')
+      .from('notes')
       .select('written_on')
       .eq('id', first!.id)
       .single();
     expect(again!.written_on).toBe('2026-10-22');
 
     const { data: second } = await db
-      .from('ripples')
+      .from('notes')
       .insert({
         author_id: author,
-        splash_id: post!.id,
-        note: 'seoul',
+        page_id: post!.id,
+        body: 'seoul',
         created_at: '2026-10-23T06:30:00.000Z',
       })
       .select('written_on')

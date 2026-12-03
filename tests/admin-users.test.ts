@@ -29,19 +29,19 @@ const ev = (
   item = when,
 ): UserEventRow => ({
   user_id: u,
-  pool_id: pool,
+  group_id: pool,
   kind,
   at: when,
-  splash_id: 's',
+  page_id: 's',
   has_media: false,
   item_key: item,
 });
 const rec = (u: string, isHome: boolean, pools: number, when = at(1)): UserRecordRow => ({
   user_id: u,
-  splash_id: crypto.randomUUID(),
+  page_id: crypto.randomUUID(),
   created_at: when,
   is_home: isHome,
-  pool_count: pools,
+  group_count: pools,
   has_media: false,
 });
 const member = (
@@ -50,7 +50,7 @@ const member = (
   joined: string | null,
   left: string | null = null,
 ): PersonRow => ({
-  pool_id: pool,
+  group_id: pool,
   user_id: u,
   display_name: u,
   invited_at: joined,
@@ -64,7 +64,7 @@ const open = (u: string, when: string): OpenRow => ({
   started_at: when,
   platform: 'ios-pwa',
   kind: 'direct',
-  notification_pool_id: null,
+  notification_group_id: null,
 });
 
 describe('the record split', () => {

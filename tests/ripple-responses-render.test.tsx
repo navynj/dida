@@ -19,23 +19,23 @@ const MINA = 'u-mk';
 function reply(id: string, author: string, at: number, over: Partial<ReplyRow> = {}): ReplyRow {
   return {
     id,
-    ripple_id: 'r1',
+    note_id: 'r1',
     author_id: author,
     body: `words ${id}`,
     created_at: `2026-10-26T10:0${at}:00Z`,
     edited_at: null,
     hidden: false,
     former: false,
-    thread_pool_id: null,
+    thread_group_id: null,
     ...over,
   };
 }
 const reaction = (user: string, emoji: string, at: number): ReactionRow => ({
-  ripple_id: 'r1',
+  note_id: 'r1',
   user_id: user,
   emoji,
   created_at: `2026-10-26T09:0${at}:00Z`,
-  thread_pool_id: null,
+  thread_group_id: null,
 });
 
 function view(

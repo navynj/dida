@@ -44,32 +44,32 @@ test.beforeAll(async () => {
     .select('id')
     .single();
   if (lane.error) throw lane.error;
-  const created = await asUser(id).rpc('create_pool', {
+  const created = await asUser(id).rpc('create_group', {
     p_name: 'Our Pool',
     p_kind: null as unknown as 'friends',
-    p_lanes: [{ name: 'Day', icon: '☀', my_category_id: null }],
+    p_categories: [{ name: 'Day', icon: '☀', my_category_id: null }],
     p_include_history: false,
   });
   if (created.error) throw created.error;
   pool = created.data!;
   page_ = crypto.randomUUID();
-  const splash = await admin.from('splashes').insert({
+  const splash = await admin.from('pages').insert({
     id: page_,
     owner_id: id,
     title: 'A quiet morning',
     declared_start: '2026-11-13',
-    declared_lane_id: lane.data.id,
+    declared_category_id: lane.data.id,
   });
   if (splash.error) throw splash.error;
   await admin
-    .from('ripples')
-    .insert({ author_id: id, note: 'Coffee by the window.', splash_id: page_ });
+    .from('notes')
+    .insert({ author_id: id, body: 'Coffee by the window.', page_id: page_ });
 });
 
 test.afterAll(async () => {
-  if (pool) await admin.from('pools').delete().eq('id', pool);
+  if (pool) await admin.from('groups').delete().eq('id', pool);
   if (me.id) {
-    await admin.from('splashes').delete().eq('owner_id', me.id);
+    await admin.from('pages').delete().eq('owner_id', me.id);
     await admin.auth.admin.deleteUser(me.id);
   }
 });
@@ -135,8 +135,7 @@ test('Audience opens as a popover under Share on a wide screen; Escape gives foc
   await expect
     .poll(
       async () =>
-        (await admin.from('splash_placements').select('pool_id').eq('splash_id', page_)).data
-          ?.length,
+        (await admin.from('page_placements').select('group_id').eq('page_id', page_)).data?.length,
     )
     .toBe(1);
 });

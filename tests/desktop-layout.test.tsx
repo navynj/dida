@@ -53,7 +53,7 @@ const VIEW: PoolView = {
       timeZone: 'UTC',
     },
   ],
-  lanes: [{ id: 'l', pool_id: 'p', name: 'Food', icon: '🍽️', description: null, position: 0 }],
+  lanes: [{ id: 'l', group_id: 'p', name: 'Food', icon: '🍽️', description: null, position: 0 }],
   placements: [],
   splashes: [],
   ripples: [],

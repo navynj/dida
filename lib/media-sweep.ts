@@ -67,7 +67,7 @@ export function photoOf(path: string): string {
 async function namedPaths(db: ServiceClient): Promise<Record<Bucket, Set<string>>> {
   const [ripples, profiles, pools] = await Promise.all([
     allValues(db, (from, to) =>
-      db.from('ripples').select('media').filter('media', 'neq', '{}').order('id').range(from, to),
+      db.from('notes').select('media').filter('media', 'neq', '{}').order('id').range(from, to),
     ),
     allValues(db, (from, to) =>
       db
@@ -79,7 +79,7 @@ async function namedPaths(db: ServiceClient): Promise<Record<Bucket, Set<string>
     ),
     allValues(db, (from, to) =>
       db
-        .from('pools')
+        .from('groups')
         .select('photo_path')
         .not('photo_path', 'is', null)
         .order('id')

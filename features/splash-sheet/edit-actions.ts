@@ -95,28 +95,31 @@ export async function loadSplashEdit(id: string): Promise<SplashEditState> {
   ] = await Promise.all([
     getAuthUser(supabase),
     supabase
-      .from('splashes')
+      .from('pages')
       .select(
-        'owner_id, pool_id, pool_lane_id, own_pool_id, title, icon, description, declared_start, declared_end, declared_lane_id, joint_invite_all, created_by',
+        'owner_id, group_id, group_category_id, own_group_id, title, icon, description, declared_start, declared_end, declared_category_id, joint_invite_all, created_by',
       )
       .eq('id', id)
       .maybeSingle(),
     supabase
-      .from('splash_placements')
-      .select('pool_id, pool_lane_id, shared, invite_all')
-      .eq('splash_id', id),
-    supabase.from('ripples').select('author_id').eq('splash_id', id),
+      .from('page_placements')
+      .select('group_id, group_category_id, shared, invite_all')
+      .eq('page_id', id),
+    supabase.from('notes').select('author_id').eq('page_id', id),
     getJointInvitees(supabase, [id]),
     // RLS: the lanes of pools I am a current member of.
-    supabase.from('pool_lanes').select('id, name, icon, pool_id, position').order('position'),
+    supabase
+      .from('group_categories')
+      .select('id, name, icon, group_id, position')
+      .order('position'),
     getPlacementPicks(supabase, id),
-    supabase.from('home_filing').select('my_lane_id').eq('splash_id', id).maybeSingle(),
+    supabase.from('home_filing').select('my_category_id').eq('page_id', id).maybeSingle(),
     // Someone's record: the pool I wrote my side in, as my Home places it.
     supabase
-      .from('ripples')
-      .select('thread_pool_id, author_id')
-      .eq('splash_id', id)
-      .not('thread_pool_id', 'is', null)
+      .from('notes')
+      .select('thread_group_id, author_id')
+      .eq('page_id', id)
+      .not('thread_group_id', 'is', null)
       .order('created_at'),
   ]);
   if (!user) return { ok: false, message: 'Sign in again to edit this.' };
@@ -125,70 +128,70 @@ export async function loadSplashEdit(id: string): Promise<SplashEditState> {
   const joint = splash.owner_id === null;
   const theirs = !joint && splash.owner_id !== user.id;
   const sidePool = theirs
-    ? ((myThread ?? []).find((r) => r.author_id === user.id)?.thread_pool_id ?? null)
+    ? ((myThread ?? []).find((r) => r.author_id === user.id)?.thread_group_id ?? null)
     : null;
   if (theirs && !sidePool) {
     return { ok: false, message: 'Only its author edits this page.' };
   }
-  const ownPool = splash.pool_id ?? splash.own_pool_id ?? sidePool;
-  const placed = (placements ?? []).find((p) => p.pool_id === splash.own_pool_id);
+  const ownPool = splash.group_id ?? splash.own_group_id ?? sidePool;
+  const placed = (placements ?? []).find((p) => p.group_id === splash.own_group_id);
   // The splash's own days (H24): its ripples take them and carry none.
   const annotation: Annotation | null = splash.declared_start
     ? { date: splash.declared_start, time: null, endDate: splash.declared_end, endTime: null }
     : null;
   // Mine: each pool it is shared to now. A pool's own has none to list.
   const sharedIn =
-    !joint && !splash.own_pool_id
+    !joint && !splash.own_group_id
       ? (placements ?? [])
           .filter((p) => p.shared)
           .map((p) => ({
-            poolId: p.pool_id,
-            poolLaneId: p.pool_lane_id,
-            together: { everyone: p.invite_all, picked: picks[p.pool_id] ?? [] },
+            poolId: p.group_id,
+            poolLaneId: p.group_category_id,
+            together: { everyone: p.invite_all, picked: picks[p.group_id] ?? [] },
           }))
       : [];
   // Where it sits on Home when not in my lanes (H45): its pool's column.
   const homePlacement = theirs
-    ? (placements ?? []).find((p) => p.pool_id === sidePool)
-    : splash.own_pool_id
+    ? (placements ?? []).find((p) => p.group_id === sidePool)
+    : splash.own_group_id
       ? placed
       : undefined;
-  const homePoolId = joint ? splash.pool_id : (homePlacement?.pool_id ?? ownPool);
+  const homePoolId = joint ? splash.group_id : (homePlacement?.group_id ?? ownPool);
   const homeLane = (allLanes ?? []).find(
-    (l) => l.id === (joint ? splash.pool_lane_id : homePlacement?.pool_lane_id),
+    (l) => l.id === (joint ? splash.group_category_id : homePlacement?.group_category_id),
   );
   const home = homePoolId
-    ? await homeFiling(supabase, homePoolId, homeLane ?? null, filing?.my_lane_id ?? null)
+    ? await homeFiling(supabase, homePoolId, homeLane ?? null, filing?.my_category_id ?? null)
     : null;
   return {
     ok: true,
     id,
-    kind: theirs ? 'theirs' : joint ? 'joint' : splash.own_pool_id ? 'own' : 'mine',
+    kind: theirs ? 'theirs' : joint ? 'joint' : splash.own_group_id ? 'own' : 'mine',
     title: splash.title,
     icon: splash.icon,
     description: splash.description,
     declaredStart: splash.declared_start,
     declaredEnd: splash.declared_end,
-    declaredLaneId: splash.declared_lane_id,
+    declaredLaneId: splash.declared_category_id,
     shared: sharedIn.map((p) => p.poolId),
     poolId: ownPool,
     annotation,
     poolLanes: (allLanes ?? [])
-      .filter((l) => ownPool && l.pool_id === ownPool)
+      .filter((l) => ownPool && l.group_id === ownPool)
       .map(({ id: laneId, name, icon }) => ({ id: laneId, name, icon })),
-    poolLaneId: splash.pool_lane_id ?? placed?.pool_lane_id ?? null,
+    poolLaneId: splash.group_category_id ?? placed?.group_category_id ?? null,
     sharedIn,
     ownTogether:
-      splash.own_pool_id && placed
-        ? { everyone: placed.invite_all, picked: picks[splash.own_pool_id] ?? [] }
+      splash.own_group_id && placed
+        ? { everyone: placed.invite_all, picked: picks[splash.own_group_id] ?? [] }
         : null,
-    ownShared: splash.own_pool_id
+    ownShared: splash.own_group_id
       ? (placements ?? [])
           .filter((p) => p.shared)
           .map((p) => ({
-            poolId: p.pool_id,
-            poolLaneId: p.pool_lane_id,
-            together: { everyone: p.invite_all, picked: picks[p.pool_id] ?? [] },
+            poolId: p.group_id,
+            poolLaneId: p.group_category_id,
+            together: { everyone: p.invite_all, picked: picks[p.group_id] ?? [] },
           }))
       : [],
     othersWrote: (writers ?? []).some((w) => w.author_id && w.author_id !== user.id),
@@ -197,9 +200,9 @@ export async function loadSplashEdit(id: string): Promise<SplashEditState> {
     isMaker: joint && splash.created_by === user.id,
     writerIds: [...new Set((writers ?? []).flatMap((w) => (w.author_id ? [w.author_id] : [])))],
     laneNames: Object.fromEntries(
-      (allLanes ?? []).map((l) => [l.id, { name: l.name, icon: l.icon, poolId: l.pool_id }]),
+      (allLanes ?? []).map((l) => [l.id, { name: l.name, icon: l.icon, poolId: l.group_id }]),
     ),
-    home: joint || theirs || splash.own_pool_id ? home : null,
+    home: joint || theirs || splash.own_group_id ? home : null,
   };
 }
 
@@ -211,7 +214,7 @@ async function homeFiling(
   filed: string | null,
 ): Promise<HomeFiling> {
   const { data: pool } = await supabase
-    .from('pools')
+    .from('groups')
     .select('id, name, photo_version')
     .eq('id', poolId)
     .maybeSingle();
@@ -245,11 +248,11 @@ async function convert(
     plan.op === 'none'
       ? { error: null }
       : plan.op === 'move_pool'
-        ? await supabase.rpc('move_pool_splash', { p_splash: id, p_pool_lane: plan.poolLaneId })
-        : await supabase.rpc('set_splash_lane', {
-            p_splash: id,
+        ? await supabase.rpc('move_group_page', { p_page: id, p_group_category: plan.poolLaneId })
+        : await supabase.rpc('set_page_category', {
+            p_page: id,
             // Null keeps no lane; the generated type reads the argument as required.
-            p_my_lane: plan.myLaneId as string,
+            p_my_category: plan.myLaneId as string,
             ...(plan.placeOn ? { p_place_on: plan.placeOn } : {}),
           });
   return error ? refused(error) : null;
@@ -337,7 +340,7 @@ async function saveSplashEditWork(
     if (refusedRange) return { ok: false, message: refusedRange };
     const supabase = await createClient();
     const { error } = await supabase
-      .from('splashes')
+      .from('pages')
       .update({
         title: edit.title,
         icon: edit.icon || null,
@@ -352,14 +355,14 @@ async function saveSplashEditWork(
     if (error) return { ok: false, message: writeRefusal(error) };
     if (edit.jointTogether) {
       const { error: setError } = await supabase.rpc('set_joint_together', {
-        p_splash: edit.id,
+        p_page: edit.id,
         p_users: edit.jointTogether.picked,
         p_everyone: edit.jointTogether.everyone,
       });
       if (setError) return refused(setError);
     } else if (edit.invite.length > 0 || edit.inviteEveryone) {
       const { error: inviteError } = await supabase.rpc('add_joint_invitees', {
-        p_splash: edit.id,
+        p_page: edit.id,
         p_users: edit.invite,
         p_everyone: edit.inviteEveryone,
       });
@@ -389,7 +392,7 @@ async function saveSplashEditWork(
   const supabase = await createClient();
   if (edit.description !== undefined) {
     const { error: describeError } = await supabase
-      .from('splashes')
+      .from('pages')
       .update({ description: edit.description || null })
       .eq('id', edit.id);
     if (describeError) {
@@ -455,9 +458,9 @@ async function movePoolSplash(
   poolLaneId: string | null,
 ): Promise<{ ok: false; message: string } | null> {
   if (!poolLaneId) return null;
-  const { error } = await supabase.rpc('move_pool_splash', {
-    p_splash: id,
-    p_pool_lane: poolLaneId,
+  const { error } = await supabase.rpc('move_group_page', {
+    p_page: id,
+    p_group_category: poolLaneId,
   });
   return error ? { ok: false, message: writeRefusal(error) } : null;
 }
@@ -469,7 +472,7 @@ async function descriptionLanded(
   description: string,
 ): Promise<boolean> {
   const { data, error } = await supabase
-    .from('splashes')
+    .from('pages')
     .select('description')
     .eq('id', id)
     .maybeSingle();
