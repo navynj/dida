@@ -8,9 +8,9 @@
 #
 # Safe to run on an account you are actually using. Row ids derive from your
 # user id, so re-running refreshes the fixture rather than duplicating it, and
-# nothing here touches a record it did not make. Lanes are looked up by the
+# nothing here touches a record it did not make. Categories are looked up by the
 # preset names (H20i); an account still carrying the old preset gets the
-# missing lanes added, never renamed.
+# missing categories added, never renamed.
 #
 #   pnpm seed:me you@example.com
 set -euo pipefail
@@ -50,7 +50,7 @@ begin
 
   today := (now() at time zone tz)::date;
 
-  -- The six-lane preset, added where missing. Existing lanes are left alone.
+  -- The six-category preset, added where missing. Existing categories are left alone.
   for row_spec in
     select * from (values ('Place','📍',0),('Mood','🌤️',1),('Music','🎧',2),('Media','🎬',3),('Food','🍜',4),('Day','🖋',5))
       as v(name, icon, pos)
@@ -67,10 +67,10 @@ begin
   select id into food  from public.my_categories where user_id = me and name = 'Food';
   select id into day   from public.my_categories where user_id = me and name = 'Day';
 
-  -- Two posts (H21a): one with a declared lane and range, one with a declared
-  -- lane whose blocks took another lane too (tags, H21f).
-  whistler := md5(me::text || ':splash-whistler')::uuid;
-  redesign := md5(me::text || ':splash-redesign')::uuid;
+  -- Two posts (H21a): one with a declared category and range, one with a declared
+  -- category whose blocks took another category too (tags, H21f).
+  whistler := md5(me::text || ':page-whistler')::uuid;
+  redesign := md5(me::text || ':page-redesign')::uuid;
 
   insert into public.pages (id, owner_id, title, declared_start, declared_end, declared_category_id, created_at)
   values
@@ -80,7 +80,7 @@ begin
      set title = excluded.title, declared_start = excluded.declared_start,
          declared_end = excluded.declared_end, declared_category_id = excluded.declared_category_id;
 
-  -- Shelves (H21e): last month titled (its lazy row), and a custom one with a lane.
+  -- Shelves (H21e): last month titled (its lazy row), and a custom one with a category.
   trips := md5(me::text || ':session-trips')::uuid;
   last_month := md5(me::text || ':session-last-month')::uuid;
   insert into public.sessions (id, owner_id, kind, title, month, declared_start, category_id)
@@ -91,8 +91,8 @@ begin
 
   -- A post spanning the month boundary (on both shelves, H21e), pinned Whistler on
   -- the Trips shelf, and an untitled one-line post (H21a).
-  weekend := md5(me::text || ':splash-weekend')::uuid;
-  untitled := md5(me::text || ':splash-untitled')::uuid;
+  weekend := md5(me::text || ':page-weekend')::uuid;
+  untitled := md5(me::text || ':page-untitled')::uuid;
   update public.pages set session_id = trips where id = whistler;
   update public.pages set pinned_at = (today - 1) + time '09:00' where id = redesign;
   insert into public.pages (id, owner_id, title, declared_start, declared_end, declared_category_id, session_id, created_at)
@@ -111,7 +111,7 @@ begin
   for row_spec in
     select *
       from (values
-        -- Whistler: placed fragments inside the declared range, in its lane.
+        -- Whistler: placed fragments inside the declared range, in its category.
         ('w1', place, 'sea to sky, fog the whole way up',   40, '11:30'::time, null::time, 40, interval '11 hours 30 minutes', whistler),
         ('w2', place, 'the village at night, empty',        40, '21:15',       null,       40, interval '21 hours 15 minutes', whistler),
         ('w3', place, 'peak chair',                         39, '10:05',       null,       39, interval '10 hours 5 minutes',  whistler),
@@ -138,7 +138,7 @@ begin
         ('wk2', food, 'home a day late and glad of it',   (today - (date_trunc('month', today) + interval '2 days')::date), null, null, 1, interval '20 hours', weekend),
         -- The untitled post's one block.
         ('one', day,  'coffee went cold while I read the whole thing', null, null, null, 0, interval '8 hours 10 minutes', untitled)
-      ) as v(slug, category, note, on_day, at_time, end_time, made, wrote, splash)
+      ) as v(slug, category, note, on_day, at_time, end_time, made, wrote, page)
   loop
     insert into public.notes (id, author_id, category_id, body, occurred_on, occurred_time, ended_at, page_id, created_at)
     values (
@@ -147,7 +147,7 @@ begin
       row_spec.at_time,
       case when row_spec.at_time is null then null
            else (today - row_spec.on_day + coalesce(row_spec.end_time, row_spec.at_time)) at time zone tz end,
-      row_spec.splash,
+      row_spec.page,
       (today - row_spec.made) at time zone tz + row_spec.wrote
     )
     on conflict (id) do update
@@ -165,6 +165,6 @@ begin
   values (md5(me::text || ':locked')::uuid, 'lock')
   on conflict do nothing;
 
-  raise notice 'Seeded % fixture ripples, 4 splashes and 2 sessions for % (timezone %, today %).', seeded, target_email, tz, today;
+  raise notice 'Seeded % fixture notes, 4 pages and 2 sessions for % (timezone %, today %).', seeded, target_email, tz, today;
 end $$;
 SQL

@@ -6,10 +6,12 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * The rebrand's words hold (H78, _docs/GLOSSARY.md): no string the app can
- * render names a retired term. Pool, lane, splash and ripple stay in code —
- * identifiers, tables, routes, keys — so this reads only what can reach a
- * screen: string literals, template text and JSX text, as the TypeScript
- * parser finds them, never comments or names.
+ * render names a retired term. Since 2026-12-03 the code speaks the screen's
+ * words too (group, page, note, category: tables, identifiers, files,
+ * routes), and the old ones are left only in stored data that keeps them:
+ * the storage bucket ids, two device keys, the commit ring's own name. This
+ * reads only what can reach a screen: string literals, template text and JSX
+ * text, as the TypeScript parser finds them, never comments or names.
  *
  * A literal counts as rendered when it holds a space or starts with a capital
  * (a label, a sentence); a lone lower-case word is a key or a table name.
@@ -35,12 +37,7 @@ function retired(raw: string): boolean {
 }
 
 // file:line → why it is not rendered text. Keep each one justified.
-const ALLOWED: Record<string, string> = {
-  'lib/avatars.ts:125': 'a signing kind, named only in a console error',
-  'features/auth/welcome-splash.ts:56': 'a failure report tag, never shown',
-  'features/month-board/board-handles.tsx:229': 'a DOM selector of data attributes',
-  'features/lanes/lane-rows.tsx:120': 'a DOM selector of data attributes',
-};
+const ALLOWED: Record<string, string> = {};
 
 function sourceFiles(dir: string): string[] {
   if (SKIP_DIRS.includes(dir)) return [];
@@ -56,7 +53,6 @@ function sourceFiles(dir: string): string[] {
 
 function looksRendered(raw: string): boolean {
   if (raw.includes('[during]')) return false; // a console prefix
-  if (/\b(text|bg|border|ring|fill|stroke)-pool-\d/.test(raw)) return false; // a class name
   const text = raw.replace(/^[\s'"`}]+|[\s'"`$]+$/g, '').replace(/\$\{$/, '');
   return /\s/.test(text) || (/^[A-Z]/.test(text) && !/^[A-Z_]+$/.test(text));
 }

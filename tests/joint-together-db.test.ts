@@ -15,7 +15,7 @@ const JOINT = '0f430000-0000-0000-0000-0000000000c1';
 let ana: string;
 let ben: string;
 let cal: string;
-let pool: string;
+let group: string;
 
 async function person(name: string): Promise<string> {
   const admin = asAdmin();
@@ -49,17 +49,17 @@ beforeAll(async () => {
     p_include_history: false,
   });
   if (made.error) throw made.error;
-  pool = made.data!;
-  const lane = (await asUser(ana).from('group_categories').select('id').eq('group_id', pool))
+  group = made.data!;
+  const category = (await asUser(ana).from('group_categories').select('id').eq('group_id', group))
     .data![0].id;
-  const token = (await asUser(ana).rpc('create_invite', { p_group: pool })).data![0].token;
+  const token = (await asUser(ana).rpc('create_invite', { p_group: group })).data![0].token;
   for (const who of [ben, cal]) {
     await asUser(who).rpc('join_group', { p_token: token, p_links: [], p_include_history: false });
   }
   const joint = await asUser(ana).rpc('create_together_page', {
     p_id: JOINT,
-    p_group: pool,
-    p_group_category: lane,
+    p_group: group,
+    p_group_category: category,
     p_title: 'Tofino',
     p_icon: '',
     p_declared_start: null as unknown as string,
@@ -74,7 +74,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   const admin = asAdmin();
-  await admin.from('groups').delete().eq('id', pool);
+  await admin.from('groups').delete().eq('id', group);
   for (const id of [ana, ben, cal]) await admin.auth.admin.deleteUser(id);
 });
 
@@ -115,7 +115,7 @@ describe('a joint record’s With, by its maker (0043)', () => {
     expect(await invitees()).toEqual([ana, ben, cal].sort());
   });
 
-  it('refuses someone outside the pool', async () => {
+  it('refuses someone outside the group', async () => {
     const outsider = await person('Dee');
     const set = await asUser(ana).rpc('set_joint_together', {
       p_page: JOINT,

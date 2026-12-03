@@ -22,8 +22,8 @@ const later = Date.now() + 2 * DAY;
 
 let ana: string;
 let bare: string;
-let pool: string;
-let splash: string;
+let group: string;
+let page: string;
 const mine: { bucket: Bucket; path: string }[] = [];
 const scope = (bucket: Bucket, path: string) =>
   mine.some((o) => o.bucket === bucket && o.path === path);
@@ -59,26 +59,31 @@ beforeAll(async () => {
   const admin = asAdmin();
   ana = await person('Ana');
   bare = await person('Bare');
-  const lane = await admin
+  const category = await admin
     .from('my_categories')
     .insert({ user_id: ana, name: 'Walks', icon: '🚶' })
     .select('id')
     .single();
-  if (lane.error) throw lane.error;
+  if (category.error) throw category.error;
   const made = await admin
     .from('pages')
-    .insert({ owner_id: ana, created_by: ana, title: 'Kept', declared_category_id: lane.data.id })
+    .insert({
+      owner_id: ana,
+      created_by: ana,
+      title: 'Kept',
+      declared_category_id: category.data.id,
+    })
     .select('id')
     .single();
   if (made.error) throw made.error;
-  splash = made.data.id;
+  page = made.data.id;
   const created = await admin
     .from('groups')
     .insert({ name: 'Sweep', owner_id: ana })
     .select('id')
     .single();
   if (created.error) throw created.error;
-  pool = created.data.id;
+  group = created.data.id;
 
   // A named photo with both copies; an unnamed one with both copies.
   named = await put('ripple-media', `${ana}/${crypto.randomUUID()}.webp`);
@@ -87,16 +92,14 @@ beforeAll(async () => {
   unnamed = await put('ripple-media', `${ana}/${crypto.randomUUID()}.webp`);
   await put('ripple-media', unnamed.replace('.webp', '.d.webp'));
   await put('ripple-media', unnamed.replace('.webp', '.t.webp'));
-  const ripple = await admin
-    .from('notes')
-    .insert({ author_id: ana, page_id: splash, media: [named] });
-  if (ripple.error) throw ripple.error;
+  const note = await admin.from('notes').insert({ author_id: ana, page_id: page, media: [named] });
+  if (note.error) throw note.error;
 
-  // A face a profile names, and one nobody's profile does; a pool's photo it does not name.
+  // A face a profile names, and one nobody's profile does; a group's photo it does not name.
   await put('avatars', ana);
   await admin.from('profiles').update({ avatar_path: ana, avatar_version: 1 }).eq('id', ana);
   await put('avatars', bare);
-  await put('pool-photos', pool);
+  await put('pool-photos', group);
 });
 
 afterAll(async () => {
@@ -105,8 +108,8 @@ afterAll(async () => {
     const left = mine.filter((o) => o.bucket === bucket).map((o) => o.path);
     if (left.length) await storage.remove(bucket, left);
   }
-  await admin.from('pages').delete().eq('id', splash);
-  await admin.from('groups').delete().eq('id', pool);
+  await admin.from('pages').delete().eq('id', page);
+  await admin.from('groups').delete().eq('id', group);
   for (const id of [ana, bare]) await admin.auth.admin.deleteUser(id);
 });
 
@@ -132,7 +135,7 @@ describe('the media sweep', () => {
     expect(report.buckets['pool-photos'].orphans).toBe(1);
     expect(await exists('ripple-media', unnamed)).toBe(true);
     // Counts only: nothing in the log names a path or a person.
-    expect(sweepSummary(report)).not.toMatch(new RegExp(`${ana}|${bare}|${pool}`));
+    expect(sweepSummary(report)).not.toMatch(new RegExp(`${ana}|${bare}|${group}`));
   });
 
   it('removes the unnamed with their copies, and keeps what a row names', async () => {
@@ -143,7 +146,7 @@ describe('the media sweep', () => {
     expect(await exists('ripple-media', named.replace('.webp', '.d.webp'))).toBe(true);
     expect(await exists('avatars', ana)).toBe(true);
     expect(await exists('avatars', bare)).toBe(false);
-    expect(await exists('pool-photos', pool)).toBe(false);
+    expect(await exists('pool-photos', group)).toBe(false);
   });
 
   it('holds a bucket where most of it looks unnamed: a bad read, not orphans', async () => {

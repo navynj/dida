@@ -6,7 +6,7 @@ export type Person = { name: string; photo: string | null };
 
 /**
  * Everyone whose face the shell may draw: me, and the people RLS lets me
- * read — pool companions, current and former (0010). Photos only for those
+ * read — group companions, current and former (0010). Photos only for those
  * `visible_avatars` allows; the rest are their initials.
  */
 export async function getPeople(supabase: DuringClient): Promise<Record<string, Person>> {

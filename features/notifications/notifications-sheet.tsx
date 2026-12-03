@@ -9,9 +9,9 @@ import { Avatar } from '@/features/people/avatar';
 import { TurnOnNotifications } from '@/features/install/turn-on';
 import { Settings } from 'lucide-react';
 
-import { PoolSheet, SheetTitle } from '@/features/pool/sheet';
-import { useSplashOpening } from '@/features/splash/opening-context';
-import { rememberHeader } from '@/features/splash/splash-opening';
+import { GroupSheet, SheetTitle } from '@/features/group/sheet';
+import { usePageOpening } from '@/features/page/opening-context';
+import { rememberHeader } from '@/features/page/page-opening';
 import { EMPTY } from '@/lib/empty-states';
 import { notificationPath, notificationText } from '@/lib/notifications/model';
 import type { NotificationItem } from '@/lib/queries/notifications';
@@ -44,7 +44,7 @@ export function NotificationsSheet({
   onSettings?: () => void;
 }) {
   const router = useRouter();
-  const openings = useSplashOpening();
+  const openings = usePageOpening();
   const { unread, setUnread } = useNotifications();
   const prefetched = useRef(new Set<string>());
   const [items, setItems] = useState<NotificationItem[] | null>(null);
@@ -57,11 +57,11 @@ export function NotificationsSheet({
         if (!live) return;
         setItems(rows);
         setUnread(rows.filter((n) => !n.read).length);
-        for (const n of rows) if (n.splashId) rememberHeader(notificationPath(n), headerOf(n));
+        for (const n of rows) if (n.pageId) rememberHeader(notificationPath(n), headerOf(n));
         // What the list shows is seen (H86): no diary dot for it after. Its
         // notifications stay unread until tapped or Mark all read.
         rememberSeen(
-          [...new Set(rows.flatMap((n) => (n.splashId ? [n.splashId] : [])))],
+          [...new Set(rows.flatMap((n) => (n.pageId ? [n.pageId] : [])))],
           new Date(),
           true,
         );
@@ -80,7 +80,7 @@ export function NotificationsSheet({
 
   function prefetch(item: NotificationItem): void {
     const path = notificationPath(item);
-    if (!openings || !item.splashId || prefetched.current.has(path.split('#')[0])) return;
+    if (!openings || !item.pageId || prefetched.current.has(path.split('#')[0])) return;
     prefetched.current.add(path.split('#')[0]);
     openings.prefetch(path);
   }
@@ -103,8 +103,8 @@ export function NotificationsSheet({
   function openOne(item: NotificationItem): void {
     if (!item.read) void mark([item.id]);
     onClose();
-    // One about the pool itself (0063) opens the pool, not a record's sheet.
-    if (openings && item.splashId) openings.open(notificationPath(item), headerOf(item));
+    // One about the group itself (0063) opens the group, not a record's sheet.
+    if (openings && item.pageId) openings.open(notificationPath(item), headerOf(item));
     else router.push(notificationPath(item));
     if (item.type === 'new_post' && item.invited) offerInstall();
   }
@@ -112,7 +112,7 @@ export function NotificationsSheet({
   const anyUnread = (items ?? []).some((n) => !n.read);
 
   return (
-    <PoolSheet label="Notifications" onClose={onClose}>
+    <GroupSheet label="Notifications" onClose={onClose}>
       <div className="flex items-baseline justify-between">
         <SheetTitle>Notifications</SheetTitle>
         <span className="flex items-center gap-3">
@@ -132,7 +132,7 @@ export function NotificationsSheet({
               aria-label="Notification settings"
               data-notification-settings-open
               onClick={onSettings}
-              className="text-pool-500 flex h-9 w-9 items-center justify-center"
+              className="flex h-9 w-9 items-center justify-center text-gray-500"
             >
               <Settings aria-hidden size={18} />
             </button>
@@ -140,7 +140,7 @@ export function NotificationsSheet({
         </span>
       </div>
       {message ? (
-        <p role="alert" className="text-pool-500 mb-3 text-sm">
+        <p role="alert" className="mb-3 text-sm text-gray-500">
           {message}
         </p>
       ) : null}
@@ -148,15 +148,15 @@ export function NotificationsSheet({
           (review): the onboarding card's button, and Turn off once on. */}
       <TurnOnNotifications inSheet />
       {items === null ? (
-        <p className="text-pool-500 py-6 text-sm">Loading…</p>
+        <p className="py-6 text-sm text-gray-500">Loading…</p>
       ) : items.length === 0 ? (
-        <p data-notifications-empty className="text-pool-500 py-6 text-sm">
+        <p data-notifications-empty className="py-6 text-sm text-gray-500">
           {EMPTY.notifications}
         </p>
       ) : (
         <ul className="flex flex-col" data-notifications>
           {items.map((item) => (
-            <li key={item.id} className="border-pool-100 border-b last:border-b-0">
+            <li key={item.id} className="border-b border-gray-100 last:border-b-0">
               <button
                 type="button"
                 data-notification={item.id}
@@ -168,13 +168,13 @@ export function NotificationsSheet({
                 <Avatar
                   id={item.actorId}
                   initials={initialsOf(item.actorName)}
-                  className="bg-pool-100 text-pool-500 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-medium"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-medium text-gray-500"
                 />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className={`text-ink text-sm ${item.read ? '' : 'font-semibold'}`}>
                     {notificationText({ ...item })}
                   </span>
-                  <span className="text-pool-500 text-xs">{when(item.createdAt)}</span>
+                  <span className="text-xs text-gray-500">{when(item.createdAt)}</span>
                 </span>
                 {item.read ? null : (
                   <span
@@ -187,16 +187,16 @@ export function NotificationsSheet({
           ))}
         </ul>
       )}
-    </PoolSheet>
+    </GroupSheet>
   );
 }
 
 function headerOf(item: NotificationItem): {
   title: string | null;
   icon: string | null;
-  poolName: string;
+  groupName: string;
 } {
-  return { title: item.title, icon: item.icon, poolName: item.poolName };
+  return { title: item.title, icon: item.icon, groupName: item.groupName };
 }
 
 /** "now", "5m", "3h", "2d", then the date: enough to place it, no more. */

@@ -6,8 +6,8 @@ import { MoreHorizontal } from 'lucide-react';
 
 import { useInputSheet } from '@/features/input-sheet/sheet-provider';
 
-import { splashHref } from '@/features/home/scope';
-import { usePoolEditScope } from '@/features/pool/edit-scope';
+import { pageHref } from '@/features/home/scope';
+import { useGroupEditScope } from '@/features/group/edit-scope';
 
 import type { Card } from './grid';
 
@@ -30,9 +30,9 @@ export function CardMenu({
   onDelete: () => void;
 }) {
   const [menu, setMenu] = useState<'closed' | 'open' | 'delete'>('closed');
-  const { count } = card.splash;
+  const { count } = card.page;
   const { openEdit } = useInputSheet();
-  const pool = usePoolEditScope();
+  const group = useGroupEditScope();
 
   return (
     <div
@@ -45,7 +45,7 @@ export function CardMenu({
         aria-expanded={menu !== 'closed'}
         data-card-menu-button
         onClick={() => setMenu(menu === 'closed' ? 'open' : 'closed')}
-        className="text-pool-500 flex h-8 w-8 items-center justify-center rounded-full"
+        className="flex h-8 w-8 items-center justify-center rounded-full text-gray-500"
       >
         <MoreHorizontal aria-hidden size={18} />
       </button>
@@ -66,13 +66,13 @@ export function CardMenu({
             <li>
               <Link
                 role="menuitem"
-                href={card.href ?? splashHref(card.splash.id)}
+                href={card.href ?? pageHref(card.page.id)}
                 className="block px-4 py-2.5"
               >
                 Open
               </Link>
             </li>
-            {card.editable || (card.fileable && !pool) ? (
+            {card.editable || (card.fileable && !group) ? (
               // The compose sheet in edit mode — for someone's record on my
               // Home, only where it shows there (H45).
               <li>
@@ -82,7 +82,7 @@ export function CardMenu({
                   data-card-edit
                   onClick={() => {
                     setMenu('closed');
-                    openEdit(card.splash.id, pool);
+                    openEdit(card.page.id, group);
                   }}
                   className="w-full px-4 py-2.5 text-left"
                 >

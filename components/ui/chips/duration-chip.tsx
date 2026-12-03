@@ -1,5 +1,5 @@
 /**
- * How long a timed Ripple ran. Only timed Ripples carry one: E2 is explicit
+ * How long a timed Note ran. Only timed Notes carry one: E2 is explicit
  * that a drop makes no duration claim, and giving it a tag here would invent
  * the fake-duration the decision rejected.
  *
@@ -8,7 +8,7 @@
  */
 export function DurationChip({ minutes }: { minutes: number }) {
   return (
-    <span className="bg-pool-100 text-main-400 rounded px-1.5 py-0.5 text-[11px] font-medium tabular-nums">
+    <span className="text-main-400 rounded bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium tabular-nums">
       {formatDuration(minutes)}
     </span>
   );

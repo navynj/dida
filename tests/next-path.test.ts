@@ -6,7 +6,7 @@ import { safeNext } from '@/lib/next-path';
 describe('safeNext', () => {
   it('keeps a relative path, query included', () => {
     expect(safeNext('/join/abc')).toBe('/join/abc');
-    expect(safeNext('/pool/1?view=date')).toBe('/pool/1?view=date');
+    expect(safeNext('/group/1?view=date')).toBe('/group/1?view=date');
   });
 
   it('refuses anything that could leave this origin', () => {

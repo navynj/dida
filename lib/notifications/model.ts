@@ -1,4 +1,4 @@
-import { poolPath, poolSplashPath } from '@/lib/routes';
+import { groupPath, groupPagePath } from '@/lib/routes';
 
 /**
  * Notifications (H32), the parts the browser and the server share: the
@@ -20,7 +20,7 @@ export const VALUES: Record<NotificationType, readonly NotificationValue[]> = {
   reaction: ['on', 'off'],
 };
 
-/** What a pool starts with, read whenever it has no default of its own. */
+/** What a group starts with, read whenever it has no default of its own. */
 export const APP_DEFAULTS: Record<NotificationType, NotificationValue> = {
   new_post: 'invited',
   reply: 'on',
@@ -44,21 +44,21 @@ export function isValue(type: NotificationType, value: string): value is Notific
   return (VALUES[type] as readonly string[]).includes(value);
 }
 
-/** paused ? off : mine ?? the pool's default ?? the app's (H32); `_notification_value` in SQL. */
+/** paused ? off : mine ?? the group's default ?? the app's (H32); `_notification_value` in SQL. */
 export function effectiveValue(
   type: NotificationType,
   {
     paused,
     personal,
-    poolDefault,
+    groupDefault,
   }: {
     paused: boolean;
     personal: NotificationValue | null;
-    poolDefault: NotificationValue | null;
+    groupDefault: NotificationValue | null;
   },
 ): NotificationValue {
   if (paused) return 'off';
-  return personal ?? poolDefault ?? APP_DEFAULTS[type];
+  return personal ?? groupDefault ?? APP_DEFAULTS[type];
 }
 
 export type NotificationFacts = {
@@ -66,7 +66,7 @@ export type NotificationFacts = {
   invited: boolean;
   count: number;
   actorName: string;
-  poolName: string;
+  groupName: string;
   /** The record's title, given only when the person shows titles. */
   title?: string | null;
 };
@@ -77,27 +77,27 @@ export type NotificationFacts = {
  * titles in notifications).
  */
 export function notificationText(facts: NotificationFacts): string {
-  const { actorName, poolName } = facts;
+  const { actorName, groupName } = facts;
   const title = facts.title?.trim() ? `“${facts.title.trim()}”` : null;
   switch (facts.type) {
     case 'owner':
-      return `${actorName} made you the owner of ${poolName}`;
+      return `${actorName} made you the owner of ${groupName}`;
     case 'new_post':
       if (facts.invited) {
         return title
-          ? `${actorName} invited you to add your side to ${title} in ${poolName}`
-          : `${actorName} invited you to add your side in ${poolName}`;
+          ? `${actorName} invited you to add your side to ${title} in ${groupName}`
+          : `${actorName} invited you to add your side in ${groupName}`;
       }
       return title
-        ? `${actorName} posted ${title} in ${poolName}`
-        : `${actorName} posted in ${poolName}`;
+        ? `${actorName} posted ${title} in ${groupName}`
+        : `${actorName} posted in ${groupName}`;
     case 'reply':
       return title
-        ? `${actorName} replied on ${title} in ${poolName}`
-        : `${actorName} replied in ${poolName}`;
+        ? `${actorName} replied on ${title} in ${groupName}`
+        : `${actorName} replied in ${groupName}`;
     case 'reaction': {
       // The count is reactions folded within the hour, not people.
-      const where = title ? `on ${title} in ${poolName}` : `in ${poolName}`;
+      const where = title ? `on ${title} in ${groupName}` : `in ${groupName}`;
       return facts.count > 1
         ? `${facts.count} reactions ${where}, the latest from ${actorName}`
         : `${actorName} reacted ${where}`;
@@ -106,21 +106,21 @@ export function notificationText(facts: NotificationFacts): string {
 }
 
 /**
- * Where a notification opens: the record in the pool it is about, at the
- * reply or the block (H42d). Always the pool's reader: Home's reads only my
- * own records, so another member's opened there as gone, and the pool picks
- * the thread the reply was written in. One about the pool itself (0063)
- * opens the pool.
+ * Where a notification opens: the record in the group it is about, at the
+ * reply or the block (H42d). Always the group's reader: Home's reads only my
+ * own records, so another member's opened there as gone, and the group picks
+ * the thread the reply was written in. One about the group itself (0063)
+ * opens the group.
  */
 export function notificationPath(target: {
-  poolId: string;
-  splashId: string | null;
-  rippleId: string | null;
+  groupId: string;
+  pageId: string | null;
+  noteId: string | null;
   replyId: string | null;
 }): string {
-  if (!target.splashId) return poolPath(target.poolId);
-  const base = poolSplashPath(target.poolId, target.splashId);
+  if (!target.pageId) return groupPath(target.groupId);
+  const base = groupPagePath(target.groupId, target.pageId);
   if (target.replyId) return `${base}#reply-${target.replyId}`;
-  if (target.rippleId) return `${base}#block-${target.rippleId}`;
+  if (target.noteId) return `${base}#block-${target.noteId}`;
   return base;
 }

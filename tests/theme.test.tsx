@@ -18,12 +18,12 @@ vi.mock('@/features/people/actions', () => ({
     saved.push(input);
     return Promise.resolve(outcome.next);
   },
-  setPoolTheme: (poolId: string, color: unknown, mode: unknown) => {
-    saved.push({ pool: poolId, color, mode });
+  setGroupTheme: (groupId: string, color: unknown, mode: unknown) => {
+    saved.push({ group: groupId, color, mode });
     return Promise.resolve(outcome.next);
   },
-  setMyPoolTheme: (poolId: string, color: unknown, mode: unknown) => {
-    saved.push({ mine: poolId, color, mode });
+  setMyGroupTheme: (groupId: string, color: unknown, mode: unknown) => {
+    saved.push({ mine: groupId, color, mode });
     return Promise.resolve(outcome.next);
   },
 }));
@@ -31,7 +31,7 @@ vi.mock('@/features/people/actions', () => ({
 import { ToastProvider } from '@/components/ui/toast';
 import { ThemePicker } from '@/features/people/theme-picker';
 import { PlaceTheme, ThemeProvider } from '@/features/people/theme-provider';
-import { asTheme, PASTEL_INK, THEMES, type PoolColors } from '@/lib/theme';
+import { asTheme, PASTEL_INK, THEMES, type GroupColors } from '@/lib/theme';
 
 afterEach(() => {
   cleanup();
@@ -85,12 +85,12 @@ describe('the twelve colours', () => {
   });
 });
 
-function picker(pool: PoolColors | null = null) {
+function picker(group: GroupColors | null = null) {
   saved.length = 0;
   return render(
     <ThemeProvider initial={{ home: 'blue', mode: 'dark', everywhere: false }}>
       <ToastProvider>
-        {pool ? <PlaceTheme poolId="p-a" colors={pool} /> : null}
+        {group ? <PlaceTheme groupId="p-a" colors={group} /> : null}
         <ThemePicker />
       </ToastProvider>
     </ThemeProvider>,
@@ -124,7 +124,7 @@ describe('the Theme tab on Home (0059)', () => {
     expect(container.querySelector('[role="radiogroup"][aria-label="Mode"]')).not.toBeNull();
   });
 
-  it('wears a tapped colour on Home at once, then offers it for every pool (review)', async () => {
+  it('wears a tapped colour on Home at once, then offers it for every group (review)', async () => {
     const { container } = picker();
     const swatch = (key: string) =>
       container.querySelector<HTMLElement>(
@@ -148,7 +148,7 @@ describe('the Theme tab on Home (0059)', () => {
     await waitFor(() =>
       expect(saved.at(-1)).toEqual({ home: 'mint', mode: 'dark', everywhere: false }),
     );
-    // Only someone who wants it says every pool, for the colour now chosen.
+    // Only someone who wants it says every group, for the colour now chosen.
     fireEvent.click(container.querySelector('[data-theme-everywhere]')!);
     await waitFor(() =>
       expect(saved.at(-1)).toEqual({ home: 'mint', mode: 'dark', everywhere: true }),
@@ -197,49 +197,49 @@ describe('the Theme tab on Home (0059)', () => {
   });
 });
 
-describe('the Theme tab in a pool (0059)', () => {
-  it('sets the pool’s colour for everyone, and mine over it, worn at once', async () => {
-    const { container } = picker({ pool: null, mine: null });
-    // My colour here first; the pool's default folded under its button (review).
+describe('the Theme tab in a group (0059)', () => {
+  it('sets the group’s colour for everyone, and mine over it, worn at once', async () => {
+    const { container } = picker({ group: null, mine: null });
+    // My colour here first; the group's default folded under its button (review).
     await waitFor(() =>
       expect(container.querySelector('[data-theme-colors="mine"]')).not.toBeNull(),
     );
     expect(container.querySelector('[data-theme-colors]')!.getAttribute('data-theme-colors')).toBe(
       'mine',
     );
-    expect(container.querySelector('[data-theme-colors="pool"]')).toBeNull();
-    const row = container.querySelector('[data-theme-pool-open]')!;
+    expect(container.querySelector('[data-theme-colors="group"]')).toBeNull();
+    const row = container.querySelector('[data-theme-group-open]')!;
     expect(row.textContent).toBe('Set default color for this group');
     expect(row.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(row);
     expect(row.getAttribute('aria-expanded')).toBe('true');
     // Its heading and description inside, under the row: the label not said twice.
-    const section = container.querySelector('[data-theme-pool]')!;
+    const section = container.querySelector('[data-theme-group]')!;
     expect(section.textContent).toContain('Group default color');
     expect(section.textContent).toContain('Everyone here sees it');
     fireEvent.click(
-      container.querySelector('[data-theme-colors="pool"] [data-theme-swatch="mint"]')!,
+      container.querySelector('[data-theme-colors="group"] [data-theme-swatch="mint"]')!,
     );
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe('mint'));
     fireEvent.click(
       container.querySelector('[data-theme-colors="mine"] [data-theme-swatch="pink"]')!,
     );
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe('pink'));
-    // Use my color off: mine cleared, the pool's worn again.
+    // Use my color off: mine cleared, the group's worn again.
     const use = () =>
       container.querySelector<HTMLButtonElement>('[data-theme-use-mine] [role="switch"]')!;
     expect(use().getAttribute('aria-checked')).toBe('true');
     fireEvent.click(use());
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe('mint'));
     expect(saved).toEqual([
-      { pool: 'p-a', color: 'mint', mode: null },
+      { group: 'p-a', color: 'mint', mode: null },
       { mine: 'p-a', color: 'pink', mode: 'dark' },
       { mine: 'p-a', color: null, mode: null },
     ]);
   });
 
   it('puts "Use my color" beside the heading, off by default, the swatches muted with none chosen (H43)', async () => {
-    const { container } = picker({ pool: 'mint', mine: null });
+    const { container } = picker({ group: 'mint', mine: null });
     await waitFor(() => expect(container.querySelector('[data-theme-use-mine]')).not.toBeNull());
     const use = container.querySelector<HTMLButtonElement>(
       '[data-theme-use-mine] [role="switch"]',
@@ -254,7 +254,7 @@ describe('the Theme tab in a pool (0059)', () => {
     expect(swatches.hasAttribute('data-muted')).toBe(true);
     expect(swatches.querySelector('[aria-checked="true"]')).toBeNull();
     expect(container.querySelector('[data-theme-clear="mine"]')).toBeNull();
-    expect(container.textContent).not.toContain('Use pool color');
+    expect(container.textContent).not.toContain('Use group color');
     expect(document.documentElement.dataset.theme).toBe('mint');
     // On with none chosen: my Home colour.
     fireEvent.click(use);
@@ -268,7 +268,7 @@ describe('the Theme tab in a pool (0059)', () => {
   });
 
   it('turns the switch on with a swatch tapped while off (H43)', async () => {
-    const { container } = picker({ pool: 'mint', mine: null });
+    const { container } = picker({ group: 'mint', mine: null });
     await waitFor(() => expect(container.querySelector('[data-theme-use-mine]')).not.toBeNull());
     fireEvent.click(
       container.querySelector('[data-theme-colors="mine"] [data-theme-swatch="pink"]')!,
@@ -282,22 +282,22 @@ describe('the Theme tab in a pool (0059)', () => {
     expect(saved).toEqual([{ mine: 'p-a', color: 'pink', mode: 'dark' }]);
   });
 
-  it('shows a set pool default on its folded row, before the chevron; Mode right under my color here (0062)', async () => {
-    const { container } = picker({ pool: 'mint', mine: null });
+  it('shows a set group default on its folded row, before the chevron; Mode right under my color here (0062)', async () => {
+    const { container } = picker({ group: 'mint', mine: null });
     await waitFor(() =>
-      expect(container.querySelector('[data-theme-pool-swatch="mint"]')).not.toBeNull(),
+      expect(container.querySelector('[data-theme-group-swatch="mint"]')).not.toBeNull(),
     );
-    const row = container.querySelector('[data-theme-pool-open]')!;
+    const row = container.querySelector('[data-theme-group-open]')!;
     expect(row.textContent).toBe('Set default color for this group');
-    expect(row.querySelector('[data-theme-pool-swatch="mint"]')!.nextElementSibling!.tagName).toBe(
+    expect(row.querySelector('[data-theme-group-swatch="mint"]')!.nextElementSibling!.tagName).toBe(
       'svg',
     );
-    expect(container.querySelector('[data-theme-colors="pool"]')).toBeNull();
+    expect(container.querySelector('[data-theme-colors="group"]')).toBeNull();
     // Colour and mode are one choice: mine here, its mode, then the default.
     const order = () =>
       [
         ...container.querySelectorAll(
-          '[data-theme-colors], [data-theme-modes], [data-theme-pool-open]',
+          '[data-theme-colors], [data-theme-modes], [data-theme-group-open]',
         ),
       ].map(
         (el) =>
@@ -309,11 +309,11 @@ describe('the Theme tab in a pool (0059)', () => {
     expect(order()).toEqual(['colors:mine', 'modes:mine', 'open']);
     // Unfolded, the default has a mode of its own under its swatches.
     fireEvent.click(row);
-    expect(order()).toEqual(['colors:mine', 'modes:mine', 'open', 'colors:pool', 'modes:pool']);
+    expect(order()).toEqual(['colors:mine', 'modes:mine', 'open', 'colors:group', 'modes:group']);
   });
 
   it('wears the mode chosen with my colour here, and only here (0062)', async () => {
-    const { container } = picker({ pool: 'mint', mine: 'pink', mineMode: null });
+    const { container } = picker({ group: 'mint', mine: 'pink', mineMode: null });
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe('pink'));
     const modes = container.querySelector('[data-theme-modes="mine"]')!;
     // No mode of its own yet: my Home mode, chosen.
@@ -331,12 +331,12 @@ describe('the Theme tab in a pool (0059)', () => {
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe('sky'));
     expect(document.documentElement.dataset.mode).toBe('light');
     expect(saved.at(-1)).toEqual({ mine: 'p-a', color: 'sky', mode: 'light' });
-    // No Home mode control in a pool: the mode here is the one.
+    // No Home mode control in a group: the mode here is the one.
     expect(container.querySelector('[data-theme-modes="home"]')).toBeNull();
   });
 
   it('turns my colour here on with the colour worn now when a mode is tapped while off (0062)', async () => {
-    const { container } = picker({ pool: 'mint', mine: null });
+    const { container } = picker({ group: 'mint', mine: null });
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe('mint'));
     const modes = container.querySelector('[data-theme-modes="mine"]')!;
     expect(modes.hasAttribute('data-muted')).toBe(true);
@@ -351,45 +351,45 @@ describe('the Theme tab in a pool (0059)', () => {
     ).toBe('true');
   });
 
-  it('gives the pool’s default a mode of its own, worn by whoever uses no colour here (0062)', async () => {
-    const { container } = picker({ pool: 'mint', mine: null, poolMode: null });
-    await waitFor(() => expect(container.querySelector('[data-theme-pool-open]')).not.toBeNull());
-    fireEvent.click(container.querySelector('[data-theme-pool-open]')!);
-    const modes = container.querySelector('[data-theme-modes="pool"]')!;
+  it('gives the group’s default a mode of its own, worn by whoever uses no colour here (0062)', async () => {
+    const { container } = picker({ group: 'mint', mine: null, groupMode: null });
+    await waitFor(() => expect(container.querySelector('[data-theme-group-open]')).not.toBeNull());
+    fireEvent.click(container.querySelector('[data-theme-group-open]')!);
+    const modes = container.querySelector('[data-theme-modes="group"]')!;
     // None chosen: each member's own.
     expect(modes.querySelector('[aria-checked="true"]')).toBeNull();
     fireEvent.click(modes.querySelector('[data-theme-mode="light"]')!);
     await waitFor(() => expect(document.documentElement.dataset.mode).toBe('light'));
     expect(document.documentElement.dataset.theme).toBe('mint');
-    expect(saved).toEqual([{ pool: 'p-a', color: 'mint', mode: 'light' }]);
+    expect(saved).toEqual([{ group: 'p-a', color: 'mint', mode: 'light' }]);
     // Cleared, the colour takes its mode with it; nothing left to choose a mode for.
-    fireEvent.click(container.querySelector('[data-theme-clear="pool"]')!);
+    fireEvent.click(container.querySelector('[data-theme-clear="group"]')!);
     await waitFor(() => expect(document.documentElement.dataset.mode).toBe('dark'));
-    expect(saved.at(-1)).toEqual({ pool: 'p-a', color: null, mode: null });
-    const after = container.querySelector('[data-theme-modes="pool"]')!;
+    expect(saved.at(-1)).toEqual({ group: 'p-a', color: null, mode: null });
+    const after = container.querySelector('[data-theme-modes="group"]')!;
     expect(after.querySelector('[aria-checked="true"]')).toBeNull();
     expect(after.querySelector<HTMLButtonElement>('[data-theme-mode="light"]')!.disabled).toBe(
       true,
     );
   });
 
-  it('folds the pool default again from the same row', async () => {
-    const { container } = picker({ pool: 'mint', mine: null });
-    await waitFor(() => expect(container.querySelector('[data-theme-pool-open]')).not.toBeNull());
-    const row = container.querySelector('[data-theme-pool-open]')!;
+  it('folds the group default again from the same row', async () => {
+    const { container } = picker({ group: 'mint', mine: null });
+    await waitFor(() => expect(container.querySelector('[data-theme-group-open]')).not.toBeNull());
+    const row = container.querySelector('[data-theme-group-open]')!;
     fireEvent.click(row);
-    expect(container.querySelector('[data-theme-colors="pool"]')).not.toBeNull();
+    expect(container.querySelector('[data-theme-colors="group"]')).not.toBeNull();
     fireEvent.click(row);
-    expect(container.querySelector('[data-theme-colors="pool"]')).toBeNull();
+    expect(container.querySelector('[data-theme-colors="group"]')).toBeNull();
   });
 
-  it('offers None as the pool default’s last swatch, ringed like the rest when chosen', async () => {
-    const { container } = picker({ pool: 'mint', mine: null });
-    await waitFor(() => expect(container.querySelector('[data-theme-pool-open]')).not.toBeNull());
-    fireEvent.click(container.querySelector('[data-theme-pool-open]')!);
-    const grid = container.querySelector('[data-theme-colors="pool"]')!;
+  it('offers None as the group default’s last swatch, ringed like the rest when chosen', async () => {
+    const { container } = picker({ group: 'mint', mine: null });
+    await waitFor(() => expect(container.querySelector('[data-theme-group-open]')).not.toBeNull());
+    fireEvent.click(container.querySelector('[data-theme-group-open]')!);
+    const grid = container.querySelector('[data-theme-colors="group"]')!;
     const none = grid.lastElementChild as HTMLButtonElement;
-    expect(none.getAttribute('data-theme-clear')).toBe('pool');
+    expect(none.getAttribute('data-theme-clear')).toBe('group');
     expect(none.getAttribute('aria-label')).toBe('None');
     expect(none.getAttribute('title')).toBe('None');
     expect(none.textContent).toBe('');
@@ -397,6 +397,6 @@ describe('the Theme tab in a pool (0059)', () => {
     fireEvent.click(none);
     await waitFor(() => expect(none.getAttribute('aria-checked')).toBe('true'));
     expect(none.className).toContain('ring-ink');
-    expect(saved).toEqual([{ pool: 'p-a', color: null, mode: null }]);
+    expect(saved).toEqual([{ group: 'p-a', color: null, mode: null }]);
   });
 });

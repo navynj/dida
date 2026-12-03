@@ -8,13 +8,10 @@ import { quotable, type Quote } from './quotes';
 /** Room between the selected words and the Reply chip under them. */
 const GAP_PX = 8;
 
-type Selected = { rippleId: string; quote: Quote; x: number; y: number };
+type Selected = { noteId: string; quote: Quote; x: number; y: number };
 
 /** The words selected inside one note on this page, and where they sit on screen. */
-function readSelection(
-  root: HTMLElement,
-  canQuote: (rippleId: string) => boolean,
-): Selected | null {
+function readSelection(root: HTMLElement, canQuote: (noteId: string) => boolean): Selected | null {
   const selection = window.getSelection();
   if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null;
   const range = selection.getRangeAt(0);
@@ -25,8 +22,8 @@ function readSelection(
   const body = bodyOf(range.startContainer);
   // One note's words only: a selection across two blocks quotes neither.
   if (!body || body !== bodyOf(range.endContainer) || !root.contains(body)) return null;
-  const rippleId = body.dataset.blockBody;
-  if (!rippleId || !canQuote(rippleId)) return null;
+  const noteId = body.dataset.blockBody;
+  if (!noteId || !canQuote(noteId)) return null;
   const before = document.createRange();
   before.selectNodeContents(body);
   before.setEnd(range.startContainer, range.startOffset);
@@ -34,7 +31,7 @@ function readSelection(
   const quote = quotable(body.textContent ?? '', start, start + range.toString().length);
   if (!quote) return null;
   const rect = range.getBoundingClientRect();
-  return { rippleId, quote, x: rect.left + rect.width / 2, y: rect.bottom + GAP_PX };
+  return { noteId, quote, x: rect.left + rect.width / 2, y: rect.bottom + GAP_PX };
 }
 
 /**
@@ -49,8 +46,8 @@ export function QuoteSelect({
 }: {
   /** The page the notes are on: a selection elsewhere is not this page's. */
   root: HTMLElement | null;
-  canQuote: (rippleId: string) => boolean;
-  onQuote: (rippleId: string, quote: Quote) => void;
+  canQuote: (noteId: string) => boolean;
+  onQuote: (noteId: string, quote: Quote) => void;
 }) {
   const [selected, setSelected] = useState<Selected | null>(null);
   useEffect(() => {
@@ -81,7 +78,7 @@ export function QuoteSelect({
       onPointerDown={(event) => event.preventDefault()}
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => {
-        onQuote(selected.rippleId, selected.quote);
+        onQuote(selected.noteId, selected.quote);
         window.getSelection()?.removeAllRanges();
         setSelected(null);
       }}

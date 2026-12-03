@@ -21,17 +21,17 @@ function refused(message: string | undefined): ActionOutcome {
   return { ok: false, message: message ?? 'That could not be saved.' };
 }
 
-/** The board and every page that shows a ripple re-read. */
+/** The board and every page that shows a note re-read. */
 function revalidate(): void {
   revalidatePath('/', 'layout');
 }
 
-// The pool it is left in (0053): the pool shown, or none for the owner on Home.
-const Pool = z.uuid().nullable().default(null);
+// The group it is left in (0053): the group shown, or none for the owner on Home.
+const Group = z.uuid().nullable().default(null);
 
 const Reaction = z.object({
-  rippleId: z.uuid(),
-  poolId: Pool,
+  noteId: z.uuid(),
+  groupId: Group,
   emoji: z.string().refine(isOneEmoji, 'One emoji.'),
   on: z.boolean(),
 });
@@ -41,7 +41,7 @@ export async function setReaction(input: z.input<typeof Reaction>): Promise<Acti
   pushAfter();
   const parsed = Reaction.safeParse(input);
   if (!parsed.success) return refused('That is not one emoji.');
-  const { rippleId, emoji, on, poolId } = parsed.data;
+  const { noteId, emoji, on, groupId } = parsed.data;
   const supabase = await createClient();
   const user = await getAuthUser(supabase);
   if (!user) return refused('Sign in again.');
@@ -49,13 +49,13 @@ export async function setReaction(input: z.input<typeof Reaction>): Promise<Acti
     ? await supabase
         .from('note_reactions')
         .upsert(
-          { note_id: rippleId, user_id: user.id, emoji, thread_group_id: poolId },
+          { note_id: noteId, user_id: user.id, emoji, thread_group_id: groupId },
           { onConflict: 'note_id,user_id,emoji', ignoreDuplicates: true },
         )
     : await supabase
         .from('note_reactions')
         .delete()
-        .match({ note_id: rippleId, user_id: user.id, emoji });
+        .match({ note_id: noteId, user_id: user.id, emoji });
   if (error)
     return refused(error.code === '42501' ? 'You can’t react to this note.' : error.message);
   revalidate();
@@ -72,9 +72,9 @@ const QuoteInput = z
 
 const NewReply = z.object({
   id: z.uuid(),
-  rippleId: z.uuid(),
+  noteId: z.uuid(),
   body: Body,
-  poolId: Pool,
+  groupId: Group,
   quote: QuoteInput,
 });
 
@@ -87,18 +87,18 @@ export async function addReply(input: z.input<typeof NewReply>): Promise<ActionO
   const { quote } = parsed.data;
   const { error } = quote
     ? await supabase.rpc('add_quoted_reply', {
-        p_note: parsed.data.rippleId,
+        p_note: parsed.data.noteId,
         p_body: parsed.data.body,
         p_id: parsed.data.id,
-        p_group: parsed.data.poolId as string,
+        p_group: parsed.data.groupId as string,
         p_quote: quote.text,
         p_quote_at: quote.at,
       })
     : await supabase.rpc('add_reply', {
-        p_note: parsed.data.rippleId,
+        p_note: parsed.data.noteId,
         p_body: parsed.data.body,
         p_id: parsed.data.id,
-        p_group: parsed.data.poolId as string,
+        p_group: parsed.data.groupId as string,
       });
   if (error) return refused(error.message);
   revalidate();
@@ -130,7 +130,7 @@ export async function deleteReply(id: string): Promise<ActionOutcome> {
   return { ok: true };
 }
 
-/** The ripple's author hides a reply on it, or shows it again. */
+/** The note's author hides a reply on it, or shows it again. */
 export async function hideReply(id: string, hidden: boolean): Promise<ActionOutcome> {
   if (!z.uuid().safeParse(id).success) return refused(undefined);
   const supabase = await createClient();

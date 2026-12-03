@@ -4,12 +4,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { PeopleProvider } from '@/features/people/people-provider';
 import { CardResponses } from '@/features/responses/card-responses';
-import type { RippleResponsesValue } from '@/features/responses/model';
+import type { NoteResponsesValue } from '@/features/responses/model';
 
 afterEach(cleanup);
 
 const ME = 'u-me';
-const VALUE: RippleResponsesValue = {
+const VALUE: NoteResponsesValue = {
   reactions: [
     {
       note_id: 'r1',
@@ -34,25 +34,25 @@ const VALUE: RippleResponsesValue = {
   ],
 };
 
-const card = (labels?: { owner: string; pools: Record<string, string> }) =>
+const card = (labels?: { owner: string; groups: Record<string, string> }) =>
   render(
     <PeopleProvider me={ME} people={{}}>
       <CardResponses
-        rippleId="r1"
+        noteId="r1"
         value={VALUE}
         canReact
-        href="/splash/s1"
+        href="/page/s1"
         onReact={() => {}}
         labels={labels}
       />
     </PeopleProvider>,
   );
 
-describe('the owner’s Home card labels each thread with its pool (0053)', () => {
-  it('says where each reaction group and reply came from; I react in my own, from no pool', () => {
+describe('the owner’s Home card labels each thread with its group (0053)', () => {
+  it('says where each reaction group and reply came from; I react in my own, from no group', () => {
     const { container } = card({
       owner: ME,
-      pools: { 'p-church': 'Church', 'p-book': 'Book club' },
+      groups: { 'p-church': 'Church', 'p-book': 'Book club' },
     });
     const labels = [...container.querySelectorAll('[data-card-thread-label]')].map(
       (l) => l.textContent,

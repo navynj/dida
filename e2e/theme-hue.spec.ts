@@ -2,7 +2,7 @@ import { config } from 'dotenv';
 import { expect, test, type Page } from '@playwright/test';
 
 import { asAdmin } from '../tests/as-user';
-import { splashPath } from '@/lib/routes';
+import { pagePath } from '@/lib/routes';
 
 import { isLavender } from './lavender';
 
@@ -19,7 +19,7 @@ config({ path: '.env.local', quiet: true });
  */
 const admin = asAdmin();
 let me = '';
-const splashes: string[] = [];
+const pages: string[] = [];
 let cookie = '';
 
 test.beforeAll(async () => {
@@ -30,12 +30,12 @@ test.beforeAll(async () => {
   await admin
     .from('profiles')
     .insert({ id: me, display_name: 'Ink', timezone: 'America/Vancouver' });
-  const lane = await admin
+  const category = await admin
     .from('my_categories')
     .insert({ user_id: me, name: 'Day', icon: '🌊' })
     .select('id')
     .single();
-  if (lane.error) throw lane.error;
+  if (category.error) throw category.error;
   await admin
     .from('my_theme_settings')
     .upsert({ user_id: me, home_color: 'black', mode: 'light', apply_everywhere: false });
@@ -50,13 +50,13 @@ test.beforeAll(async () => {
         owner_id: me,
         created_by: me,
         title,
-        declared_category_id: lane.data.id,
+        declared_category_id: category.data.id,
         declared_start: day,
       })
       .select('id')
       .single();
     if (post.error) throw post.error;
-    splashes.push(post.data.id);
+    pages.push(post.data.id);
     const note = await admin
       .from('notes')
       .insert({ author_id: me, body: `A note on ${title}`, page_id: post.data.id });
@@ -83,7 +83,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   if (me) await admin.from('notes').delete().eq('author_id', me);
-  for (const id of splashes) await admin.from('pages').delete().eq('id', id);
+  for (const id of pages) await admin.from('pages').delete().eq('id', id);
   if (me) await admin.auth.admin.deleteUser(me);
 });
 
@@ -137,15 +137,15 @@ test('Black + Light: the card stack and a page panel draw no blue', async ({
   await expect(page.locator('[data-diving-board]')).toBeVisible({ timeout: 60_000 });
   expect(await blueIn(page, '[data-diving-board]')).toEqual([]);
 
-  await page.goto(splashPath(splashes[1]));
-  await expect(page.locator('[data-splash-page]')).toBeVisible({ timeout: 60_000 });
-  expect(await blueIn(page, '[data-splash-modal], [data-splash-page]')).toEqual([]);
+  await page.goto(pagePath(pages[1]));
+  await expect(page.locator('[data-page-view]')).toBeVisible({ timeout: 60_000 });
+  expect(await blueIn(page, '[data-page-modal], [data-page-view]')).toEqual([]);
 });
 
 test('signed out, sign-in draws no blue but Google’s own logo (H78)', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'one width is enough');
   await page.goto('/sign-in');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'black');
-  await expect(page.locator('[data-pool-block]')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('[data-group-block]')).toBeVisible({ timeout: 60_000 });
   expect(await blueIn(page, 'main')).toEqual([]);
 });

@@ -13,7 +13,7 @@ import { QuietAffordance } from './annotation-control';
 import { discardMediaUploads, requestMediaUploads } from './upload-actions';
 
 /**
- * Photos on a Ripple. Each is made ready on the phone first (lib/compress-
+ * Photos on a Note. Each is made ready on the phone first (lib/compress-
  * image: at most 1600px, WebP, no metadata, a 1024px display copy and a
  * 400px thumbnail), then
  * sent with a PUT to URLs the server issued for a path it minted in my own
@@ -270,13 +270,13 @@ export function MediaPreviews({
           {paths.map((path) => (
             <li
               key={path}
-              className="bg-pool-100 relative h-16 w-16 shrink-0 overflow-hidden rounded-lg"
+              className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-gray-100"
             >
               {previews[path] ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={previews[path]} alt="" className="h-full w-full object-contain" />
               ) : (
-                <span className="text-pool-500 block truncate px-1 pt-5 text-center text-[10px]">
+                <span className="block truncate px-1 pt-5 text-center text-[10px] text-gray-500">
                   {path.split('/').pop()}
                 </span>
               )}

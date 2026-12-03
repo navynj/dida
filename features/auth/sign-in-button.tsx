@@ -45,7 +45,7 @@ export function SignInButton({ next = null }: { next?: string | null }) {
     <div className="flex w-full flex-col items-center gap-4">
       {/* Google's own button, Neutral theme (its sign-in branding guidelines):
           #F2F2F2 with no border, #1F1F1F words, the unmodified G at the left.
-          Its colours are Google's, not ours. The pill matches the pool block's
+          Its colours are Google's, not ours. The pill matches the group block's
           corners on the sign-in screen. */}
       <button
         type="button"
@@ -59,7 +59,7 @@ export function SignInButton({ next = null }: { next?: string | null }) {
       </button>
 
       {failure ? (
-        <p role="alert" className="text-pool-500 max-w-sm text-sm">
+        <p role="alert" className="max-w-sm text-sm text-gray-500">
           {failure}
         </p>
       ) : null}

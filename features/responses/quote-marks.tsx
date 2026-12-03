@@ -18,9 +18,9 @@ export function markOf(replyId: string): HTMLElement | null {
  * A "from" tapped (H83): the words it answers brought into view and lit a
  * moment. Words edited out of the note since: the block itself, instead.
  */
-export function goToQuote(replyId: string, rippleId: string): void {
+export function goToQuote(replyId: string, noteId: string): void {
   const mark = markOf(replyId);
-  const target = mark ?? document.getElementById(`block-${rippleId}`);
+  const target = mark ?? document.getElementById(`block-${noteId}`);
   const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   target?.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
   if (!mark) return;
@@ -34,21 +34,21 @@ export function goToQuote(replyId: string, rippleId: string): void {
  */
 export function QuoteFrom({
   replyId,
-  rippleId,
+  noteId,
   quote,
 }: {
   replyId: string;
-  rippleId: string;
+  noteId: string;
   quote: string;
 }) {
   return (
     <button
       type="button"
       data-quote-from={replyId}
-      onClick={() => goToQuote(replyId, rippleId)}
+      onClick={() => goToQuote(replyId, noteId)}
       className="quote-from flex max-w-full min-w-0 items-baseline gap-1 self-start py-0.5 pl-2 text-left text-xs"
     >
-      <span className="text-pool-500 shrink-0">from</span>
+      <span className="shrink-0 text-gray-500">from</span>
       <span className="text-ink min-w-0 truncate">“{quoteLine(quote)}”</span>
     </button>
   );

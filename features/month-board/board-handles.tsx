@@ -75,7 +75,7 @@ export type FrameUnits = {
   column: number;
   /** Y: line heights of this many pixels. */
   line: number;
-  /** A sticker's size is in these pixels (the board's line), a photo's in the lane's. */
+  /** A sticker's size is in these pixels (the board's line), a photo's in the category's. */
   sizeUnit: number;
   /** The part's size in pixels, a corner's pull starts from (read once, as the finger goes down). */
   sizePx: number;
@@ -226,7 +226,7 @@ export function partAt(target: EventTarget | null): BoardPart {
 
 /** The board's CSS scale where this element sits: its unturned room's drawn width over its own. */
 function scaleAt(el: Element | null): number {
-  const room = el?.closest<HTMLElement>('[data-board-canvas], [data-lane-pieces]');
+  const room = el?.closest<HTMLElement>('[data-board-canvas], [data-category-pieces]');
   if (!room || room.offsetWidth === 0) return 1;
   const drawn = room.getBoundingClientRect().width / room.offsetWidth;
   return Number.isFinite(drawn) && drawn > 0 ? drawn : 1;
@@ -696,7 +696,7 @@ export function EditToolbar({
         aria-label="Part"
         className="no-scrollbar border-ink/10 flex min-w-0 items-end overflow-x-auto border-b"
       >
-        <PartChips parts={parts} editing={editing} tall={phone} muted="text-pool-500" tabs />
+        <PartChips parts={parts} editing={editing} tall={phone} muted="text-gray-500" tabs />
       </div>
     ) : null;
   const stepper =
@@ -767,7 +767,7 @@ export function EditToolbar({
       <span
         aria-hidden
         className={`flex h-4 w-7 items-center rounded-full p-0.5 ${
-          iconInline.on ? 'bg-ink justify-end' : 'bg-pool-200 justify-start'
+          iconInline.on ? 'bg-ink justify-end' : 'justify-start bg-gray-200'
         }`}
       >
         <span className="h-3 w-3 rounded-full bg-white" />
@@ -844,7 +844,7 @@ export function EditToolbar({
           <span
             role="status"
             data-edit-status={editing.status}
-            className="text-pool-500 pr-1 pl-2 text-[10px]"
+            className="pr-1 pl-2 text-[10px] text-gray-500"
           >
             {editing.status === 'saving' ? 'Saving…' : 'Saved'}
           </span>

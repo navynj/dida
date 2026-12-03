@@ -10,11 +10,11 @@ import { WELCOME } from './welcome';
 
 /**
  * Get notified (review), once: a small popup on the first screen after
- * joining or opening a pool, and on Home after a first sign-in with no
- * pools — one button that does what this device needs, nothing to set.
+ * joining or opening a group, and on Home after a first sign-in with no
+ * groups — one button that does what this device needs, nothing to set.
  * Yoonji, in the session: "onboarding is too complex: just a popup with
  * one Turn on notifications button; no full onboarding, the defaults
- * apply." What arrives is each pool's default (H32), changed later in its
+ * apply." What arrives is each group's default (H32), changed later in its
  * settings; the bell's sheet offers the same button whenever they are off.
  * Not now closes it and takes the flag off the URL.
  *
@@ -65,7 +65,7 @@ export function NotifyCard() {
       >
         <div className="flex flex-col gap-1">
           <h2 className="text-main-900 text-lg font-semibold">Get notified</h2>
-          <p className="text-pool-500 text-sm">
+          <p className="text-sm text-gray-500">
             Hear when someone invites you to add your side, or replies to you.
           </p>
         </div>
@@ -74,7 +74,7 @@ export function NotifyCard() {
           type="button"
           data-notify-not-now
           onClick={close}
-          className="text-pool-500 self-center text-sm"
+          className="self-center text-sm text-gray-500"
         >
           Not now
         </button>

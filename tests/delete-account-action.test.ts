@@ -92,7 +92,13 @@ beforeEach(() => {
   calls.length = 0;
   state.signedInAt = now() - 60;
   state.rpc = {
-    data: { deleted: true, counts: { profiles: 1 }, handed: [], torn: [], pool_photos: ['p-solo'] },
+    data: {
+      deleted: true,
+      counts: { profiles: 1 },
+      handed: [],
+      torn: [],
+      group_photos: ['p-solo'],
+    },
     error: null,
   };
   state.listed = ['a.webp', 'b.jpg'];
@@ -124,7 +130,7 @@ describe('deleteMyAccount', () => {
     expect(calls).toEqual([]);
   });
 
-  it('deletes the rows, then my photos, avatar and deleted pools’ photos, then the auth user', async () => {
+  it('deletes the rows, then my photos, avatar and deleted groups’ photos, then the auth user', async () => {
     expect(await deleteMyAccount(' Delete ')).toEqual({ ok: true });
     expect(calls).toEqual([
       'rpc:delete_my_account',

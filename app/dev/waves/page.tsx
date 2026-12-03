@@ -29,7 +29,7 @@ export default function WavesFixturePage() {
   return (
     <main className="mx-auto max-w-4xl px-6 py-10">
       <h1 className="text-main-900 text-2xl font-semibold">Wave grammar</h1>
-      <p className="text-pool-500 mt-1 text-sm">
+      <p className="mt-1 text-sm text-gray-500">
         Compare against <code>_docs/mockups/Home - Daily.png</code> and{' '}
         <code>Home - Lanes.png</code>. Nothing here touches the database.
       </p>
@@ -38,14 +38,14 @@ export default function WavesFixturePage() {
         title="State"
         hint="One tone for every wave. Vitality is state, not color: past sinks through the section background, never by draining the wave."
       >
-        <div className="border-pool-200 flex flex-wrap gap-12 border-t pt-6">
+        <div className="flex flex-wrap gap-12 border-t border-gray-200 pt-6">
           {STATES.map((state) => (
             <figure key={state} className="flex w-40 flex-col items-center gap-4">
               <WaveLine state={state} />
               <WaveBundle durationMinutes={120} state={state} emoji="🔍" />
               <figcaption className="text-center">
                 <span className="text-ink text-sm font-medium">{state}</span>
-                <span className="text-pool-500 block text-xs">{STATE_HINT[state]}</span>
+                <span className="block text-xs text-gray-500">{STATE_HINT[state]}</span>
               </figcaption>
             </figure>
           ))}
@@ -56,11 +56,11 @@ export default function WavesFixturePage() {
         title="Line count by duration"
         hint="Constant gap, only the count varies. Log-scaled and capped at 10, so 8h and 24h read alike."
       >
-        <div className="border-pool-200 flex flex-wrap items-start gap-10 border-t pt-6">
+        <div className="flex flex-wrap items-start gap-10 border-t border-gray-200 pt-6">
           {DURATIONS.map((minutes) => (
             <figure key={minutes} className="flex w-20 flex-col items-center gap-3">
               <WaveBundle durationMinutes={minutes} />
-              <figcaption className="text-pool-500 text-center text-xs">
+              <figcaption className="text-center text-xs text-gray-500">
                 {formatDuration(minutes)} · {bundleLineCount(minutes)}
               </figcaption>
             </figure>
@@ -69,7 +69,7 @@ export default function WavesFixturePage() {
       </Section>
 
       <Section title="Seed rows" hint="The fixtures every later session renders against.">
-        <ul className="divide-pool-200 border-pool-200 divide-y border-t">
+        <ul className="divide-y divide-gray-200 border-t border-gray-200">
           {SEED_ROWS.map((row) => (
             <li key={row.label} className="flex items-start gap-6 py-5">
               {/* Every row centres its wave in the same column, so drops and
@@ -94,7 +94,7 @@ export default function WavesFixturePage() {
                 )}
               </div>
               <div className="min-w-0">
-                <p className="text-pool-500 text-xs">{row.label}</p>
+                <p className="text-xs text-gray-500">{row.label}</p>
                 <p className="text-ink">{row.note}</p>
                 {row.tag ? <Tag>{row.tag}</Tag> : null}
               </div>
@@ -104,33 +104,33 @@ export default function WavesFixturePage() {
       </Section>
 
       <Section
-        title="Ripple"
+        title="Note"
         hint="Concentric rings spreading from a commit, staggered so they read as one disturbance travelling outward."
       >
-        <div className="border-pool-200 flex flex-wrap items-end gap-16 border-t pt-8">
-          <Ripple caption="commit — full strength">
+        <div className="flex flex-wrap items-end gap-16 border-t border-gray-200 pt-8">
+          <Note caption="commit — full strength">
             <CommitRing>
-              <span className="bg-pool-100 text-main-900 flex h-8 w-8 items-center justify-center rounded-full text-lg">
+              <span className="text-main-900 flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-lg">
                 +
               </span>
             </CommitRing>
-          </Ripple>
+          </Note>
 
-          <Ripple caption="Add ripple slot — rings and glyph fade, the disc stays solid">
+          <Note caption="Add note slot — rings and glyph fade, the disc stays solid">
             <CommitRing ringOpacity={0.35}>
-              <span className="bg-pool-100 text-main-900 flex h-8 w-8 items-center justify-center rounded-full text-lg">
+              <span className="text-main-900 flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-lg">
                 <span style={{ opacity: 0.35 }}>+</span>
               </span>
             </CommitRing>
-          </Ripple>
+          </Note>
 
-          <Ripple caption="friend, live">
+          <Note caption="friend, live">
             <CommitRing size={92} contentSize={48} rings={4}>
-              <span className="bg-pool-100 text-pool-500 flex h-12 w-12 items-center justify-center rounded-full text-sm">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-sm text-gray-500">
                 YL
               </span>
             </CommitRing>
-          </Ripple>
+          </Note>
         </div>
       </Section>
     </main>
@@ -149,17 +149,17 @@ function Section({
   return (
     <section className="mt-12">
       <h2 className="text-ink text-lg font-semibold">{title}</h2>
-      <p className="text-pool-500 mb-4 text-sm">{hint}</p>
+      <p className="mb-4 text-sm text-gray-500">{hint}</p>
       {children}
     </section>
   );
 }
 
-function Ripple({ caption, children }: { caption: string; children: React.ReactNode }) {
+function Note({ caption, children }: { caption: string; children: React.ReactNode }) {
   return (
     <figure className="flex flex-col items-center gap-3">
       {children}
-      <figcaption className="text-pool-500 max-w-32 text-center text-xs">{caption}</figcaption>
+      <figcaption className="max-w-32 text-center text-xs text-gray-500">{caption}</figcaption>
     </figure>
   );
 }
@@ -168,7 +168,7 @@ function Badge({ emoji }: { emoji: string }) {
   return (
     <span
       aria-hidden
-      className="bg-pool-100 mb-1 flex h-7 w-7 items-center justify-center rounded-full text-sm"
+      className="mb-1 flex h-7 w-7 items-center justify-center rounded-full bg-gray-100 text-sm"
     >
       {emoji}
     </span>
@@ -177,7 +177,7 @@ function Badge({ emoji }: { emoji: string }) {
 
 function Tag({ children }: { children: React.ReactNode }) {
   return (
-    <span className="bg-pool-100 text-pool-500 mt-1 inline-block rounded px-2 py-0.5 text-xs">
+    <span className="mt-1 inline-block rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-500">
       {children}
     </span>
   );

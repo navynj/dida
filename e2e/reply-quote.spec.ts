@@ -2,7 +2,7 @@ import { config } from 'dotenv';
 import { expect, test, type Page } from '@playwright/test';
 
 import { asAdmin, asUser } from '../tests/as-user';
-import { poolSplashPath } from '@/lib/routes';
+import { groupPagePath } from '@/lib/routes';
 
 config({ path: '.env.local', quiet: true });
 
@@ -11,7 +11,7 @@ config({ path: '.env.local', quiet: true });
  * an ordinary reply under the block with "from" and the words above it; the
  * words are marked in the note; the "from" brings them back into view, and
  * a tap on the mark opens the replies under them. Two throwaway people in
- * one pool, against the local stack; both are removed after.
+ * one group, against the local stack; both are removed after.
  */
 const admin = asAdmin();
 
@@ -20,7 +20,7 @@ const WORDS = 'The tide was out';
 
 let ana = { id: '', email: '' };
 let ben = { id: '', email: '' };
-let pool = '';
+let group = '';
 let record = '';
 let note = '';
 
@@ -85,7 +85,7 @@ test.beforeAll(async () => {
   test.setTimeout(60_000);
   ana = await person('Ana');
   ben = await person('Ben');
-  pool = ok(
+  group = ok(
     await asUser(ana.id).rpc('create_group', {
       p_name: 'Quotes',
       p_kind: null as unknown as 'friends',
@@ -93,10 +93,10 @@ test.beforeAll(async () => {
       p_include_history: false,
     }),
   )!;
-  const lane = ok(
-    await asUser(ana.id).from('group_categories').select('id').eq('group_id', pool).single(),
+  const category = ok(
+    await asUser(ana.id).from('group_categories').select('id').eq('group_id', group).single(),
   ).id;
-  const token = ok(await asUser(ana.id).rpc('create_invite', { p_group: pool }))![0].token;
+  const token = ok(await asUser(ana.id).rpc('create_invite', { p_group: group }))![0].token;
   ok(
     await asUser(ben.id).rpc('join_group', {
       p_token: token,
@@ -108,8 +108,8 @@ test.beforeAll(async () => {
   ok(
     await asUser(ana.id).rpc('create_own_group_page', {
       p_id: record,
-      p_group: pool,
-      p_group_category: lane,
+      p_group: group,
+      p_group_category: category,
       p_title: 'Low tide',
     }),
   );
@@ -123,7 +123,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  if (pool) await admin.from('groups').delete().eq('id', pool);
+  if (group) await admin.from('groups').delete().eq('id', group);
   for (const id of [ana.id, ben.id].filter(Boolean)) {
     await admin.from('notes').delete().eq('author_id', id);
     await admin.from('pages').delete().eq('owner_id', id);
@@ -140,7 +140,7 @@ test('a reply to selected words carries them, marks them, and finds them again',
   test.setTimeout(180_000);
   const body = `${info.project.name}: low tide is the best`;
   await signIn(page, baseURL!, ben.email);
-  await page.goto(poolSplashPath(pool, record));
+  await page.goto(groupPagePath(group, record));
   const note = page.locator('[data-block-body]:visible').first();
   await expect(note).toContainText(WORDS, { timeout: 90_000 });
 
@@ -221,7 +221,7 @@ test('a reply to selected words carries them, marks them, and finds them again',
   await page.keyboard.press('Escape');
   await expect(popover).toHaveCount(0);
   // The page itself is still open: the Escape was the card's.
-  await expect(page.locator('[data-splash-page]:visible').first()).toBeVisible();
+  await expect(page.locator('[data-page-view]:visible').first()).toBeVisible();
 });
 
 test('words selected in my own note quote, without opening the editor', async ({
@@ -235,13 +235,13 @@ test('words selected in my own note quote, without opening the editor', async ({
       p_note: note,
       p_body: 'before the rain, always',
       p_id: crypto.randomUUID(),
-      p_group: pool,
+      p_group: group,
       p_quote: 'before the rain',
       p_quote_at: 28,
     }),
   );
   await signIn(page, baseURL!, ana.email);
-  await page.goto(poolSplashPath(pool, record));
+  await page.goto(groupPagePath(group, record));
   const body = page.locator('[data-block-body]:visible').first();
   await expect(body).toContainText('the sand still warm', { timeout: 90_000 });
 

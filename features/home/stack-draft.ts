@@ -1,6 +1,6 @@
-import type { ComposerSnapshot } from '@/features/splash-sheet/use-composer';
-import type { PoolScope } from '@/features/pool/compose-scope';
-import { summarizeSplash } from '@/features/splash/summary';
+import type { ComposerSnapshot } from '@/features/page-sheet/use-composer';
+import type { GroupScope } from '@/features/group/compose-scope';
+import { summarizePage } from '@/features/page/summary';
 import type { IsoDate } from '@/lib/time';
 
 import { byNewest, placeCard, type Card } from './grid';
@@ -18,8 +18,8 @@ export type StackDraft = {
   end: IsoDate | null;
   /** When it was opened: the moment it is seated by among a day's posts. */
   openedAt: string;
-  /** Composing from a pool (H23): its lanes and Together. */
-  pool: PoolScope | null;
+  /** Composing from a group (H23): its categories and Together. */
+  group: GroupScope | null;
   /** A refused Save opened again (H80): the fields as they were, and why. */
   snapshot: ComposerSnapshot | null;
   error: string | null;
@@ -33,7 +33,7 @@ export type StackDraft = {
  * sorts where the post it becomes will.
  */
 export function draftCard(draft: StackDraft, timeZone: string, today: IsoDate): Card {
-  const splash = summarizeSplash(
+  const page = summarizePage(
     {
       id: draft.id,
       owner_id: '',
@@ -61,7 +61,7 @@ export function draftCard(draft: StackDraft, timeZone: string, today: IsoDate): 
     timeZone,
     new Date(draft.openedAt),
   );
-  return { ...placeCard(splash, '', timeZone), draft: true };
+  return { ...placeCard(page, '', timeZone), draft: true };
 }
 
 /**
@@ -71,5 +71,5 @@ export function draftCard(draft: StackDraft, timeZone: string, today: IsoDate): 
  */
 export function seatDraft(cards: Card[], draft: Card | null): Card[] {
   if (!draft) return cards;
-  return [...cards.filter((card) => card.splash.id !== draft.splash.id), draft].sort(byNewest);
+  return [...cards.filter((card) => card.page.id !== draft.page.id), draft].sort(byNewest);
 }

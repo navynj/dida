@@ -8,7 +8,7 @@ import { asAdmin, asUser } from './as-user';
  * client, not a later change of zone. Needs the local stack.
  */
 let author: string;
-const LANE = '0d000000-0000-0000-0000-0000000000a1';
+const CATEGORY = '0d000000-0000-0000-0000-0000000000a1';
 
 beforeAll(async () => {
   const admin = asAdmin();
@@ -21,7 +21,7 @@ beforeAll(async () => {
   await admin
     .from('profiles')
     .insert({ id: author, display_name: 'Van', timezone: 'America/Vancouver' });
-  await admin.from('my_categories').insert({ id: LANE, user_id: author, name: 'Food' });
+  await admin.from('my_categories').insert({ id: CATEGORY, user_id: author, name: 'Food' });
 });
 
 afterAll(async () => {
@@ -39,7 +39,7 @@ describe('written_on (0013)', () => {
       .insert({
         owner_id: author,
         title: 'late',
-        declared_category_id: LANE,
+        declared_category_id: CATEGORY,
         created_at: '2026-10-23T06:30:00.000Z',
         written_on: '1999-01-01',
       })
@@ -50,10 +50,10 @@ describe('written_on (0013)', () => {
 
   it('stays put when the author’s zone changes, and new rows use the new zone', async () => {
     const db = asUser(author);
-    // Every ripple belongs to a splash (H24).
+    // Every note belongs to a page (H24).
     const { data: post } = await db
       .from('pages')
-      .insert({ owner_id: author, title: 'zones', declared_category_id: LANE })
+      .insert({ owner_id: author, title: 'zones', declared_category_id: CATEGORY })
       .select('id')
       .single();
     const { data: first } = await db

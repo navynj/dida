@@ -8,35 +8,35 @@ import { useInputSheet } from '@/features/input-sheet/sheet-provider';
 import type { MyCategory } from '@/lib/queries/profile';
 
 import { fileOnHome } from './filing-actions';
-import { ownPoolColumn } from './grid';
+import { ownGroupColumn } from './grid';
 
 /** How long a filing stays laid over Home before the re-read has surely landed. */
 const SETTLE_MS = 2500;
 
-/** Where a record not in my lanes sits on Home, as the filing row reads it (H45). */
+/** Where a record not in my categories sits on Home, as the filing row reads it (H45). */
 export type HomeFiling = {
-  pool: { id: string; name: string; photo: string | null };
-  /** Its pool lane, whose emoji its mark borrows in the pool's column. */
-  poolLane: { icon: string | null; name: string } | null;
-  /** The lane of mine I filed it in, or null: the pool's column. */
+  group: { id: string; name: string; photo: string | null };
+  /** Its group category, whose emoji its mark borrows in the group's column. */
+  groupCategory: { icon: string | null; name: string } | null;
+  /** The category of mine I filed it in, or null: the group's column. */
   filed: string | null;
 };
 
 /**
- * Home filing (H45): the pool's chip, then my lanes. A lane of mine files
- * the record there on my Home; the pool's chip takes it back to the pool's
+ * Home filing (H45): the group's chip, then my categories. A category of mine files
+ * the record there on my Home; the group's chip takes it back to the group's
  * column. No confirm and nothing to save: it moves at once, and the other
  * chip moves it back. Nothing about the record changes, and no one else
  * sees it.
  */
 export function FilingChips({
-  splashId,
+  pageId,
   title,
   icon,
   filing,
   categories,
 }: {
-  splashId: string;
+  pageId: string;
   /** The record's title and icon, as Home draws it while the filing lands. */
   title: string;
   icon: string | null;
@@ -46,36 +46,41 @@ export function FilingChips({
   const { markEdited, clearEdited, dropFailed } = useInputSheet();
   const [filed, setFiled] = useState(filing.filed);
 
-  function file(laneId: string | null): void {
-    if (laneId === filed) return;
+  function file(categoryId: string | null): void {
+    if (categoryId === filed) return;
     const was = filed;
-    setFiled(laneId);
-    const lane = laneId ? categories.find((c) => c.id === laneId) : null;
+    setFiled(categoryId);
+    const category = categoryId ? categories.find((c) => c.id === categoryId) : null;
     // Shown at once (CLAUDE.md, the principle); a refusal takes it back.
-    markEdited(splashId, {
+    markEdited(pageId, {
       title,
       icon,
-      homeColumn: laneId
-        ? { column: laneId, lane: lane ? { icon: lane.icon, name: lane.name } : null }
+      homeColumn: categoryId
+        ? {
+            column: categoryId,
+            category: category ? { icon: category.icon, name: category.name } : null,
+          }
         : {
-            column: ownPoolColumn(filing.pool.id),
-            lane: filing.poolLane ? { icon: filing.poolLane.icon, name: filing.pool.name } : null,
+            column: ownGroupColumn(filing.group.id),
+            category: filing.groupCategory
+              ? { icon: filing.groupCategory.icon, name: filing.group.name }
+              : null,
           },
     });
-    fileOnHome(splashId, laneId)
+    fileOnHome(pageId, categoryId)
       .then((done) => {
         if (!done.ok) {
           setFiled(was);
-          clearEdited(splashId);
+          clearEdited(pageId);
           dropFailed(done.message);
           return;
         }
         // fileOnHome revalidates: the page came back with its answer.
-        window.setTimeout(() => clearEdited(splashId), SETTLE_MS);
+        window.setTimeout(() => clearEdited(pageId), SETTLE_MS);
       })
       .catch(() => {
         setFiled(was);
-        clearEdited(splashId);
+        clearEdited(pageId);
         dropFailed('That did not go through. Try again.');
       });
   }
@@ -90,25 +95,25 @@ export function FilingChips({
       <button
         type="button"
         aria-pressed={filed === null}
-        data-filing-pool={filing.pool.id}
+        data-filing-group={filing.group.id}
         onClick={() => file(null)}
-        // Selection is ink (H20f), as a lane chip's.
+        // Selection is ink (H20f), as a category chip's.
         className={`flex shrink-0 items-center gap-1 rounded-full py-1 pr-2.5 pl-1.5 text-xs transition-colors ${
           filed === null
             ? 'bg-(--accent-fill) text-(--accent-contrast)'
-            : 'bg-pool-100 hover:text-ink text-(--text-inactive)'
+            : 'hover:text-ink bg-gray-100 text-(--text-inactive)'
         }`}
       >
-        <Monogram name={filing.pool.name} size="chip" photo={filing.pool.photo} />
-        {filing.pool.name}
+        <Monogram name={filing.group.name} size="chip" photo={filing.group.photo} />
+        {filing.group.name}
       </button>
-      {categories.map((lane) => (
-        <span key={lane.id} data-filing-lane={lane.id} className="contents">
+      {categories.map((category) => (
+        <span key={category.id} data-filing-category={category.id} className="contents">
           <CategoryChip
-            icon={lane.icon}
-            name={lane.name}
-            selected={lane.id === filed}
-            onSelect={() => file(lane.id)}
+            icon={category.icon}
+            name={category.name}
+            selected={category.id === filed}
+            onSelect={() => file(category.id)}
           />
         </span>
       ))}

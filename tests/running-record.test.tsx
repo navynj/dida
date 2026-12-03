@@ -8,15 +8,15 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {} }),
 }));
 
-// DORMANT (H20b): these surfaces have no entry point since the Splash pivot.
+// DORMANT (H20b): these surfaces have no entry point since the Page pivot.
 // The modules and this file stay for P3's Swim, rendered directly rather than
 // through the retired day axis.
 import { FocusScreen } from '@/features/focus/focus-screen';
 import { NowBand } from '@/features/home-daily/now-band';
 import { formatStopwatch } from '@/features/home-daily/use-elapsed';
 import { InputSheetProvider } from '@/features/input-sheet/sheet-provider';
-import type { RippleWithSplash } from '@/lib/queries/ripples';
-import { wallClockToInstant } from '@/lib/ripple-kind';
+import type { NoteWithPage } from '@/lib/queries/notes';
+import { wallClockToInstant } from '@/lib/note-kind';
 import { written } from './written-on';
 
 const TZ = 'America/Vancouver';
@@ -39,7 +39,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function ripple(over: Partial<RippleWithSplash> = {}): RippleWithSplash {
+function note(over: Partial<NoteWithPage> = {}): NoteWithPage {
   return written({
     id: 'r1',
     author_id: 'a1',
@@ -62,12 +62,12 @@ function ripple(over: Partial<RippleWithSplash> = {}): RippleWithSplash {
   });
 }
 
-function band(row: RippleWithSplash, openBreakId: string | null = null) {
+function band(row: NoteWithPage, openBreakId: string | null = null) {
   return render(
     <InputSheetProvider>
       <ol>
         <NowBand
-          ripple={row}
+          note={row}
           clock="09:00"
           elapsedMinutes={240}
           startedAt={row.started_at!}
@@ -80,7 +80,7 @@ function band(row: RippleWithSplash, openBreakId: string | null = null) {
 
 describe('the now band', () => {
   it('is still itself: only the water inside it moves (H15b)', () => {
-    const { container } = band(ripple({ ended_at: null }));
+    const { container } = band(note({ ended_at: null }));
     const surface = container.querySelector('.live-surface') as HTMLElement;
 
     // No animation on the band; the travelling class is on the waves only.
@@ -89,7 +89,7 @@ describe('the now band', () => {
   });
 
   it('opens the focus screen when tapped, and stops from its own chip', () => {
-    const { container, getByText } = band(ripple({ ended_at: null }));
+    const { container, getByText } = band(note({ ended_at: null }));
 
     expect(container.querySelector('a[href="/now"]')).not.toBeNull();
     // Stop is outside that link, so an irreversible write never shares the
@@ -99,7 +99,7 @@ describe('the now band', () => {
   });
 
   it('asks before stopping', () => {
-    const { getByText, queryByText } = band(ripple({ ended_at: null }));
+    const { getByText, queryByText } = band(note({ ended_at: null }));
 
     expect(queryByText('Stop now')).toBeNull();
     fireEvent.click(getByText(/^Stop ·/));
@@ -109,11 +109,11 @@ describe('the now band', () => {
 });
 
 describe('the focus screen', () => {
-  const running = ripple({ ended_at: null });
+  const running = note({ ended_at: null });
   const startedAt = running.started_at!;
 
   function focus() {
-    return render(<FocusScreen ripple={running} startedAt={startedAt} initialSeconds={1421} />);
+    return render(<FocusScreen note={running} startedAt={startedAt} initialSeconds={1421} />);
   }
 
   it('is a live surface carrying white water', () => {
@@ -187,7 +187,7 @@ describe('reduced motion', () => {
       }),
     });
 
-    const still = band(ripple({ ended_at: null }));
+    const still = band(note({ ended_at: null }));
     expect(still.container.querySelectorAll('.wave-travel')).toHaveLength(0);
     // The band still reads: the surface and its waves are drawn, just still.
     expect(still.container.querySelector('.live-surface')).not.toBeNull();
@@ -204,7 +204,7 @@ describe('the stopwatch', () => {
 });
 
 describe('a break, on the surfaces (H15a2)', () => {
-  const running = ripple({ ended_at: null });
+  const running = note({ ended_at: null });
 
   it('says it is on a break on the band, and offers no net time', () => {
     const { container } = band(running, 'b1');
@@ -217,7 +217,7 @@ describe('a break, on the surfaces (H15a2)', () => {
   it('stills the water on the focus screen rather than hiding it', () => {
     const onBreak = render(
       <FocusScreen
-        ripple={running}
+        note={running}
         startedAt={running.started_at!}
         initialSeconds={1421}
         openBreak="b1"
@@ -234,7 +234,7 @@ describe('a break, on the surfaces (H15a2)', () => {
 
   it('says Break and Resume in words, with no pause glyph', () => {
     const idle = render(
-      <FocusScreen ripple={running} startedAt={running.started_at!} initialSeconds={60} />,
+      <FocusScreen note={running} startedAt={running.started_at!} initialSeconds={60} />,
     );
     // A pause icon would promise the clock stops, and ours does not (H15a2);
     // a droplet would collide with drop. Bubbles is rest while submerged.
@@ -246,7 +246,7 @@ describe('a break, on the surfaces (H15a2)', () => {
 
     const paused = render(
       <FocusScreen
-        ripple={running}
+        note={running}
         startedAt={running.started_at!}
         initialSeconds={60}
         openBreak="b1"
@@ -264,7 +264,7 @@ describe('a break, on the surfaces (H15a2)', () => {
   it('still shows the session clock, unpaused, during a break', () => {
     const { getByText } = render(
       <FocusScreen
-        ripple={running}
+        note={running}
         startedAt={running.started_at!}
         initialSeconds={1421}
         openBreak="b1"

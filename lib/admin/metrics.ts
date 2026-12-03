@@ -1,4 +1,4 @@
-import type { EventRow, NotificationRow, OpenRow, PersonRow, PoolRow } from './queries';
+import type { EventRow, NotificationRow, OpenRow, PersonRow, GroupRow } from './queries';
 
 /**
  * The dashboard's arithmetic (H71), on rows that hold no content. Pure, so
@@ -7,8 +7,8 @@ import type { EventRow, NotificationRow, OpenRow, PersonRow, PoolRow } from './q
 export const DAY_MS = 24 * 60 * 60 * 1000;
 export const INACTIVE_AFTER_MS = 3 * DAY_MS;
 
-export type WriteKind = 'splash' | 'ripple' | 'reply' | 'reaction';
-export const WRITE_KINDS: WriteKind[] = ['splash', 'ripple', 'reply', 'reaction'];
+export type WriteKind = 'page' | 'note' | 'reply' | 'reaction';
+export const WRITE_KINDS: WriteKind[] = ['page', 'note', 'reply', 'reaction'];
 export type OpenKind = 'notification' | 'direct' | 'influenced';
 
 export type Ratio = { yes: number; of: number };
@@ -17,20 +17,20 @@ export type Returned = { strict: Ratio; retained: Ratio };
 export type Funnel = {
   invited: number;
   joined: number;
-  firstSplash: number;
+  firstPage: number;
   day3: Returned;
   day7: Returned;
 };
 
 const ms = (at: string): number => Date.parse(at);
 
-/** Writes per pool and person, and opens per person, as sorted times. */
+/** Writes per group and person, and opens per person, as sorted times. */
 export type Activity = {
   writes: Map<string, number[]>;
   opens: Map<string, number[]>;
 };
 
-const key = (pool: string, user: string): string => `${pool}:${user}`;
+const key = (group: string, user: string): string => `${group}:${user}`;
 
 export function activityOf(events: EventRow[], opens: OpenRow[]): Activity {
   const writes = new Map<string, number[]>();
@@ -44,9 +44,9 @@ export function activityOf(events: EventRow[], opens: OpenRow[]): Activity {
   return { writes, opens: byUser };
 }
 
-/** A person's writes in a pool, and their opens anywhere: an open is not in a pool. */
-function activityTimes(activity: Activity, pool: string, user: string): number[] {
-  return [...(activity.writes.get(key(pool, user)) ?? []), ...(activity.opens.get(user) ?? [])];
+/** A person's writes in a group, and their opens anywhere: an open is not in a group. */
+function activityTimes(activity: Activity, group: string, user: string): number[] {
+  return [...(activity.writes.get(key(group, user)) ?? []), ...(activity.opens.get(user) ?? [])];
 }
 
 /**
@@ -76,13 +76,13 @@ function tally(ratio: Ratio, answer: boolean | null): void {
 }
 
 /**
- * A pool's owner joined when their member row says, and when the pool was
+ * A group's owner joined when their member row says, and when the group was
  * made only without one (asked in the session: "use their own
- * group_members.joined_at if it exists, and fall back to pools.created_at
- * only when it doesn't"). An owner handed the pool keeps their own join.
+ * group_members.joined_at if it exists, and fall back to groups.created_at
+ * only when it doesn't"). An owner handed the group keeps their own join.
  */
-export function withOwnersJoined(people: PersonRow[], pools: PoolRow[]): PersonRow[] {
-  const created = new Map(pools.map((p) => [p.group_id, p.created_at]));
+export function withOwnersJoined(people: PersonRow[], groups: GroupRow[]): PersonRow[] {
+  const created = new Map(groups.map((p) => [p.group_id, p.created_at]));
   return people.map((p) =>
     p.is_owner && !p.joined_at && created.has(p.group_id)
       ? { ...p, joined_at: created.get(p.group_id)! }
@@ -91,7 +91,7 @@ export function withOwnersJoined(people: PersonRow[], pools: PoolRow[]): PersonR
 }
 
 /**
- * invited → joined → first splash → back on day 3 → on day 7. A pool's
+ * invited → joined → first page → back on day 3 → on day 7. A group's
  * owner made it and was never invited, so is left out of that step alone:
  * they count from joined on, so Joined can exceed Invited. Expects people
  * through withOwnersJoined.
@@ -102,13 +102,13 @@ export function funnelOf(
   activity: Activity,
   now: number,
 ): Funnel {
-  const splashed = new Set(
-    events.filter((e) => e.kind === 'splash').map((e) => key(e.group_id, e.user_id)),
+  const wrotePage = new Set(
+    events.filter((e) => e.kind === 'page').map((e) => key(e.group_id, e.user_id)),
   );
   const funnel: Funnel = {
     invited: 0,
     joined: 0,
-    firstSplash: 0,
+    firstPage: 0,
     day3: { strict: { yes: 0, of: 0 }, retained: { yes: 0, of: 0 } },
     day7: { strict: { yes: 0, of: 0 }, retained: { yes: 0, of: 0 } },
   };
@@ -116,7 +116,7 @@ export function funnelOf(
     if (!p.is_owner) funnel.invited += 1;
     if (!p.joined_at) continue;
     funnel.joined += 1;
-    if (splashed.has(key(p.group_id, p.user_id))) funnel.firstSplash += 1;
+    if (wrotePage.has(key(p.group_id, p.user_id))) funnel.firstPage += 1;
     const times = activityTimes(activity, p.group_id, p.user_id);
     for (const [n, slot] of [
       [3, funnel.day3],
@@ -130,34 +130,34 @@ export function funnelOf(
   return funnel;
 }
 
-export type PoolSummary = {
-  pool: PoolRow;
+export type GroupSummary = {
+  group: GroupRow;
   members: number;
   counts: Record<WriteKind, number>;
   lastActivity: number | null;
-  /** The newest write by anyone but the admin, who posts to every pool. */
+  /** The newest write by anyone but the admin, who posts to every group. */
   lastOthersActivity: number | null;
-  /** By others' activity: the admin's own writes do not keep a pool alive. */
+  /** By others' activity: the admin's own writes do not keep a group alive. */
   active: boolean;
   adminIsMember: boolean;
   linkVisits: number;
 };
 
-export function poolSummaries(
-  poolRows: PoolRow[],
+export function groupSummaries(
+  groupRows: GroupRow[],
   people: PersonRow[],
   events: EventRow[],
   linkVisits: { group_id: string }[],
   adminId: string,
   now: number,
-): PoolSummary[] {
-  const summaries = new Map<string, PoolSummary>(
-    poolRows.map((pool) => [
-      pool.group_id,
+): GroupSummary[] {
+  const summaries = new Map<string, GroupSummary>(
+    groupRows.map((group) => [
+      group.group_id,
       {
-        pool,
+        group,
         members: 0,
-        counts: { splash: 0, ripple: 0, reply: 0, reaction: 0 },
+        counts: { page: 0, note: 0, reply: 0, reaction: 0 },
         lastActivity: null,
         lastOthersActivity: null,
         active: false,
@@ -192,7 +192,7 @@ export function poolSummaries(
     (a, b) =>
       (b.lastOthersActivity ?? 0) - (a.lastOthersActivity ?? 0) ||
       (b.lastActivity ?? 0) - (a.lastActivity ?? 0) ||
-      a.pool.name.localeCompare(b.pool.name),
+      a.group.name.localeCompare(b.group.name),
   );
 }
 
@@ -200,35 +200,35 @@ export type MemberRow = {
   person: PersonRow;
   lastSeen: number | null;
   lastWrite: number | null;
-  joinToFirstSplash: number | null;
+  joinToFirstPage: number | null;
   counts: Record<WriteKind, number>;
-  photoSplashes: number;
-  textSplashes: number;
+  photoPages: number;
+  textPages: number;
   opens: Record<OpenKind, number>;
 };
 
-/** A pool's people, each with their own writes there and their opens anywhere. */
+/** A group's people, each with their own writes there and their opens anywhere. */
 export function memberRows(people: PersonRow[], events: EventRow[], opens: OpenRow[]): MemberRow[] {
   return people.map((person) => {
     const mine = events.filter(
       (e) => e.user_id === person.user_id && e.group_id === person.group_id,
     );
     const myOpens = opens.filter((o) => o.user_id === person.user_id);
-    const counts: Record<WriteKind, number> = { splash: 0, ripple: 0, reply: 0, reaction: 0 };
+    const counts: Record<WriteKind, number> = { page: 0, note: 0, reply: 0, reaction: 0 };
     for (const e of mine) counts[e.kind as WriteKind] += 1;
-    const splashes = mine.filter((e) => e.kind === 'splash');
+    const pages = mine.filter((e) => e.kind === 'page');
     const joined = person.joined_at ? ms(person.joined_at) : null;
-    const after = joined === null ? [] : splashes.map((e) => ms(e.at)).filter((t) => t >= joined);
+    const after = joined === null ? [] : pages.map((e) => ms(e.at)).filter((t) => t >= joined);
     const opensBy: Record<OpenKind, number> = { notification: 0, direct: 0, influenced: 0 };
     for (const o of myOpens) opensBy[o.kind as OpenKind] += 1;
     return {
       person,
       lastSeen: myOpens.length ? Math.max(...myOpens.map((o) => ms(o.started_at))) : null,
       lastWrite: mine.length ? Math.max(...mine.map((e) => ms(e.at))) : null,
-      joinToFirstSplash: joined !== null && after.length ? Math.min(...after) - joined : null,
+      joinToFirstPage: joined !== null && after.length ? Math.min(...after) - joined : null,
       counts,
-      photoSplashes: splashes.filter((e) => e.has_media).length,
-      textSplashes: splashes.filter((e) => !e.has_media).length,
+      photoPages: pages.filter((e) => e.has_media).length,
+      textPages: pages.filter((e) => !e.has_media).length,
       opens: opensBy,
     };
   });

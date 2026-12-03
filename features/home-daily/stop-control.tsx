@@ -1,6 +1,6 @@
 'use client';
 
-// DORMANT (H20b): no surface reaches this since the Splash pivot. Kept, with
+// DORMANT (H20b): no surface reaches this since the Page pivot. Kept, with
 // its tests, for P3's Swim. Do not wire it back in; do not delete it.
 
 import { useState, useTransition } from 'react';
@@ -18,7 +18,7 @@ import { useElapsed } from './use-elapsed';
  * `tone` is the surface it sits on, not a colour decision of its own.
  */
 export function StopControl({
-  rippleId,
+  noteId,
   since,
   initialMinutes,
   tone,
@@ -26,7 +26,7 @@ export function StopControl({
   openBreakId = null,
   onStopped,
 }: {
-  rippleId: string;
+  noteId: string;
   since: string;
   initialMinutes: number;
   tone: 'on-live' | 'on-light';
@@ -47,7 +47,7 @@ export function StopControl({
   const base =
     tone === 'on-live'
       ? 'bg-white text-main-900'
-      : 'bg-pool-100 text-main-900 border border-pool-200';
+      : 'bg-gray-100 text-main-900 border border-gray-200';
 
   // Stop is the primary control on the focus screen: the one thing that ends
   // the record gets the size, and Break sits beside it.
@@ -64,7 +64,7 @@ export function StopControl({
           disabled={pending}
           onClick={() =>
             startTransition(async () => {
-              await stopSessionWithBreak(rippleId, openBreakId);
+              await stopSessionWithBreak(noteId, openBreakId);
               onStopped?.();
             })
           }
@@ -75,7 +75,7 @@ export function StopControl({
         <button
           type="button"
           onClick={() => setConfirming(false)}
-          className={`text-xs ${tone === 'on-live' ? 'text-white/80' : 'text-pool-500'}`}
+          className={`text-xs ${tone === 'on-live' ? 'text-white/80' : 'text-gray-500'}`}
         >
           Keep going
         </button>

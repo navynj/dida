@@ -13,7 +13,7 @@ export default async function AdminUsers({ searchParams }: PageProps<'/admin/use
   const { db, id: adminId } = await requireAdmin();
   const params = await searchParams;
   const zone = zoneOf(params.tz);
-  // Without me by default: I am in every pool and write in all of them.
+  // Without me by default: I am in every group and write in all of them.
   const withMe = params.me === 'in';
   const [now, start, users, events, records, people, opens, push, permissions] = await Promise.all([
     read.readAt(),
@@ -41,18 +41,18 @@ export default async function AdminUsers({ searchParams }: PageProps<'/admin/use
         title={`Users (${rows.length})`}
         note="Sorted by last write, oldest first: people going quiet are at the top, and anyone who has not written yet above them. Records leave out the welcome page every new account starts with."
       >
-        <p className="text-pool-500 mb-1">{LOCKED_ON_USER_PAGES}</p>
-        <p className="text-pool-500 mb-3">{PUSH_NOTE}</p>
+        <p className="mb-1 text-gray-500">{LOCKED_ON_USER_PAGES}</p>
+        <p className="mb-3 text-gray-500">{PUSH_NOTE}</p>
         <p className="mb-3 flex gap-4">
           <Link
             href={`/admin/users?tz=${zone}`}
-            className={withMe ? 'text-pool-500' : 'font-semibold underline'}
+            className={withMe ? 'text-gray-500' : 'font-semibold underline'}
           >
             Without me
           </Link>
           <Link
             href={`/admin/users?tz=${zone}&me=in`}
-            className={withMe ? 'font-semibold underline' : 'text-pool-500'}
+            className={withMe ? 'font-semibold underline' : 'text-gray-500'}
           >
             Include me
           </Link>
@@ -79,7 +79,7 @@ export default async function AdminUsers({ searchParams }: PageProps<'/admin/use
             'Permission',
           ]}
           rowClass={(i) =>
-            rows[i].user.user_id === adminId ? 'bg-pool-100 text-pool-500' : undefined
+            rows[i].user.user_id === adminId ? 'bg-gray-100 text-gray-500' : undefined
           }
           rows={rows.map((r) => [
             <Link
@@ -93,11 +93,11 @@ export default async function AdminUsers({ searchParams }: PageProps<'/admin/use
             formatAt(r.user.signed_up_at, zone),
             formatAt(r.lastSeen, zone),
             <LastWrite key="last-write" at={r.lastWrite} now={now} zone={zone} />,
-            String(r.pools),
+            String(r.groups),
             String(r.records.total),
             `${r.records.home} (${formatRate(r.records.total ? r.records.home / r.records.total : null)})`,
-            String(r.records.onePool),
-            String(r.records.manyPools),
+            String(r.records.oneGroup),
+            String(r.records.manyGroups),
             r.push.subscriptions > 0
               ? `subscribed${r.push.subscriptions > 1 ? ` (${r.push.subscriptions} browsers)` : ''}`
               : 'no subscription',

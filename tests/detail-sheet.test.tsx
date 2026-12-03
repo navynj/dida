@@ -2,18 +2,18 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/lib/media', () => ({ signRippleMedia: () => Promise.resolve({}) }));
+vi.mock('@/lib/media', () => ({ signNoteMedia: () => Promise.resolve({}) }));
 const locks: boolean[] = [];
-vi.mock('@/features/ripple-sheet/actions', () => ({
-  deleteRipple: () => Promise.resolve({ ok: true, rippleId: 'r' }),
-  setRippleLock: (_id: string, locked: boolean) => {
+vi.mock('@/features/note-sheet/actions', () => ({
+  deleteNote: () => Promise.resolve({ ok: true, noteId: 'r' }),
+  setNoteLock: (_id: string, locked: boolean) => {
     locks.push(locked);
-    return Promise.resolve({ ok: true, rippleId: 'r' });
+    return Promise.resolve({ ok: true, noteId: 'r' });
   },
 }));
 
-import { DetailSheet } from '@/features/ripple-sheet/detail-sheet';
-import type { RippleWithSplash } from '@/lib/queries/ripples';
+import { DetailSheet } from '@/features/note-sheet/detail-sheet';
+import type { NoteWithPage } from '@/lib/queries/notes';
 import { written } from './written-on';
 
 const TZ = 'America/Vancouver';
@@ -21,7 +21,7 @@ const TODAY = '2026-09-19';
 
 afterEach(cleanup);
 
-function ripple(over: Partial<RippleWithSplash> = {}): RippleWithSplash {
+function note(over: Partial<NoteWithPage> = {}): NoteWithPage {
   return written({
     id: 'r1',
     author_id: 'a1',
@@ -47,9 +47,9 @@ function ripple(over: Partial<RippleWithSplash> = {}): RippleWithSplash {
 function sheet(props: Partial<Parameters<typeof DetailSheet>[0]> = {}) {
   return render(
     <DetailSheet
-      ripple={ripple()}
+      note={note()}
       locked={false}
-      splashTitle={null}
+      pageTitle={null}
       timeZone={TZ}
       today={TODAY}
       onClose={() => {}}
@@ -66,19 +66,19 @@ describe('the detail sheet reads the record', () => {
     cleanup();
 
     const placed = sheet({
-      ripple: ripple({ occurred_on: '2026-08-17', occurred_time: '14:30:00' }),
+      note: note({ occurred_on: '2026-08-17', occurred_time: '14:30:00' }),
     });
     expect(placed.container.querySelector('[data-annotation]')!.textContent).toBe('8. 17 14:30');
   });
 
   it('names the board the fragment belongs to', () => {
-    const { getByText } = sheet({ ripple: ripple({ page_id: 's1' }), splashTitle: 'Whistler' });
+    const { getByText } = sheet({ note: note({ page_id: 's1' }), pageTitle: 'Whistler' });
     expect(getByText('· Whistler')).toBeTruthy();
   });
 
   it('shows a span its duration, and a point nothing', () => {
     const { container } = sheet({
-      ripple: ripple({
+      note: note({
         occurred_on: '2026-09-19',
         occurred_time: '19:00:00',
         started_at: '2026-09-20T02:00:00.000Z',
@@ -127,7 +127,7 @@ describe('what is not here', () => {
 
   it('offers no way into a session: inner composition is dormant (H20b)', () => {
     const { container } = sheet({
-      ripple: ripple({
+      note: note({
         occurred_on: '2026-09-19',
         occurred_time: '09:00:00',
         started_at: '2026-09-19T16:00:00.000Z',

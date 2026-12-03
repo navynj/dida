@@ -2,9 +2,9 @@
 
 import { usePathname, useRouter } from 'next/navigation';
 
-import { ComposeSheet } from '@/features/splash-sheet/compose-sheet';
-import type { DropHandoff, SheetContext } from '@/features/splash-sheet/splash-composer';
-import { SplashEditSheet } from '@/features/splash-sheet/splash-edit-sheet';
+import { ComposeSheet } from '@/features/page-sheet/compose-sheet';
+import type { DropHandoff, SheetContext } from '@/features/page-sheet/page-composer';
+import { PageEditSheet } from '@/features/page-sheet/page-edit-sheet';
 
 import { useInputSheet } from './sheet-provider';
 
@@ -20,20 +20,20 @@ function useDrop(): (drop: DropHandoff, refused: (message: string) => void) => v
   const pathname = usePathname();
   return (drop, refused) => {
     markDropped({
-      splash: drop.splash,
+      page: drop.page,
       month: drop.month,
       note: drop.note,
-      pool: drop.pool,
+      group: drop.group,
       home: drop.home,
     });
-    // Dropped from a pool, the pool seats it where we are (H23); else Home.
-    if (!drop.pool && !pathname.startsWith('/pool/') && pathname !== '/') router.push('/');
+    // Dropped from a group, the group seats it where we are (H23); else Home.
+    if (!drop.group && !pathname.startsWith('/group/') && pathname !== '/') router.push('/');
     // The commit revalidates: the page comes back with its answer.
     void drop.commit().then((result) => {
       if (result.ok) return;
       dropFailed(result.message);
       // Nothing was written: the sheet opens again as it was. Past the
-      // splash, it exists, and only the message stands.
+      // page, it exists, and only the message stands.
       if (!result.landed) refused(result.message);
     });
   };
@@ -51,10 +51,10 @@ export function SheetHost({ context }: { context: SheetContext }) {
   if (!sheet) return null;
   if (sheet.kind === 'edit') {
     return (
-      <SplashEditSheet
-        splashId={sheet.splashId}
+      <PageEditSheet
+        pageId={sheet.pageId}
         context={context}
-        pool={sheet.pool ?? null}
+        group={sheet.group ?? null}
         onClose={closeSheet}
       />
     );

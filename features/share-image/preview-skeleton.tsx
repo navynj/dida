@@ -14,17 +14,17 @@ export function PreviewSkeleton({ span }: { span: ShareSpan }) {
       data-share-skeleton={span}
       className="flex h-full w-full flex-col gap-2 p-3 motion-safe:animate-pulse"
     >
-      <div className="bg-pool-200 h-3 w-1/2 rounded-full" />
+      <div className="h-3 w-1/2 rounded-full bg-gray-200" />
       <div className="flex flex-1 flex-col gap-1.5">
         {rows.map((cells, row) => (
           <div key={row} className="flex flex-1 gap-1.5">
             {Array.from({ length: cells }, (_, cell) => (
-              <div key={cell} className="bg-pool-200 flex-1 rounded-md" />
+              <div key={cell} className="flex-1 rounded-md bg-gray-200" />
             ))}
           </div>
         ))}
       </div>
-      {span === 'month' ? <div className="bg-pool-200 h-2 w-1/3 self-end rounded-full" /> : null}
+      {span === 'month' ? <div className="h-2 w-1/3 self-end rounded-full bg-gray-200" /> : null}
     </div>
   );
 }

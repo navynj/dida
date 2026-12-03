@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { drawnLayout, storedClear, storedLayout } from '@/features/month-board/board-layout';
-import { rippleMedia } from '@/lib/ripple-media';
+import { noteMedia } from '@/lib/ripple-media';
 
 const ID = 'dQw4w9WgXcQ';
 
-describe('a ripple’s media: its photos, then the videos its words link to (part 5)', () => {
+describe('a note’s media: its photos, then the videos its words link to (part 5)', () => {
   it('lists photos first, then each video, by a key that is the video’s id alone', () => {
-    const media = rippleMedia({
+    const media = noteMedia({
       id: 'r1',
       media: ['a/one.webp'],
       body: `watch https://youtu.be/${ID}?t=30`,
@@ -17,8 +17,8 @@ describe('a ripple’s media: its photos, then the videos its words link to (par
   });
 
   it('keeps a video’s key when the words around it change, so its layout stays with it', () => {
-    const before = rippleMedia({ id: 'r1', media: [], body: `https://youtu.be/${ID}` });
-    const after = rippleMedia({
+    const before = noteMedia({ id: 'r1', media: [], body: `https://youtu.be/${ID}` });
+    const after = noteMedia({
       id: 'r1',
       media: [],
       body: `rewritten, a new line, and https://www.youtube.com/watch?v=${ID}&t=5 again`,
@@ -28,7 +28,7 @@ describe('a ripple’s media: its photos, then the videos its words link to (par
 
   it('lists none with video previews turned off', () => {
     expect(
-      rippleMedia({ id: 'r1', media: [], body: `https://youtu.be/${ID}`, video_previews: false }),
+      noteMedia({ id: 'r1', media: [], body: `https://youtu.be/${ID}`, video_previews: false }),
     ).toEqual([]);
   });
 });

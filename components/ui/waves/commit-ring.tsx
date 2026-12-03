@@ -12,7 +12,7 @@ export type CommitRingProps = {
   /** How many rings travel outward. Three reads as water; one reads as a pulse. */
   rings?: number;
   /**
-   * Strength of the rings alone, 0 to 1. The Add-ripple slot is a ghost — an
+   * Strength of the rings alone, 0 to 1. The Add-note slot is a ghost — an
    * invitation, not a record — so its rings sit back while the disc it circles
    * stays solid. Deliberately does not touch `children`: the caller decides
    * what inside the circle fades, because the disc and the glyph on it usually
@@ -32,7 +32,7 @@ export type CommitRingProps = {
 const STAGGER_MS = 220;
 
 /**
- * The ripple: concentric rings spreading from a commit, each fainter than the
+ * The note: concentric rings spreading from a commit, each fainter than the
  * one inside it.
  *
  * Rings start clear of the content rather than on top of it — a ring drawn

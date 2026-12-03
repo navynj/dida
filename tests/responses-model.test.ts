@@ -16,9 +16,9 @@ import { isUnseen } from '@/features/responses/seen';
 
 const ME = 'u-me';
 
-function reaction(ripple: string, user: string, emoji: string, at: string): ReactionRow {
+function reaction(note: string, user: string, emoji: string, at: string): ReactionRow {
   return {
-    note_id: ripple,
+    note_id: note,
     user_id: user,
     emoji,
     created_at: `2026-10-26T10:${at}:00Z`,
@@ -28,14 +28,14 @@ function reaction(ripple: string, user: string, emoji: string, at: string): Reac
 
 function reply(
   id: string,
-  ripple: string,
+  note: string,
   author: string,
   at: string,
   over: Partial<ReplyRow> = {},
 ): ReplyRow {
   return {
     id,
-    note_id: ripple,
+    note_id: note,
     author_id: author,
     body: id,
     created_at: `2026-10-26T10:${at}:00Z`,
@@ -93,7 +93,7 @@ describe('replies (H25)', () => {
 });
 
 describe('the unseen dot (H25)', () => {
-  it('marks what someone else left on my ripples after my last open; never opened counts as new', () => {
+  it('marks what someone else left on my notes after my last open; never opened counts as new', () => {
     const latest = latestFromOthers(
       {
         reactions: [reaction('mine', 'u-a', '❤️', '05'), reaction('mine', ME, '😂', '09')],
@@ -112,8 +112,8 @@ describe('the unseen dot (H25)', () => {
   });
 });
 
-describe('one pool’s thread (0053)', () => {
-  it('keeps that pool’s replies only — the owner’s from no pool are to the owner alone (H) — and its reactions with the owner’s', () => {
+describe('one group’s thread (0053)', () => {
+  it('keeps that group’s replies only — the owner’s from no group are to the owner alone (H) — and its reactions with the owner’s', () => {
     const value = {
       reactions: [
         { ...reaction('r1', 'u-a', '❤️', '01'), thread_group_id: 'p-a' },
@@ -134,7 +134,7 @@ describe('one pool’s thread (0053)', () => {
 });
 
 describe('every thread on the owner’s Home card, each said where it came from (0053)', () => {
-  it('groups mine first, unlabelled, then each pool by name, then a deleted pool’s', () => {
+  it('groups mine first, unlabelled, then each group by name, then a deleted group’s', () => {
     const groups = byThread(
       {
         reactions: [
@@ -147,7 +147,7 @@ describe('every thread on the owner’s Home card, each said where it came from 
           reply('in-a', 'r1', 'u-a', '05', { thread_group_id: 'p-church' }),
         ],
       },
-      { owner: ME, pools: { 'p-church': 'Church', 'p-book': 'Book club' } },
+      { owner: ME, groups: { 'p-church': 'Church', 'p-book': 'Book club' } },
     );
     expect(groups.map((g) => g.label)).toEqual([
       null,

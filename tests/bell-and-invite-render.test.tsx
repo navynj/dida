@@ -4,19 +4,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
-  usePathname: () => '/pool/p-a',
+  usePathname: () => '/group/p-a',
   useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {} }),
 }));
 vi.mock('@/features/notifications/actions', () => ({
   loadNotifications: () => Promise.resolve([]),
   loadUnreadCount: () => Promise.resolve(0),
   markNotificationsRead: () => Promise.resolve({ ok: true }),
-  loadPoolNotificationPrefs: () => Promise.resolve({ poolDefaults: {}, mine: {}, paused: false }),
-  loadMyPoolsNotificationPrefs: () => Promise.resolve([]),
+  loadGroupNotificationPrefs: () => Promise.resolve({ groupDefaults: {}, mine: {}, paused: false }),
+  loadMyGroupsNotificationPrefs: () => Promise.resolve([]),
   loadNotificationSettings: () => Promise.resolve({ paused: false, showTitles: false }),
   setNotificationSettings: () => Promise.resolve({ ok: true }),
   setMyNotificationPref: () => Promise.resolve({ ok: true }),
-  setPoolNotificationDefault: () => Promise.resolve({ ok: true }),
+  setGroupNotificationDefault: () => Promise.resolve({ ok: true }),
 }));
 vi.mock('@/features/install/install-state', () => ({
   offerInstall: () => {},
@@ -38,7 +38,7 @@ vi.mock('@/features/notifications/push-client', () => ({
   resyncPush: () => Promise.resolve(),
 }));
 const turnedOff = vi.hoisted(() => [] as string[]);
-vi.mock('@/features/pool/actions', () => ({
+vi.mock('@/features/group/actions', () => ({
   createInvite: () =>
     Promise.resolve({
       ok: true,
@@ -46,7 +46,7 @@ vi.mock('@/features/pool/actions', () => ({
       token: 'newtoken',
       expiresAt: '2026-11-04T00:00:00Z',
     }),
-  revokeInvite: (_pool: string, id: string) => {
+  revokeInvite: (_group: string, id: string) => {
     turnedOff.push(id);
     return Promise.resolve({ ok: true });
   },
@@ -54,8 +54,8 @@ vi.mock('@/features/pool/actions', () => ({
 
 import { Bell } from '@/features/notifications/bell';
 import { NotificationsProvider } from '@/features/notifications/notifications-provider';
-import { InvitePanel } from '@/features/pool/invite-panel';
-import type { PoolInvite } from '@/lib/queries/pools';
+import { InvitePanel } from '@/features/group/invite-panel';
+import type { GroupInvite } from '@/lib/queries/groups';
 
 afterEach(() => {
   cleanup();
@@ -67,29 +67,29 @@ describe('the bell (0059)', () => {
     device.state = 'off';
     const { container } = render(
       <NotificationsProvider initialUnread={0}>
-        <Bell place={{ poolId: 'p-a', name: 'Our Pool', isCreator: true }} />
+        <Bell place={{ groupId: 'p-a', name: 'Our Group', isCreator: true }} />
       </NotificationsProvider>,
     );
     await act(async () => fireEvent.click(container.querySelector('[data-notifications-bell]')!));
     const doc = container.ownerDocument;
     await waitFor(() => expect(doc.querySelector('[data-turn-on-notifications]')).not.toBeNull());
     fireEvent.click(doc.querySelector('[data-notification-settings-open]')!);
-    // The settings: the global switches, then this pool's, the defaults the creator's.
+    // The settings: the global switches, then this group's, the defaults the creator's.
     expect(doc.querySelector('[data-notification-settings]')).not.toBeNull();
     await waitFor(() =>
-      expect(doc.querySelector('[data-notification-group="defaults"]')).not.toBeNull(),
+      expect(doc.querySelector('[data-notification-scope="defaults"]')).not.toBeNull(),
     );
-    fireEvent.click(doc.querySelector('[data-notification-group="defaults"]')!);
+    fireEvent.click(doc.querySelector('[data-notification-scope="defaults"]')!);
     expect(doc.querySelector('[data-notification-choice^="default-"]')).not.toBeNull();
     // Off here: no Turn off at the bottom (it is for a device with them on).
     expect(doc.querySelector('[data-device-notifications-off]')).toBeNull();
     expect(doc.querySelector('[data-settings-notifications="p-a"]')!.textContent).toContain(
-      'In Our Pool',
+      'In Our Group',
     );
   });
 });
 
-const invite = (over: Partial<PoolInvite>): PoolInvite =>
+const invite = (over: Partial<GroupInvite>): GroupInvite =>
   ({
     id: 'i-1',
     group_id: 'p-a',
@@ -99,11 +99,11 @@ const invite = (over: Partial<PoolInvite>): PoolInvite =>
     expires_at: '2099-01-01T00:00:00Z',
     revoked_at: null,
     ...over,
-  }) as PoolInvite;
+  }) as GroupInvite;
 
 describe('invite links, in plain words (0059)', () => {
   it('offers a working link to Copy, Make a new link small under it, and asks before turning one off', async () => {
-    const { container, getByText } = render(<InvitePanel poolId="p-a" invites={[invite({})]} />);
+    const { container, getByText } = render(<InvitePanel groupId="p-a" invites={[invite({})]} />);
     // The whole URL, the domain with it.
     expect(container.querySelector('[data-invite-url]')!.textContent).toMatch(
       /^https?:\/\/[^/]+\/join\/abc$/,
@@ -126,7 +126,7 @@ describe('invite links, in plain words (0059)', () => {
   it('shows a link that ran out or was turned off as no longer working, with nothing to press', () => {
     const { container } = render(
       <InvitePanel
-        poolId="p-a"
+        groupId="p-a"
         invites={[
           invite({ id: 'i-old', token: 'old', expires_at: '2020-01-01T00:00:00Z' }),
           invite({ id: 'i-off', token: 'off', revoked_at: '2026-10-27T01:00:00Z' }),
@@ -146,7 +146,7 @@ describe('the invite sheet’s one blue button (review)', () => {
   it('is Make a link with no working link, and the link it makes is there to copy at once', async () => {
     const { container, getByText, queryByText } = render(
       <InvitePanel
-        poolId="p-a"
+        groupId="p-a"
         invites={[invite({ id: 'i-old', token: 'old', expires_at: '2020-01-01T00:00:00Z' })]}
       />,
     );
@@ -159,7 +159,7 @@ describe('the invite sheet’s one blue button (review)', () => {
   });
 
   it('keeps the old link working when a new one is made, listed below with Turn off link', async () => {
-    const { container, getByText } = render(<InvitePanel poolId="p-a" invites={[invite({})]} />);
+    const { container, getByText } = render(<InvitePanel groupId="p-a" invites={[invite({})]} />);
     fireEvent.click(getByText('Make a new link'));
     await waitFor(() =>
       expect(container.querySelector('[data-invite-current]')!.getAttribute('data-invite')).toBe(
@@ -178,7 +178,7 @@ describe('the invite sheet’s one blue button (review)', () => {
       configurable: true,
       value: { writeText: (text: string) => (written.push(text), Promise.resolve()) },
     });
-    const { getByText, queryByText } = render(<InvitePanel poolId="p-a" invites={[invite({})]} />);
+    const { getByText, queryByText } = render(<InvitePanel groupId="p-a" invites={[invite({})]} />);
     fireEvent.click(getByText('Copy link'));
     await waitFor(() => expect(getByText('Copied')).toBeTruthy());
     expect(written[0]).toMatch(/^https?:\/\/[^/]+\/join\/abc$/);
@@ -195,7 +195,7 @@ describe('the invite sheet’s one blue button (review)', () => {
       matches: q === '(pointer: coarse)',
     })) as typeof window.matchMedia;
     try {
-      const { getByText } = render(<InvitePanel poolId="p-a" invites={[invite({})]} />);
+      const { getByText } = render(<InvitePanel groupId="p-a" invites={[invite({})]} />);
       fireEvent.click(getByText('Copy link'));
       await waitFor(() => expect(shared).toHaveLength(1));
       expect((shared[0] as { url: string }).url).toMatch(/\/join\/abc$/);
@@ -225,7 +225,7 @@ describe('turning notifications off on this device (review)', () => {
       return found!;
     });
     expect(off.textContent).toBe('Turn off notifications on this device');
-    expect(off.className).toContain('text-pool-500');
+    expect(off.className).toContain('text-gray-500');
     await act(async () => fireEvent.click(off));
     await waitFor(() => expect(off.isConnected).toBe(false));
     device.state = 'off';

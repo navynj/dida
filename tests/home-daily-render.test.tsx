@@ -2,7 +2,7 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// The Add ripple slot reaches for the sheet, which reaches for the router.
+// The Add note slot reaches for the sheet, which reaches for the router.
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
   usePathname: () => '/',
@@ -10,9 +10,9 @@ vi.mock('next/navigation', () => ({
 }));
 
 import { ROW_SURFACE } from '@/features/home-daily/depth';
-import { RippleRow } from '@/features/home-daily/ripple-row';
-import type { RippleWithSplash } from '@/lib/queries/ripples';
-import { wallClockToInstant } from '@/lib/ripple-kind';
+import { NoteRow } from '@/features/home-daily/note-row';
+import type { NoteWithPage } from '@/lib/queries/notes';
+import { wallClockToInstant } from '@/lib/note-kind';
 import { written } from './written-on';
 
 const TZ = 'America/Vancouver';
@@ -36,7 +36,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function ripple(over: Partial<RippleWithSplash> = {}): RippleWithSplash {
+function note(over: Partial<NoteWithPage> = {}): NoteWithPage {
   return written({
     id: 'r1',
     author_id: 'a1',
@@ -59,11 +59,11 @@ function ripple(over: Partial<RippleWithSplash> = {}): RippleWithSplash {
   });
 }
 
-function row(over: Partial<RippleWithSplash> = {}) {
-  return render(<RippleRow ripple={ripple(over)} timeZone={TZ} now={NOW} />);
+function row(over: Partial<NoteWithPage> = {}) {
+  return render(<NoteRow note={note(over)} timeZone={TZ} now={NOW} />);
 }
 
-describe('a Ripple on the axis', () => {
+describe('a Note on the axis', () => {
   it('shows its author-local time, not a converted one', () => {
     const { getByText } = row();
     expect(getByText('09:00')).toBeTruthy();
@@ -83,7 +83,7 @@ describe('a Ripple on the axis', () => {
     expect(container.querySelectorAll('svg')).toHaveLength(1);
   });
 
-  // A ripple has no lane of its own since 0042, so no badge: the text is pure note.
+  // A note has no category of its own since 0042, so no badge: the text is pure note.
   it('shows the note alone (SPEC 7, 0042)', () => {
     const { getByText, queryByText } = row();
     expect(queryByText('🔍')).toBeNull();
@@ -110,7 +110,7 @@ describe('a Ripple on the axis', () => {
     expect(done.container.querySelectorAll('.wave-travel')).toHaveLength(0);
   });
 
-  it('gives a locked Ripple no marker of its own', () => {
+  it('gives a locked Note no marker of its own', () => {
     // SPEC: this view is mine alone; lock state surfaces in the mini sheet.
     const { container } = row({ body: 'the thing I am not saying out loud yet' });
     expect(container.textContent).not.toMatch(/lock/i);
@@ -135,7 +135,7 @@ describe('motion on the row (H10)', () => {
 
 describe('the rope', () => {
   it('is masked by the wave stack rather than showing through it', () => {
-    const { container } = render(<RippleRow ripple={ripple()} timeZone={TZ} now={NOW} />);
+    const { container } = render(<NoteRow note={note()} timeZone={TZ} now={NOW} />);
 
     // Queried through the constant: the row takes its ground from the surface
     // it sits on, so the class is a variable reference, not a literal.
@@ -180,7 +180,7 @@ describe('the duration tag', () => {
 
 describe('one tone, inverted by surface (H9a, H15c)', () => {
   it('never draws a wave in a second tone, whatever the record', () => {
-    const cases: Partial<RippleWithSplash>[] = [
+    const cases: Partial<NoteWithPage>[] = [
       {},
       { planned: true, ended_at: null },
       {

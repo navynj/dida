@@ -6,11 +6,11 @@
 //
 //   SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… \
 //     node --no-warnings=MODULE_TYPELESS_PACKAGE_JSON scripts/reencode-media.mjs \
-//       [--ripple <id>] [--apply]
+//       [--note <id>] [--apply]
 //
-// Two kinds of work, per photo a ripple names:
+// Two kinds of work, per photo a note names:
 //   - over 300 KB: drawn again as WebP at most 1600px, with a 1024px display
-//     copy and a 400px thumbnail, at a new path; every ripple naming it is
+//     copy and a 400px thumbnail, at a new path; every note naming it is
 //     moved to the new path and its sizes (`media_meta`), and only then are
 //     the old object and its copies removed. A cutout still over 500 KB at
 //     1600px goes at 1024px. When the result is not smaller, it is left alone.
@@ -27,8 +27,8 @@
 // was read is left as it is, and what was uploaded for it removed. Run again,
 // it finds nothing left to do.
 //
-// --ripple <id> does only the photos that ripple names, to check one in the
-// app before the rest. A photo another ripple names too moves for both.
+// --note <id> does only the photos that note names, to check one in the
+// app before the rest. A photo another note names too moves for both.
 import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
 import { readdirSync } from 'node:fs';
@@ -47,10 +47,10 @@ import {
 } from './media-copies.mjs';
 
 const apply = process.argv.includes('--apply');
-const rippleAt = process.argv.indexOf('--ripple');
-const onlyRipple = rippleAt === -1 ? null : process.argv[rippleAt + 1];
-if (rippleAt !== -1 && !/^[0-9a-f-]{36}$/i.test(onlyRipple ?? '')) {
-  console.error('✖ --ripple takes a ripple id (a uuid).');
+const noteAt = process.argv.indexOf('--note');
+const onlyNote = noteAt === -1 ? null : process.argv[noteAt + 1];
+if (noteAt !== -1 && !/^[0-9a-f-]{36}$/i.test(onlyNote ?? '')) {
+  console.error('✖ --note takes a note id (a uuid).');
   process.exit(2);
 }
 const url = process.env.SUPABASE_URL;
@@ -115,7 +115,7 @@ for (let from = 0; ; from += PAGE) {
     .neq('media', '{}')
     .order('id')
     .range(from, from + PAGE - 1);
-  if (error) throw new Error(`reading ripples failed: ${error.message}`);
+  if (error) throw new Error(`reading notes failed: ${error.message}`);
   rows.push(...data);
   if (data.length < PAGE) break;
 }
@@ -132,10 +132,10 @@ for (const row of rows) {
   }
 }
 
-if (onlyRipple) {
-  const row = rows.find((r) => r.id === onlyRipple);
+if (onlyNote) {
+  const row = rows.find((r) => r.id === onlyNote);
   if (!row) {
-    console.error('✖ That ripple names no photo (or does not exist).');
+    console.error('✖ That note names no photo (or does not exist).');
     process.exit(1);
   }
   for (const path of photos.keys()) if (!row.media.includes(path)) photos.delete(path);
@@ -185,10 +185,10 @@ const reencodeBytes = tally.reencode.reduce((sum, p) => sum + p.info.size, 0);
 
 console.log(
   (apply ? `Applying to ${ref}` : `Dry run on ${ref} (nothing written)`) +
-    (onlyRipple ? ', one ripple only' : ''),
+    (onlyNote ? ', one note only' : ''),
 );
 console.log(
-  `  ${tally.photos} photos named by ${rows.length} ripples; ${objects.size} objects stored`,
+  `  ${tally.photos} photos named by ${rows.length} notes; ${objects.size} objects stored`,
 );
 console.log(
   `  over ${kb(REENCODE_OVER_BYTES)}, to draw again: ${tally.reencode.length} (${kb(reencodeBytes)})`,
@@ -198,9 +198,9 @@ console.log(
   `  already fine: ${tally.done}; GIF, left as is: ${tally.gif}; ` +
     `unknown format: ${tally.unknownFormat}; named but not stored: ${tally.missing}`,
 );
-if (!onlyRipple) {
+if (!onlyNote) {
   console.log(
-    `  stored but named by no ripple (left alone): ${orphans.length} ` +
+    `  stored but named by no note (left alone): ${orphans.length} ` +
       `(${kb(orphans.reduce((s, o) => s + o.size, 0))})`,
   );
 }
@@ -257,7 +257,7 @@ async function reencode(photo, index) {
     (display ? `, display ${kb(display.bytes.length)}` : '') +
     (thumb ? `, thumb ${kb(thumb.bytes.length)}` : '') +
     (capped ? '  (cutout capped at 1024)' : '') +
-    (photo.rowIds.length > 1 ? `  (${photo.rowIds.length} ripples)` : '');
+    (photo.rowIds.length > 1 ? `  (${photo.rowIds.length} notes)` : '');
   if (full.bytes.length >= photo.info.size) {
     result.skipped += 1;
     console.log(`${line}  — not smaller, left alone`);
@@ -315,11 +315,11 @@ async function reencode(photo, index) {
     // Nothing points at the new copies: they go, the old photo stays.
     await storage.remove(BUCKET, written);
     result.raced += 1;
-    console.log(`  ${label} its ripple changed meanwhile; left as it was`);
+    console.log(`  ${label} its note changed meanwhile; left as it was`);
   } else {
     // Some rows moved, some did not: both objects are named, so both stay.
     result.raced += 1;
-    console.log(`  ${label} ${moved}/${photo.rowIds.length} ripples moved; old photo kept`);
+    console.log(`  ${label} ${moved}/${photo.rowIds.length} notes moved; old photo kept`);
   }
 }
 

@@ -8,21 +8,21 @@ import type { Card } from '@/features/home/grid';
 afterEach(cleanup);
 
 const card = (over: Partial<Card>): Card =>
-  ({ body: '', ripples: [], photos: [], ...over }) as unknown as Card;
+  ({ body: '', notes: [], photos: [], ...over }) as unknown as Card;
 
 describe('the phone’s top card, under its title (H42f)', () => {
   it('reads every block’s words oldest first, then the first photo’s thumbnail alone', () => {
     const { container } = render(
       <CardPreview
         card={card({
-          ripples: [
+          notes: [
             { id: 'r1', note: 'First lines', createdAt: '', initials: 'YL', authorId: 'u' },
             { id: 'r2', note: '  ', createdAt: '', initials: 'YL', authorId: 'u' },
             { id: 'r3', note: 'Then more', createdAt: '', initials: 'YL', authorId: 'u' },
           ],
           photos: [
-            { rippleId: 'r1', path: 'a/one.webp' },
-            { rippleId: 'r3', path: 'a/two.webp' },
+            { noteId: 'r1', path: 'a/one.webp' },
+            { noteId: 'r3', path: 'a/two.webp' },
           ],
         })}
         signed={{ 'a/one.webp': 'https://signed/one', 'a/two.webp': 'https://signed/two' }}

@@ -29,7 +29,7 @@ describe('an invite link visit', () => {
 
   it('counts nothing else', () => {
     expect(visit({ pathname: '/join/tok123/extra' })).toBeNull();
-    expect(visit({ pathname: '/pool/p' })).toBeNull();
+    expect(visit({ pathname: '/group/p' })).toBeNull();
     expect(visit({ method: 'POST' })).toBeNull();
   });
 

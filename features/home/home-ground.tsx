@@ -5,11 +5,11 @@ import { useSeenOnTop } from '@/features/responses/seen';
 import { useRouter } from 'next/navigation';
 
 import { useInputSheet } from '@/features/input-sheet/sheet-provider';
-import { CategorySheet } from '@/features/lanes/category-sheet';
-import { LanesSheet } from '@/features/lanes/lanes-sheet';
-import { deleteRipple } from '@/features/ripple-sheet/actions';
-import { deleteSplash, setSplashPinned } from '@/features/splash/actions';
-import type { SplashSummary } from '@/features/splash/summary';
+import { CategorySheet } from '@/features/categories/category-sheet';
+import { CategoriesSheet } from '@/features/categories/categories-sheet';
+import { deleteNote } from '@/features/note-sheet/actions';
+import { deletePage, setPagePinned } from '@/features/page/actions';
+import type { PageSummary } from '@/features/page/summary';
 import type { MyCategory } from '@/lib/queries/profile';
 import type { IsoDate } from '@/lib/time';
 import { useOptimisticAction } from '@/lib/use-optimistic-action';
@@ -21,7 +21,7 @@ import { seatDraft } from './stack-draft';
 import { useStackDraft } from './use-stack-draft';
 import { GroundFoot } from './ground-foot';
 import { byNewest, newestIn, placeCard, withEdits, type Card, type GridColumn } from './grid';
-import { LaneGrid, type GridHandle, type Ring } from './lane-grid';
+import { CategoryGrid, type GridHandle, type Ring } from './category-grid';
 import { PinnedCards } from './pinned-cards';
 import { StairBoard } from './stair-board';
 import { useFlip } from './use-flip';
@@ -34,8 +34,8 @@ import { useBoardEditing, useLayoutHistory } from '@/features/month-board/use-bo
 import type { Recipe } from '@/features/month-board/layout';
 import { useLayoutDrafts } from '@/features/month-board/use-layout-drafts';
 import { useWide } from '@/components/ui/use-wide';
-import { monthKey } from '@/features/splash/summary';
-import { splashHref } from './scope';
+import { monthKey } from '@/features/page/summary';
+import { pageHref } from './scope';
 import { DidaMark } from '@/components/ui/dida-mark';
 import { PlaceHeader } from '@/features/header/place-header';
 import { usePeople } from '@/features/people/people-provider';
@@ -56,28 +56,28 @@ import { useSettings } from '@/features/settings/use-settings';
 export type Board = 'stair' | 'flip';
 export const BOARD: Board = 'stair';
 
-/** How long the commit ripple is given at a new post's mark once the real one has landed. */
+/** How long the commit note is given at a new post's mark once the real one has landed. */
 const RING_MS = 1800;
 /** The post on top, remembered for this tab, so coming back finds it again (round 3). */
 const TOP_KEY = 'weming.home-top';
 
 /**
  * Home, the water ground (SPEC 5, H22; round 3): one solid #0507C9 surface
- * in two linked halves. Above, the **Lane view** — the grid, lanes across
+ * in two linked halves. Above, the **Category view** — the grid, categories across
  * and days down — or the **Date view** — the days as a list, each day's
  * posts as pills — chosen by the header's toggle and remembered per device.
  * Below, the diving board — the posts as a staircase around the top card.
  * The ring plays at the mark or pill of whichever card the stack is
  * heading to; tapping a mark, a pill or a pinned card brings its card up.
  *
- * The header: the lane glyph at the left opens lane management; the
+ * The header: the category glyph at the left opens category management; the
  * toggle at the centre. Pinned posts are cards under the header on a
  * phone, above the stack on a wide screen. Compose is the white disc at
  * the bottom right. Coming back from a post's page finds the same card on
  * top.
  *
  * A post just dropped is on the grid and on top of the stack before the
- * server has it (CLAUDE.md, the principle); lanes edited read edited at
+ * server has it (CLAUDE.md, the principle); categories edited read edited at
  * once; a post deleted a moment ago is gone.
  */
 export function HomeGround({
@@ -89,13 +89,13 @@ export function HomeGround({
   initials,
   scrollToMonth,
   topParam = null,
-  poolColumns = [],
+  groupColumns = [],
   board = BOARD,
   initialView = 'board',
 }: {
   /** Newest first. */
   cards: Card[];
-  pinned: SplashSummary[];
+  pinned: PageSummary[];
   categories: MyCategory[];
   today: IsoDate;
   timeZone: string;
@@ -105,15 +105,15 @@ export function HomeGround({
   /** `?top=`: the post to open with on top, where a post's page sends Home back to. */
   topParam?: string | null;
   /**
-   * After my lanes, one column per pool holding my pool records and joint
-   * records I have not filed (0014, H45), headed by the pool's monogram and name.
+   * After my categories, one column per group holding my group records and joint
+   * records I have not filed (0014, H45), headed by the group's monogram and name.
    */
-  poolColumns?: GridColumn[];
+  groupColumns?: GridColumn[];
   board?: Board;
   /** The view a visit opens on: the Calendar, always, outside a test (review). */
   initialView?: HomeView;
 }) {
-  const [newLane, setNewLane] = useState(false);
+  const [newCategory, setNewCategory] = useState(false);
   // The gear's sheet (0059), and my profile from my face.
   const settings = useSettings();
   const [profile, setProfile] = useState(false);
@@ -136,7 +136,7 @@ export function HomeGround({
   const { compose } = useShellData();
   const stackDraft = useStackDraft(timeZone, today);
   const writing = stackDraft.draft !== null;
-  const lanes = useOptimisticAction(categories);
+  const categoryState = useOptimisticAction(categories);
   // Pinned from the card's menu shows at once (CLAUDE.md, the principle).
   const pins = useOptimisticAction(pinned);
   const pinnedIds = useMemo(() => new Set(pins.value.map((p) => p.id)), [pins.value]);
@@ -144,33 +144,32 @@ export function HomeGround({
     pins.run(
       (current) =>
         on
-          ? [{ ...card.splash, pinnedAt: new Date().toISOString() }, ...current]
-          : current.filter((p) => p.id !== card.splash.id),
-      () => setSplashPinned(card.splash.id, on),
+          ? [{ ...card.page, pinnedAt: new Date().toISOString() }, ...current]
+          : current.filter((p) => p.id !== card.page.id),
+      () => setPagePinned(card.page.id, on),
     );
   // Gone the moment it is asked for, from every surface; a lone block is its own post.
   const remove = (card: Card): void => {
-    markDeleted(card.splash.id);
+    markDeleted(card.page.id);
     // The rows follow in the action's own response (revalidatePath): no second read.
-    void (card.splash.orphan ? deleteRipple(card.splash.id) : deleteSplash(card.splash.id));
+    void (card.page.orphan ? deleteNote(card.page.id) : deletePage(card.page.id));
   };
   const grid = useRef<GridHandle>(null);
 
   // The post just dropped takes its place before the server has it; once the
   // real row is on the ground the optimistic one steps aside. A post deleted
   // a moment ago is gone before the re-read.
-  const landed =
-    pendingDrop !== null && cards.some(({ splash }) => splash.id === pendingDrop.splash.id);
+  const landed = pendingDrop !== null && cards.some(({ page }) => page.id === pendingDrop.page.id);
   const shown = useMemo(() => {
     // An edit made a moment ago shows at once (review).
     const kept = withEdits(cards, pendingEdits).filter(
-      ({ splash }) => !pendingDeletes.includes(splash.id),
+      ({ page }) => !pendingDeletes.includes(page.id),
     );
     if (!pendingDrop || landed) return kept;
     return [
       ...kept,
       {
-        ...placeCard(pendingDrop.splash, pendingDrop.note ?? '', timeZone),
+        ...placeCard(pendingDrop.page, pendingDrop.note ?? '', timeZone),
         ...pendingDrop.home?.card,
       },
     ].sort(byNewest);
@@ -182,27 +181,27 @@ export function HomeGround({
     return () => window.clearTimeout(timer);
   }, [landed, clearDropped]);
 
-  // A pool's column for a post just dropped there, until the server's has it.
+  // A group's column for a post just dropped there, until the server's has it.
   const pendingColumn = landed ? undefined : pendingDrop?.home?.column;
   const columns = useMemo(
     () => [
-      ...lanes.value,
-      ...poolColumns,
-      ...(pendingColumn && !poolColumns.some((c) => c.id === pendingColumn.id)
+      ...categoryState.value,
+      ...groupColumns,
+      ...(pendingColumn && !groupColumns.some((c) => c.id === pendingColumn.id)
         ? [pendingColumn]
         : []),
     ],
-    [lanes.value, poolColumns, pendingColumn],
+    [categoryState.value, groupColumns, pendingColumn],
   );
   // The stack, the grid and the board hold the draft too, on its date (H80).
   const seated = useMemo(() => seatDraft(shown, stackDraft.card), [shown, stackDraft.card]);
-  const ids = useMemo(() => seated.map((card) => card.splash.id), [seated]);
+  const ids = useMemo(() => seated.map((card) => card.page.id), [seated]);
   // What opens on top: the post a page sent Home back to, else the month's
   // newest under `?m=`, else the newest.
   const [initialTop] = useState(
     () =>
       (topParam && ids.includes(topParam) ? topParam : null) ??
-      (scrollToMonth ? newestIn(shown, scrollToMonth)?.splash.id : null) ??
+      (scrollToMonth ? newestIn(shown, scrollToMonth)?.page.id : null) ??
       ids[0] ??
       null,
   );
@@ -227,18 +226,23 @@ export function HomeGround({
   // Each save the database takes, kept to undo per piece and view until I leave (review).
   const history = useLayoutHistory();
   const drafts = useLayoutDrafts(shown, null, 'calendar', history.recorders.calendar);
-  // The Lane view's own (0045): its layout read as the card's, saved as the Lane view's.
-  const laneShown = useMemo(
+  // The Category view's own (0045): its layout read as the card's, saved as the Category view's.
+  const categoryShown = useMemo(
     () =>
       shown.map((card) => ({
         ...card,
-        layout: card.laneLayout?.layout,
-        layoutSource: card.laneLayout?.layoutSource,
-        poolLayout: card.laneLayout?.poolLayout,
+        layout: card.categoryLayout?.layout,
+        layoutSource: card.categoryLayout?.layoutSource,
+        groupLayout: card.categoryLayout?.groupLayout,
       })),
     [shown],
   );
-  const laneDrafts = useLayoutDrafts(laneShown, null, 'lane', history.recorders.lane);
+  const categoryDrafts = useLayoutDrafts(
+    categoryShown,
+    null,
+    'category',
+    history.recorders.category,
+  );
   // The recipe the board drew each piece with: what Inline shows while it is the recipe's.
   const [recipes, setRecipes] = useState<Record<string, Recipe>>({});
   const wide = useWide();
@@ -248,19 +252,19 @@ export function HomeGround({
   // From a day on the calendar, on that day (H84).
   const startCompose = (day: IsoDate | null = null): void =>
     wide ? stackDraft.open(null, day) : openSheet(null, day);
-  const laneView = view === 'lane';
-  // The panel edits the view on screen: the Calendar's layouts, or the Lane view's.
-  const viewDrafts = laneView ? laneDrafts : drafts;
+  const categoryView = view === 'category';
+  // The panel edits the view on screen: the Calendar's layouts, or the Category view's.
+  const viewDrafts = categoryView ? categoryDrafts : drafts;
   // The draft's mark on its day, where the ring sits while it is written (H80).
   const boardCards = useMemo(
     () => seatDraft(drafts.drawn, stackDraft.card),
     [drafts.drawn, stackDraft.card],
   );
   const gridCards = useMemo(
-    () => seatDraft(laneView ? laneDrafts.drawn : shown, stackDraft.card),
-    [laneView, laneDrafts.drawn, shown, stackDraft.card],
+    () => seatDraft(categoryView ? categoryDrafts.drawn : shown, stackDraft.card),
+    [categoryView, categoryDrafts.drawn, shown, stackDraft.card],
   );
-  const topCard = viewDrafts.drawn.find((card) => card.splash.id === heading) ?? null;
+  const topCard = viewDrafts.drawn.find((card) => card.page.id === heading) ?? null;
   const goTo = pickWhenFree;
   // Direct manipulation (review): a second tap on the top card's piece edits
   // it by hand. Every Home layout is mine to set. More opens the panel on a
@@ -277,9 +281,9 @@ export function HomeGround({
   const editing = useBoardEditing({
     drafts: viewDrafts,
     history,
-    view: laneView ? 'lane' : 'calendar',
+    view: categoryView ? 'category' : 'calendar',
     topId: heading,
-    canEdit: (view === 'board' && (wide || editMode)) || laneView,
+    canEdit: (view === 'board' && (wide || editMode)) || categoryView,
     onPick: goTo,
     // More toggles the popover on a desktop; on a phone it opens the sheet.
     onMore: () => (wide ? setPanelOpen((was) => !was) : setSheetOpen(true)),
@@ -295,8 +299,8 @@ export function HomeGround({
   };
   const router = useRouter();
   const openRecord = (id: string): void => {
-    const card = shown.find((c) => c.splash.id === id);
-    router.push(card?.href ?? splashHref(id), { scroll: false });
+    const card = shown.find((c) => c.page.id === id);
+    router.push(card?.href ?? pageHref(id), { scroll: false });
   };
 
   // A bare `/` reached by the browser's back button finds the card that was
@@ -354,7 +358,7 @@ export function HomeGround({
   }, [draftDay]);
 
   // A post just dropped lands on top of the stack, on the spring, ringed.
-  const droppedId = pendingDrop?.splash.id ?? null;
+  const droppedId = pendingDrop?.page.id ?? null;
   useEffect(() => {
     if (!droppedId) return;
     goTo(droppedId);
@@ -364,7 +368,7 @@ export function HomeGround({
   }, [droppedId]);
 
   // `?m=` while the ground is already open: the month's newest post comes up.
-  const monthTop = scrollToMonth ? (newestIn(shown, scrollToMonth)?.splash.id ?? null) : null;
+  const monthTop = scrollToMonth ? (newestIn(shown, scrollToMonth)?.page.id ?? null) : null;
   useEffect(() => {
     if (monthTop) goTo(monthTop);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -373,7 +377,7 @@ export function HomeGround({
   // The Board view's month: `?m=` when given, else the month of the post on
   // top, else this month; its arrows move it from there.
   const [boardMonth, setBoardMonth] = useState(() => {
-    const top = topParam ? shown.find((card) => card.splash.id === initialTop) : undefined;
+    const top = topParam ? shown.find((card) => card.page.id === initialTop) : undefined;
     return scrollToMonth ?? (top ? monthKey(top.day) : monthKey(today));
   });
   // A new `?m=` while open moves the board there, set as it renders.
@@ -389,7 +393,7 @@ export function HomeGround({
   const waterIds = useMemo(() => new Set(ids.filter((id) => id !== heading)), [ids, heading]);
 
   const pinnedCards = useMemo(() => {
-    const byId = new Map(shown.map((card) => [card.splash.id, card]));
+    const byId = new Map(shown.map((card) => [card.page.id, card]));
     return pins.value
       .filter((p) => !pendingDeletes.includes(p.id))
       .map((p) => byId.get(p.id) ?? placeCard(p, '', timeZone));
@@ -401,7 +405,7 @@ export function HomeGround({
     <PinnedCards
       slot={slot}
       cards={pinnedCards}
-      categories={lanes.value}
+      categories={categoryState.value}
       initials={initials}
       onPick={goTo}
     />
@@ -422,7 +426,7 @@ export function HomeGround({
           // Wide, every view on the left takes two thirds and the stack one (review).
           className="flex min-h-0 flex-1 flex-col lg:min-w-0 lg:flex-[2]"
         >
-          {/* The header (0059), a pool's in shape: Home alone, the bell, my
+          {/* The header (0059), a group's in shape: Home alone, the bell, my
               face, the gear; the views beneath. */}
           <div data-home-header>
             <PlaceHeader
@@ -437,16 +441,16 @@ export function HomeGround({
             />
           </div>
 
-          {dropMessage || lanes.message ? (
+          {dropMessage || categoryState.message ? (
             <p role="alert" className="shrink-0 px-6 pb-2 text-sm text-white/80">
-              {dropMessage ?? lanes.message}
+              {dropMessage ?? categoryState.message}
             </p>
           ) : null}
 
           {pinnedStrip('phone')}
           {boardView ? (
             // In the grid's place, the stack beside or beneath it as in the
-            // Lane view: a tap brings the post's card to the top.
+            // Category view: a tap brings the post's card to the top.
             <BoardFrame>
               <MonthBoard
                 onCompose={startCompose}
@@ -455,9 +459,9 @@ export function HomeGround({
                 onMonth={setBoardMonth}
                 today={today}
                 ring={ring}
-                dropped={pendingDrop?.splash.id ?? null}
+                dropped={pendingDrop?.page.id ?? null}
                 onPick={phoneBoard && !editMode ? openRecord : goTo}
-                lanes={columns}
+                categories={columns}
                 onDrawn={setRecipes}
                 editing={phoneBoard && !editMode ? null : editing}
                 onShare={setSharing}
@@ -467,7 +471,7 @@ export function HomeGround({
             </BoardFrame>
           ) : (
             <>
-              <LaneGrid
+              <CategoryGrid
                 ref={grid}
                 view={view}
                 cards={gridCards}
@@ -477,12 +481,12 @@ export function HomeGround({
                 today={today}
                 ring={ring}
                 waterIds={waterIds}
-                // No face above the lanes on Home (review): my profile is the gear's.
+                // No face above the categories on Home (review): my profile is the gear's.
                 initials={null}
                 scrollToMonth={scrollToMonth}
                 onPick={goTo}
-                onCreateLane={() => setNewLane(true)}
-                editing={laneView ? editing : null}
+                onCreateCategory={() => setNewCategory(true)}
+                editing={categoryView ? editing : null}
               />
             </>
           )}
@@ -499,7 +503,7 @@ export function HomeGround({
             <StairBoard
               cards={seated}
               flip={flip}
-              categories={lanes.value}
+              categories={categoryState.value}
               initials={initials}
               pinnedIds={pinnedIds}
               onPin={pin}
@@ -524,22 +528,27 @@ export function HomeGround({
               }
             />
           ) : (
-            <FlipBoard cards={shown} flip={flip} categories={lanes.value} initials={initials} />
+            <FlipBoard
+              cards={shown}
+              flip={flip}
+              categories={categoryState.value}
+              initials={initials}
+            />
           )}
           {/* Desktop (review): the toolbar's More opens the layout as a popover
               anchored to it, following its tab; nothing under the stack. */}
-          {panelOpen && wide && topCard && editing.activeId === topCard.splash.id ? (
+          {panelOpen && wide && topCard && editing.activeId === topCard.page.id ? (
             <LayoutPopover
               card={topCard}
-              recipe={recipes[topCard.splash.id] ?? null}
-              layout={viewDrafts.shown(topCard.splash.id).layout}
-              source={viewDrafts.shown(topCard.splash.id).source}
+              recipe={recipes[topCard.page.id] ?? null}
+              layout={viewDrafts.shown(topCard.page.id).layout}
+              source={viewDrafts.shown(topCard.page.id).source}
               home
-              view={laneView ? 'lane' : 'calendar'}
+              view={categoryView ? 'category' : 'calendar'}
               only={editing.part.kind === 'piece' ? 'all' : editing.part.kind}
               message={viewDrafts.message}
-              onEdit={(patch, clear) => viewDrafts.edit(topCard.splash.id, patch, clear)}
-              onRevert={() => viewDrafts.revertToPool(topCard.splash.id)}
+              onEdit={(patch, clear) => viewDrafts.edit(topCard.page.id, patch, clear)}
+              onRevert={() => viewDrafts.revertToGroup(topCard.page.id)}
               onClose={() => setPanelOpen(false)}
             />
           ) : null}
@@ -547,20 +556,20 @@ export function HomeGround({
             <LayoutSheet
               editing={editing}
               card={topCard}
-              recipe={recipes[topCard.splash.id] ?? null}
-              layout={viewDrafts.shown(topCard.splash.id).layout}
-              source={viewDrafts.shown(topCard.splash.id).source}
+              recipe={recipes[topCard.page.id] ?? null}
+              layout={viewDrafts.shown(topCard.page.id).layout}
+              source={viewDrafts.shown(topCard.page.id).source}
               home
-              view={laneView ? 'lane' : 'calendar'}
+              view={categoryView ? 'category' : 'calendar'}
               message={viewDrafts.message}
-              onEdit={(patch, clear) => viewDrafts.edit(topCard.splash.id, patch, clear)}
-              onRevert={() => viewDrafts.revertToPool(topCard.splash.id)}
+              onEdit={(patch, clear) => viewDrafts.edit(topCard.page.id, patch, clear)}
+              onRevert={() => viewDrafts.revertToGroup(topCard.page.id)}
               onClose={() => setSheetOpen(false)}
             />
           ) : null}
 
-          {/* The foot (H23): Home — each tap switches the view, Lane to
-              Date and back (review) — then Pool, and compose at the right. */}
+          {/* The foot (H23): Home — each tap switches the view, Category to
+              Date and back (review) — then Group, and compose at the right. */}
           <GroundFoot here="home" onCompose={() => startCompose()} />
         </div>
 
@@ -568,8 +577,12 @@ export function HomeGround({
         <GroundFoot slot="wide" here="home" onCompose={() => startCompose()} />
       </div>
 
-      {newLane ? (
-        <CategorySheet category={null} apply={lanes.run} onClose={() => setNewLane(false)} />
+      {newCategory ? (
+        <CategorySheet
+          category={null}
+          apply={categoryState.run}
+          onClose={() => setNewCategory(false)}
+        />
       ) : null}
       <SettingsSheet
         title="Settings"
@@ -578,14 +591,18 @@ export function HomeGround({
             key: 'home',
             label: 'Home',
             render: () => (
-              <section data-settings-lanes className="flex flex-col gap-3">
+              <section data-settings-categories className="flex flex-col gap-3">
                 <h2 className="text-ink font-semibold">My categories</h2>
-                <LanesSheet categories={lanes.value} apply={lanes.run} message={lanes.message} />
+                <CategoriesSheet
+                  categories={categoryState.value}
+                  apply={categoryState.run}
+                  message={categoryState.message}
+                />
               </section>
             ),
           },
           { key: 'theme', label: 'Theme', render: () => <ThemePicker /> },
-          // Leave Pool's place on Home (H53): the account's own door, small.
+          // Leave Group's place on Home (H53): the account's own door, small.
           { key: 'advanced', label: 'Advanced', render: () => <DeleteAccount /> },
         ]}
       />
@@ -593,9 +610,9 @@ export function HomeGround({
       {sharing ? (
         <ShareSheet
           cards={drafts.drawn}
-          lanes={columns}
+          categories={columns}
           view={sharing}
-          poolName={null}
+          groupName={null}
           onClose={() => setSharing(null)}
         />
       ) : null}

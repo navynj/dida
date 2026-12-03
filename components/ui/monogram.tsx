@@ -1,6 +1,6 @@
 'use client';
 
-import { monogram } from '@/features/pool/monogram';
+import { monogram } from '@/features/group/monogram';
 import { useStableUrl } from '@/lib/use-stable-media';
 
 const SIZES = {
@@ -8,19 +8,19 @@ const SIZES = {
   tile: 'h-[76px] w-[76px] rounded-2xl text-2xl',
   // A row in the switcher.
   row: 'h-10 w-10 rounded-xl text-sm',
-  // On a card or a mark on Home: which pool a post is shared to.
+  // On a card or a mark on Home: which group a post is shared to.
   chip: 'h-4 min-w-4 rounded px-0.5 text-[10px]',
-  // On the calendar on Home, in a joint splash's faces' place: a face's size.
+  // On the calendar on Home, in a joint page's faces' place: a face's size.
   face: 'h-3 min-w-3 overflow-hidden rounded-[3px] px-px text-[10px] leading-none',
-  // A Home column of a pool's Just-mine splashes, where an emoji would be.
+  // A Home column of a group's Just-mine pages, where an emoji would be.
   head: 'h-7 w-7 rounded-lg text-[10px]',
-  // A pool on the strip at the foot (review): a 40px rounded square, so a
-  // pool never reads as a person (people are circles).
+  // A group on the strip at the foot (review): a 40px rounded square, so a
+  // group never reads as a person (people are circles).
   nav: 'h-10 w-10 rounded-lg text-sm',
 } as const;
 
 /**
- * A pool's monogram tile (1c): two characters of its name in blue on the
+ * A group's monogram tile (1c): two characters of its name in blue on the
  * pale tint, a rounded square. The pale tint is a surface, never text, and
  * the blue is the emphasis colour; the tile is a name, not an action.
  */
@@ -32,7 +32,7 @@ export function Monogram({
 }: {
   name: string;
   size?: keyof typeof SIZES;
-  /** The pool's photo (0024), drawn in the same tile; the letters when there is none. */
+  /** The group's photo (0024), drawn in the same tile; the letters when there is none. */
   photo?: string | null;
   className?: string;
 }) {
@@ -48,7 +48,7 @@ export function Monogram({
         alt=""
         aria-hidden
         data-monogram={letters}
-        data-pool-photo
+        data-group-photo
         draggable={false}
         className={`inline-flex shrink-0 object-cover ${SIZES[size]} ${className}`}
       />

@@ -5,7 +5,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { markSeen } from './seen-sync';
 
 /**
- * When I last saw each splash, so a ripple of mine with reactions or
+ * When I last saw each page, so a note of mine with reactions or
  * replies newer than that carries a dot beside its avatar until I see it
  * (H25). The record is on the server (H86, 0078: every device reads it
  * back, `adoptSeen`); browser storage is the quick copy the dots read the
@@ -15,7 +15,7 @@ import { markSeen } from './seen-sync';
 const SEEN = 'weming.response-seen';
 const SEEN_EVENT = 'weming:response-seen';
 
-/** What each splash's last open was before this one, in this tab: the open page's dots. */
+/** What each page's last open was before this one, in this tab: the open page's dots. */
 const before = new Map<string, string | null>();
 
 function read(): Record<string, string> {
@@ -33,12 +33,12 @@ function read(): Record<string, string> {
  * opened with.
  */
 export function rememberSeen(
-  splashIds: string | string[],
+  pageIds: string | string[],
   at: Date = new Date(),
   /** Only listed in the bell: seen, its notifications left as they are. */
   listed = false,
 ): void {
-  const ids = typeof splashIds === 'string' ? [splashIds] : splashIds;
+  const ids = typeof pageIds === 'string' ? [pageIds] : pageIds;
   if (ids.length === 0) return;
   const all = read();
   for (const id of ids) {
@@ -51,7 +51,7 @@ export function rememberSeen(
     // Not remembered on this device, then; the server has it.
   }
   window.dispatchEvent(new Event(SEEN_EVENT));
-  markSeen({ splashes: ids, listed });
+  markSeen({ pages: ids, listed });
 }
 
 /**
@@ -94,7 +94,7 @@ function raw(): string {
 }
 
 /**
- * When I last opened each splash on this device — or null on the server and
+ * When I last opened each page on this device — or null on the server and
  * during hydration, which cannot know this device: no dot renders until the
  * browser has it.
  */
@@ -110,10 +110,10 @@ export function useSeen(): Record<string, string> | null {
 }
 
 /** On the open page: what the last open was before this one (undefined until the page remembers it). */
-export function useSeenBefore(splashId: string): string | null | undefined {
+export function useSeenBefore(pageId: string): string | null | undefined {
   // Re-read when the page remembers the open, which fills `before`.
   useSeen();
-  return before.has(splashId) ? before.get(splashId)! : undefined;
+  return before.has(pageId) ? before.get(pageId)! : undefined;
 }
 
 /** A dot: something from someone else newer than the last open; never opened counts as new. */
@@ -128,21 +128,21 @@ const READ_ON_TOP_MS = 1500;
 /**
  * The stack's top card is read in full (SPEC 5): once it has been on top a
  * moment, leaving it — flipping on, opening another place, closing the app
- * — counts as seeing its splash (H86), here and on every device. Not at
+ * — counts as seeing its page (H86), here and on every device. Not at
  * once, so a card's dots stay while it is being read, and a card flipped
  * past is not. `read`: the card shows its replies and reactions in full (a
  * wide screen), so its notifications are read with it; the phone's card
  * shows one line of them and leaves them unread.
  */
-export function useSeenOnTop(splashId: string | null, read: boolean): void {
+export function useSeenOnTop(pageId: string | null, read: boolean): void {
   useEffect(() => {
-    if (!splashId) return;
+    if (!pageId) return;
     const since = Date.now();
     let done = false;
     const leave = (): void => {
       if (done || Date.now() - since < READ_ON_TOP_MS) return;
       done = true;
-      rememberSeen(splashId, new Date(), !read);
+      rememberSeen(pageId, new Date(), !read);
     };
     const hidden = (): void => {
       if (document.visibilityState === 'hidden') leave();
@@ -152,5 +152,5 @@ export function useSeenOnTop(splashId: string | null, read: boolean): void {
       document.removeEventListener('visibilitychange', hidden);
       leave();
     };
-  }, [splashId, read]);
+  }, [pageId, read]);
 }

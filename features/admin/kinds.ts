@@ -1,15 +1,15 @@
 /**
  * The dashboard's one order of kinds (H71): legends, stacked bars (bottom
- * to top), member tables and tooltips all read Splash, Ripple, Reply,
+ * to top), member tables and tooltips all read Page, Note, Reply,
  * Reaction, then Opens. Plain data, no imports: the chart's client
  * component reads it too.
  */
-export const WRITE_KIND_ORDER = ['splash', 'ripple', 'reply', 'reaction'] as const;
+export const WRITE_KIND_ORDER = ['page', 'note', 'reply', 'reaction'] as const;
 export type WriteKindName = (typeof WRITE_KIND_ORDER)[number];
 
 export const KIND_LABEL: Record<WriteKindName | 'opens', string> = {
-  splash: 'Page',
-  ripple: 'Note',
+  page: 'Page',
+  note: 'Note',
   reply: 'Reply',
   reaction: 'Reaction',
   opens: 'Opens',
@@ -17,8 +17,8 @@ export const KIND_LABEL: Record<WriteKindName | 'opens', string> = {
 
 /** Okabe–Ito, told apart with most colour vision. */
 export const KIND_COLOR: Record<WriteKindName | 'opens', string> = {
-  splash: '#0072B2',
-  ripple: '#56B4E9',
+  page: '#0072B2',
+  note: '#56B4E9',
   reply: '#009E73',
   reaction: '#E69F00',
   opens: '#CC79A7',

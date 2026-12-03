@@ -17,7 +17,7 @@ export function funnelCells(f: Funnel): string[] {
   return [
     String(f.invited),
     String(f.joined),
-    String(f.firstSplash),
+    String(f.firstPage),
     formatRatio(f.day3.strict),
     formatRatio(f.day3.retained),
     formatRatio(f.day7.strict),

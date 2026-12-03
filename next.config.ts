@@ -32,6 +32,24 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_SENTRY_ENVIRONMENT: process.env.VERCEL_ENV ?? 'development',
     NEXT_PUBLIC_SENTRY_RELEASE: process.env.VERCEL_GIT_COMMIT_SHA ?? '',
   },
+  // The routes took the plain names (2026-12-03): pool → group, splash →
+  // page, lane → category. A link saved, shared or pushed before that still
+  // lands, on the same place under its new address. Nested first: a
+  // redirect is matched once, so /pool/x/lane/y must not stop at /group/x/lane/y.
+  async redirects() {
+    return [
+      {
+        source: '/pool/:id/lane/:category',
+        destination: '/group/:id/category/:category',
+        permanent: true,
+      },
+      { source: '/pool/:id/splash/:page', destination: '/group/:id/page/:page', permanent: true },
+      { source: '/pool/:path*', destination: '/group/:path*', permanent: true },
+      { source: '/splash/:path*', destination: '/page/:path*', permanent: true },
+      { source: '/lane/:path*', destination: '/category/:path*', permanent: true },
+      { source: '/admin/pools/:path*', destination: '/admin/groups/:path*', permanent: true },
+    ];
+  },
   // The push service worker (H32): never cached, so an update reaches every
   // browser on its next check; it may load nothing but itself.
   async headers() {

@@ -11,9 +11,9 @@ import { Avatar } from '@/features/people/avatar';
 export type HeaderFace = { userId: string; initials: string };
 
 /**
- * The header (0059), one structure on Home and in a pool. Row 1: the place
- * — Home alone, or the pool's photo or monogram and its name — then
- * the bell, the faces, "+" (a pool's, the invite), the gear. Row 2: the
+ * The header (0059), one structure on Home and in a group. Row 1: the place
+ * — Home alone, or the group's photo or monogram and its name — then
+ * the bell, the faces, "+" (a group's, the invite), the gear. Row 2: the
  * place's tabs. My own face opens my profile; anyone else's, the members.
  */
 export function PlaceHeader({
@@ -38,7 +38,7 @@ export function PlaceHeader({
   onInvite?: () => void;
   onSettings: () => void;
   tabs: ReactNode;
-  /** The pool the bell's settings are for; none on Home. */
+  /** The group the bell's settings are for; none on Home. */
   bell?: BellPlace;
 }) {
   return (
@@ -78,7 +78,7 @@ export function PlaceHeader({
           <button
             type="button"
             aria-label="Invite"
-            data-pool-invite
+            data-group-invite
             onClick={onInvite}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/20 text-white"
           >

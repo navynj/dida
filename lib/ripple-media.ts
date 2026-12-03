@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { videosIn, type YouTubeVideo } from '@/lib/youtube';
 
-/** A video's place among a ripple's media: never a storage path. */
+/** A video's place among a note's media: never a storage path. */
 export const VIDEO_PREFIX = 'yt:';
 
 export function isVideoPath(path: string): boolean {
@@ -128,9 +128,9 @@ export function aspectOf(entry: MediaMetaEntry | undefined): number | undefined 
   return entry ? entry.w / entry.h : undefined;
 }
 
-/** One media item of a ripple: a photo by its storage path, or a video its words link to. */
-export type RippleMediaItem = {
-  rippleId: string;
+/** One media item of a note: a photo by its storage path, or a video its words link to. */
+export type NoteMediaItem = {
+  noteId: string;
   path: string;
   video?: YouTubeVideo;
   /** Its width over height when stored (0070), so a layout reserves its space before it loads. */
@@ -138,27 +138,27 @@ export type RippleMediaItem = {
 };
 
 /**
- * A ripple's media, as a card and the board read it (part 5): its photos in
+ * A note's media, as a card and the board read it (part 5): its photos in
  * the order they were added, then each YouTube video its words link to,
  * unless its author turned video previews off.
  */
-export function rippleMedia(ripple: {
+export function noteMedia(note: {
   id: string;
   media: string[];
   media_meta?: unknown;
   body: string | null;
   video_previews?: boolean;
-}): RippleMediaItem[] {
-  const meta = mediaMetaOf(ripple.media_meta);
-  const photos = ripple.media.map((path) => {
+}): NoteMediaItem[] {
+  const meta = mediaMetaOf(note.media_meta);
+  const photos = note.media.map((path) => {
     const aspect = aspectOf(meta[path]);
-    return aspect ? { rippleId: ripple.id, path, aspect } : { rippleId: ripple.id, path };
+    return aspect ? { noteId: note.id, path, aspect } : { noteId: note.id, path };
   });
-  if (ripple.video_previews === false) return photos;
+  if (note.video_previews === false) return photos;
   return [
     ...photos,
-    ...videosIn(ripple.body).map((video) => ({
-      rippleId: ripple.id,
+    ...videosIn(note.body).map((video) => ({
+      noteId: note.id,
       path: `${VIDEO_PREFIX}${video.id}`,
       video,
     })),

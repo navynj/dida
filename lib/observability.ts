@@ -19,7 +19,7 @@ type Client = ReturnType<typeof getClient>;
  *
  * Traces are streamed spans (the SDK's default trace lifecycle, where
  * beforeSendTransaction never runs): each span keeps its name as a route
- * pattern (/splash/[id]), its timing, status, method and status code, and
+ * pattern (/page/[id]), its timing, status, method and status code, and
  * nothing else.
  */
 
@@ -60,21 +60,21 @@ function routeOf(url: string | undefined): string | undefined {
 // `settings` are pages, not ids. An invite token is a key, not just an id.
 const SEGMENTS: [RegExp, string][] = [
   [/\/join\/[^/?#\s]+/g, '/join/[token]'],
-  [/\/pool\/(?!new\b|\[)[^/?#\s]+/g, '/pool/[id]'],
-  [/\/splash\/(?!\[)[^/?#\s]+/g, '/splash/[id]'],
-  [/\/lane\/(?!\[)[^/?#\s]+/g, '/lane/[id]'],
+  [/\/group\/(?!new\b|\[)[^/?#\s]+/g, '/group/[id]'],
+  [/\/page\/(?!\[)[^/?#\s]+/g, '/page/[id]'],
+  [/\/category\/(?!\[)[^/?#\s]+/g, '/category/[id]'],
 ];
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
 /**
  * A span's name or URL as a route pattern: no origin, no query string, no
- * record, pool, lane or invite id, no photo path or file name. A nested pool
- * splash reads /pool/[id]/splash/[id], one name for both of its params.
+ * record, group, category or invite id, no photo path or file name. A nested group
+ * page reads /group/[id]/page/[id], one name for both of its params.
  */
 export function scrubName(text: string): string {
-  // "GET https://host/splash/42?x=1" keeps its method and loses the rest.
+  // "GET https://host/page/42?x=1" keeps its method and loses the rest.
   let out = text.replace(/[a-z][a-z0-9+.-]*:\/\/[^/\s]*/gi, '').replace(/\?[^\s]*/g, '');
-  // Routes first: a "<uuid>/splash" inside a route is not a storage path.
+  // Routes first: a "<uuid>/page" inside a route is not a storage path.
   for (const [pattern, route] of SEGMENTS) out = out.replace(pattern, route);
   return scrubText(out).replace(UUID, '[id]');
 }

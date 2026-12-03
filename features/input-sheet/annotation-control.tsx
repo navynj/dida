@@ -30,7 +30,7 @@ export function AnnotationControl({
   annotation: Annotation | null;
   today: IsoDate;
   onChange: (next: Annotation | null) => void;
-  /** False for a splash's own dates, which are days with no clock (H21f). */
+  /** False for a page's own dates, which are days with no clock (H21f). */
   clock?: boolean;
   label?: string;
   /** False where a date cannot be taken away, only changed: a post's header (H24). */
@@ -65,7 +65,7 @@ export function AnnotationControl({
     <span data-annotation-picker className="flex flex-wrap items-center gap-2">
       <span
         data-annotation-chip
-        className="bg-pool-100 text-pool-500 inline-flex h-[23px] items-center gap-1 rounded-[5px] px-1.5 text-[10px] tabular-nums"
+        className="inline-flex h-[23px] items-center gap-1 rounded-[5px] bg-gray-100 px-1.5 text-[10px] text-gray-500 tabular-nums"
       >
         <input
           type="date"
@@ -110,7 +110,7 @@ export function AnnotationControl({
       ) : (
         <span
           data-annotation-end
-          className="bg-pool-100 text-pool-500 inline-flex h-[23px] items-center gap-1 rounded-[5px] px-1.5 text-[10px] tabular-nums"
+          className="inline-flex h-[23px] items-center gap-1 rounded-[5px] bg-gray-100 px-1.5 text-[10px] text-gray-500 tabular-nums"
         >
           <span aria-hidden>~</span>
           <input
@@ -142,7 +142,7 @@ export function AnnotationControl({
       )}
 
       {verdict === 'backwards' ? (
-        <span role="alert" className="text-pool-500 text-xs">
+        <span role="alert" className="text-xs text-gray-500">
           ends before it starts
         </span>
       ) : null}
@@ -165,7 +165,7 @@ export function QuietAffordance({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="bg-pool-100 text-pool-500 h-[23px] rounded-[5px] px-2.5 text-[10px] disabled:opacity-50"
+      className="h-[23px] rounded-[5px] bg-gray-100 px-2.5 text-[10px] text-gray-500 disabled:opacity-50"
     >
       {label}
     </button>

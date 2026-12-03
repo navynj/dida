@@ -42,12 +42,12 @@ test.beforeAll(async () => {
   if (made.error) throw made.error;
   user = made.data.user.id;
   await admin.from('profiles').insert({ id: user, display_name: 'Writer', timezone: ZONE });
-  const lane = await admin
+  const category = await admin
     .from('my_categories')
     .insert({ user_id: user, name: 'Walks', icon: '🚶' })
     .select('id')
     .single();
-  if (lane.error) throw lane.error;
+  if (category.error) throw category.error;
   // A second category, for the picker's search to filter out.
   await admin.from('my_categories').insert({ user_id: user, name: 'Reading', icon: '📖' });
   for (const [name, back] of [
@@ -62,7 +62,7 @@ test.beforeAll(async () => {
         created_by: user,
         title: name,
         declared_start: daysAgo(back),
-        declared_category_id: lane.data.id,
+        declared_category_id: category.data.id,
       })
       .select('id')
       .single();
@@ -125,14 +125,14 @@ test('compose writes on the stack (wide) or the page sheet (phone); Save seats i
   if (phone) {
     // The page sheet, its grabber; the stack is left as it was.
     await expect(
-      page.locator('[data-splash-modal] [data-compose-sheet] [data-draft-card]'),
+      page.locator('[data-page-modal] [data-compose-sheet] [data-draft-card]'),
     ).toBeVisible();
     await expect(page.locator('[data-sheet-handle]')).toBeVisible();
     await expect(page.locator('[data-stack] [data-draft-card]')).toHaveCount(0);
     await expect(top).toHaveAttribute('data-stack-card', posts.near);
   } else {
     // A page on the stack, not a sheet.
-    await expect(page.locator('[data-splash-sheet]')).toHaveCount(0);
+    await expect(page.locator('[data-page-sheet]')).toHaveCount(0);
     await expect(top).toHaveAttribute('data-stack-card', id);
   }
 
@@ -227,16 +227,16 @@ test('compose writes on the stack (wide) or the page sheet (phone); Save seats i
 /**
  * Share to on one line (H80, H75): the diaries in view as "+" chips, never
  * wrapping; those on first, in ink; "+N" for the rest, opening the picker.
- * A throwaway person in 1, 2 and 6 pools of their own, each removed after.
+ * A throwaway person in 1, 2 and 6 groups of their own, each removed after.
  */
-const NAMES = ['test', 'Crew', 'Our Pool', 'Family', 'Book club', 'Work friends'];
+const NAMES = ['test', 'Crew', 'Our Group', 'Family', 'Book club', 'Work friends'];
 
 for (const count of [1, 2, 6]) {
   test.describe(`Share to with ${count} ${count === 1 ? 'diary' : 'diaries'}`, () => {
     const names = NAMES.slice(0, count);
     let sharer = '';
     let sharerCookie = '';
-    const pools: string[] = [];
+    const groups: string[] = [];
 
     test.beforeAll(async () => {
       const email = `draft-share-${count}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@during.today`;
@@ -246,7 +246,7 @@ for (const count of [1, 2, 6]) {
       await admin.from('profiles').insert({ id: sharer, display_name: 'Sharer', timezone: ZONE });
       await admin.from('my_categories').insert({ user_id: sharer, name: 'Walks', icon: '🚶' });
       for (const name of names) {
-        const pool = await asUser(sharer).rpc('create_group', {
+        const group = await asUser(sharer).rpc('create_group', {
           p_name: name,
           p_kind: null as unknown as 'friends',
           p_categories: [
@@ -255,8 +255,8 @@ for (const count of [1, 2, 6]) {
           ],
           p_include_history: false,
         });
-        if (pool.error) throw pool.error;
-        pools.push(pool.data!);
+        if (group.error) throw group.error;
+        groups.push(group.data!);
       }
       const link = await admin.auth.admin.generateLink({ type: 'magiclink', email });
       if (link.error) throw link.error;
@@ -277,7 +277,7 @@ for (const count of [1, 2, 6]) {
     });
 
     test.afterAll(async () => {
-      for (const pool of pools) await admin.from('groups').delete().eq('id', pool);
+      for (const group of groups) await admin.from('groups').delete().eq('id', group);
       if (sharer) await admin.from('pages').delete().eq('owner_id', sharer);
       if (sharer) await admin.auth.admin.deleteUser(sharer);
     });
@@ -331,19 +331,19 @@ for (const count of [1, 2, 6]) {
 
       const row = draft.locator('[data-share-to]');
       const line = row.locator('[data-share-line]');
-      const chips = line.locator('[data-share-pool]');
+      const chips = line.locator('[data-share-group]');
       const more = line.locator('[data-share-more]');
       /** On one line: every chip and +N at one top, inside the card, the row one chip high. */
       const oneLine = async (): Promise<number> => {
         const tops = await line
-          .locator('[data-share-pool], [data-share-more]')
+          .locator('[data-share-group], [data-share-more]')
           .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
         expect(new Set(tops).size).toBe(1);
         const box = (await row.boundingBox())!;
         const card = (await draft.boundingBox())!;
         expect(box.height).toBeLessThan(36);
         const right = await line
-          .locator('[data-share-pool], [data-share-more]')
+          .locator('[data-share-group], [data-share-more]')
           .evaluateAll((els) => Math.max(...els.map((el) => el.getBoundingClientRect().right)));
         expect(right).toBeLessThanOrEqual(card.x + card.width);
         // Every diary counted: on the line or in +N.
@@ -370,37 +370,37 @@ for (const count of [1, 2, 6]) {
             await chips.filter({ hasText: name }).first().click();
             // Turned on, it moves to the front: settled before the next tap.
             await expect(
-              line.locator('[data-share-pool][data-on]', { hasText: name }),
+              line.locator('[data-share-group][data-on]', { hasText: name }),
             ).toBeVisible();
           }
-          await expect(line.locator('[data-share-pool][data-on]')).toHaveCount(count);
-          // The lane chip on the line opens the picker on that diary's lanes.
+          await expect(line.locator('[data-share-group][data-on]')).toHaveCount(count);
+          // The category chip on the line opens the picker on that diary's categories.
           await line
-            .locator('[data-share-pool][data-on]', { hasText: 'test' })
-            .locator('[data-share-lane]')
+            .locator('[data-share-group][data-on]', { hasText: 'test' })
+            .locator('[data-share-category]')
             .click();
         } else {
           // From the picker, through +N: search, then two turned on.
           await more.click();
           const picker = page.locator('[role="dialog"][aria-label="Share to"]');
           await picker.getByPlaceholder('Search groups').fill('cl');
-          await expect(picker.locator('[data-share-pool]')).toHaveCount(1);
+          await expect(picker.locator('[data-share-group]')).toHaveCount(1);
           await picker.getByPlaceholder('Search groups').fill('');
           turnedOn = ['Work friends', 'Family'];
           for (const name of turnedOn) {
-            await picker.locator('[data-share-pool]', { hasText: name }).click();
+            await picker.locator('[data-share-group]', { hasText: name }).click();
           }
           await picker
-            .locator('[data-share-pool][data-on]', { hasText: 'Family' })
-            .locator('[data-share-lane]')
+            .locator('[data-share-group][data-on]', { hasText: 'Family' })
+            .locator('[data-share-category]')
             .click();
         }
         const picker = page.locator('[role="dialog"][aria-label="Share to"]');
         await expect(picker).toBeVisible();
         await expect(picker.getByPlaceholder('Search groups')).toBeVisible();
-        const lanes = picker.locator('[data-share-lanes]');
-        await lanes.getByRole('button', { name: /Food/ }).click();
-        await expect(lanes).toHaveCount(0);
+        const categories = picker.locator('[data-share-categories]');
+        await categories.getByRole('button', { name: /Food/ }).click();
+        await expect(categories).toHaveCount(0);
         // Risen (sheet-rise), the picker ends on the keyboard, not under it.
         room = await page.evaluate(() => window.visualViewport!.height);
         await expect
@@ -419,12 +419,14 @@ for (const count of [1, 2, 6]) {
         turnedOn = names;
         for (const name of turnedOn) {
           await chips.filter({ hasText: name }).first().click();
-          await expect(line.locator('[data-share-pool][data-on]', { hasText: name })).toBeVisible();
+          await expect(
+            line.locator('[data-share-group][data-on]', { hasText: name }),
+          ).toBeVisible();
         }
-        const lane = line
-          .locator('[data-share-pool][data-on]', { hasText: 'test' })
-          .locator('[data-share-lane]');
-        await lane.click();
+        const category = line
+          .locator('[data-share-group][data-on]', { hasText: 'test' })
+          .locator('[data-share-category]');
+        await category.click();
         const popover = page.locator('[data-audience-popover]');
         await expect(popover).toBeVisible();
         await expect(page.locator('[role="dialog"][aria-label="Share to"]')).toHaveCount(0);
@@ -439,7 +441,7 @@ for (const count of [1, 2, 6]) {
         await page.keyboard.press('Escape');
         await expect(popover).toHaveCount(0);
         await expect(draft).toBeVisible();
-        await expect(lane).toBeFocused();
+        await expect(category).toBeFocused();
       } else {
         // Through +N, Audience's popover: a switch per diary.
         await more.click();
@@ -475,7 +477,7 @@ for (const count of [1, 2, 6]) {
       );
       expect(first).toEqual(Array(on).fill(true));
       for (const name of turnedOn) {
-        const chip = line.locator('[data-share-pool][data-on]', { hasText: name });
+        const chip = line.locator('[data-share-group][data-on]', { hasText: name });
         await expect(chip).toBeVisible();
         expect((await chip.textContent())!.startsWith('+')).toBe(false);
       }
@@ -484,7 +486,7 @@ for (const count of [1, 2, 6]) {
       expect(save.y + save.height).toBeLessThanOrEqual(room);
       await shot('on');
 
-      // Saved, it is placed in the diaries turned on, the lane picked by hand kept.
+      // Saved, it is placed in the diaries turned on, the category picked by hand kept.
       await draft.locator('[data-draft-save]').click();
       await expect(page.locator('[data-draft-card]')).toHaveCount(0);
       const placed = async () => {
@@ -495,7 +497,7 @@ for (const count of [1, 2, 6]) {
         return (data ?? []).filter((p) => p.shared);
       };
       await expect.poll(async () => (await placed()).length).toBe(on);
-      const named = (name: string) => pools[names.indexOf(name)];
+      const named = (name: string) => groups[names.indexOf(name)];
       expect(new Set((await placed()).map((p) => p.group_id))).toEqual(
         new Set(turnedOn.map(named)),
       );

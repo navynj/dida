@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { DraftCategoryRow } from '@/features/home/draft-category-row';
 import { PeopleProvider } from '@/features/people/people-provider';
-import type { Composer } from '@/features/splash-sheet/use-composer';
+import type { Composer } from '@/features/page-sheet/use-composer';
 
 afterEach(cleanup);
 
@@ -18,13 +18,13 @@ const CATS = [
 
 /** The composer's category fields, the rest left out: the row reads no more. */
 function Harness({ onKey }: { onKey?: () => void }) {
-  const [laneId, setLaneId] = useState<string | null>(null);
+  const [categoryId, setCategoryId] = useState<string | null>(null);
   const c = {
     categories: CATS,
-    pool: null,
+    group: null,
     pick: null,
-    laneId,
-    setLaneId,
+    categoryId,
+    setCategoryId,
     setShare: () => {},
     together: { everyone: false, picked: [] },
   } as unknown as Composer;
@@ -32,7 +32,7 @@ function Harness({ onKey }: { onKey?: () => void }) {
     <PeopleProvider me="u-me" people={{}}>
       {/* The card's own Escape, which the search must not reach. */}
       <div onKeyDown={(e) => e.key === 'Escape' && onKey?.()}>
-        <DraftCategoryRow composer={c} pools={[]} />
+        <DraftCategoryRow composer={c} groups={[]} />
       </div>
     </PeopleProvider>
   );
@@ -54,7 +54,7 @@ describe('the composer’s category row (H80, ninth pass)', () => {
     expect(names(container)).toEqual(['c-day', 'c-walk', 'c-food', 'c-film']);
     for (const chip of line(container).querySelectorAll('[data-pick-category]')) {
       expect(chip.getAttribute('aria-pressed')).toBe('false');
-      expect(chip.className).toContain('bg-pool-100');
+      expect(chip.className).toContain('bg-gray-100');
     }
     // No + Category, no popover trigger.
     expect(container.textContent).not.toContain('+ Category');
@@ -136,15 +136,15 @@ describe('the composer’s category row (H80, ninth pass)', () => {
     ).toBe('true');
   });
 
-  it('from a pool, offers its lanes on the row, and Together under it once one is chosen', () => {
-    function Pool() {
-      const [pick, setPick] = useState<{ poolLaneId: string } | null>(null);
+  it('from a group, offers its categories on the row, and Together under it once one is chosen', () => {
+    function Group() {
+      const [pick, setPick] = useState<{ groupCategoryId: string } | null>(null);
       const c = {
         categories: CATS,
-        pool: {
-          poolId: 'p',
-          poolName: 'Our Pool',
-          lanes: [
+        group: {
+          groupId: 'p',
+          groupName: 'Our Group',
+          categories: [
             { id: 'pl-trips', name: 'Trips', icon: '🏕' },
             { id: 'pl-food', name: 'Food', icon: '🍜' },
           ],
@@ -155,25 +155,25 @@ describe('the composer’s category row (H80, ninth pass)', () => {
         },
         pick,
         setPick,
-        laneId: null,
+        categoryId: null,
         together: { everyone: false, picked: [] },
         setTogether: () => {},
       } as unknown as Composer;
       return (
         <PeopleProvider me="u-me" people={{}}>
-          <DraftCategoryRow composer={c} pools={[]} />
+          <DraftCategoryRow composer={c} groups={[]} />
         </PeopleProvider>
       );
     }
-    const { container } = render(<Pool />);
+    const { container } = render(<Group />);
     expect(names(container)).toEqual(['pl-trips', 'pl-food']);
     expect(container.querySelector('[data-together]')).toBeNull();
     fireEvent.click(line(container).querySelector('[data-pick-category="pl-food"]')!);
     // Chosen, it stays where it stands (H85).
     expect(names(container)).toEqual(['pl-trips', 'pl-food']);
     expect(container.querySelector('[data-together]')).not.toBeNull();
-    // The lanes once, on the row: the picker under it shows no second set.
-    expect(container.querySelectorAll('[data-pick-pool-lane]')).toHaveLength(0);
+    // The categories once, on the row: the picker under it shows no second set.
+    expect(container.querySelectorAll('[data-pick-group-category]')).toHaveLength(0);
   });
 
   it('keeps every chip in its order when one is chosen (H85)', () => {

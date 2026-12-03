@@ -17,10 +17,10 @@ const FACE_PX = 16;
 
 export type ReplyHandlers = {
   /**
-   * A new reply; `pool` the thread it goes to, else the one the page writes
+   * A new reply; `group` the thread it goes to, else the one the page writes
    * in (H75, H); `quote` the words of the note it answers (H83).
    */
-  reply: (body: string, pool?: string | null, quote?: Quote | null) => string | null;
+  reply: (body: string, group?: string | null, quote?: Quote | null) => string | null;
   edit: (id: string, body: string) => void;
   remove: (id: string) => void;
   hide: (id: string, hidden: boolean) => void;
@@ -29,19 +29,19 @@ export type ReplyHandlers = {
 /**
  * A run of a block's replies (H25), oldest first; each its author's face,
  * name, age and text — "edited" once edited, "Hidden by the author" once
- * hidden. Mine I edit and delete; on my ripple I hide anyone's. With a
+ * hidden. Mine I edit and delete; on my note I hide anyone's. With a
  * `label` (the All tab's "Only me" or "in Pancake", H), it heads the run.
- * Where a reply is written is RippleResponses' to place (ReplyField).
+ * Where a reply is written is NoteResponses' to place (ReplyField).
  */
 export function ReplyList({
   replies,
-  rippleAuthor,
+  noteAuthor,
   on,
   label = null,
   inQuote = false,
 }: {
   replies: ReplyRow[];
-  rippleAuthor: string;
+  noteAuthor: string;
   on: ReplyHandlers;
   label?: string | null;
   /**
@@ -72,11 +72,11 @@ export function ReplyList({
           <Avatar
             id={reply.author_id}
             initials=""
-            className="bg-pool-100 text-pool-500 mt-0.5 flex items-center justify-center rounded-full text-[10px]"
+            className="mt-0.5 flex items-center justify-center rounded-full bg-gray-100 text-[10px] text-gray-500"
             style={{ width: FACE_PX, height: FACE_PX }}
           />
           <div className="flex min-w-0 flex-col gap-0.5">
-            <p className="text-pool-500 flex flex-wrap items-baseline gap-x-1 text-[11px]">
+            <p className="flex flex-wrap items-baseline gap-x-1 text-[11px] text-gray-500">
               <span className="text-ink font-medium">
                 <PersonName id={reply.author_id} name="Someone" />
               </span>
@@ -85,7 +85,7 @@ export function ReplyList({
               {reply.former ? <span data-reply-former>· Former member</span> : null}
             </p>
             {reply.quote && !inQuote ? (
-              <QuoteFrom replyId={reply.id} rippleId={reply.note_id} quote={reply.quote} />
+              <QuoteFrom replyId={reply.id} noteId={reply.note_id} quote={reply.quote} />
             ) : null}
             {editing === reply.id ? (
               <ReplyInput
@@ -98,19 +98,19 @@ export function ReplyList({
                 onCancel={() => setEditing(null)}
               />
             ) : reply.body === null ? (
-              <p className="text-pool-500 text-sm italic">Hidden by the author</p>
+              <p className="text-sm text-gray-500 italic">Hidden by the author</p>
             ) : (
               <p className="text-ink text-sm break-words whitespace-pre-wrap">
                 <LinkedText text={reply.body} />
               </p>
             )}
             {reply.hidden && reply.body !== null ? (
-              <p className="text-pool-500 text-[11px] italic">Hidden by the author</p>
+              <p className="text-[11px] text-gray-500 italic">Hidden by the author</p>
             ) : null}
             <ReplyActions
               reply={reply}
               mine={reply.author_id === me}
-              onMyRipple={rippleAuthor === me && reply.author_id !== me}
+              onMyNote={noteAuthor === me && reply.author_id !== me}
               editing={editing === reply.id}
               onEdit={() => setEditing(reply.id)}
               on={on}
@@ -153,13 +153,13 @@ export function ReplyField({
 }
 
 /** A Reply at the foot of a run of replies (H75, H): at the replies' indent. */
-export function ReplyAgain({ onClick, pool }: { onClick: () => void; pool?: string | null }) {
+export function ReplyAgain({ onClick, group }: { onClick: () => void; group?: string | null }) {
   return (
     <button
       type="button"
-      data-reply-again={pool ?? ''}
+      data-reply-again={group ?? ''}
       onClick={onClick}
-      className="text-pool-500 self-start text-xs font-medium"
+      className="self-start text-xs font-medium text-gray-500"
       style={{ marginLeft: FACE_PX + 8 }}
     >
       Reply
@@ -170,20 +170,20 @@ export function ReplyAgain({ onClick, pool }: { onClick: () => void; pool?: stri
 function ReplyActions({
   reply,
   mine,
-  onMyRipple,
+  onMyNote,
   editing,
   onEdit,
   on,
 }: {
   reply: ReplyRow;
   mine: boolean;
-  onMyRipple: boolean;
+  onMyNote: boolean;
   editing: boolean;
   onEdit: () => void;
   on: ReplyHandlers;
 }) {
-  if (editing || (!mine && !onMyRipple)) return null;
-  const action = 'text-pool-500 text-[11px] font-medium';
+  if (editing || (!mine && !onMyNote)) return null;
+  const action = 'text-gray-500 text-[11px] font-medium';
   return (
     <span className="flex gap-3">
       {mine && !reply.hidden ? (
@@ -201,7 +201,7 @@ function ReplyActions({
           Delete
         </button>
       ) : null}
-      {onMyRipple ? (
+      {onMyNote ? (
         <button
           type="button"
           data-reply-hide

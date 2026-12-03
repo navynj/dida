@@ -1,7 +1,7 @@
 /**
- * Reactions and replies on a ripple (H25): what a reader leaves under a
- * block. Neither is a ripple — no lane, no date, never a record on the
- * board, never a side written on a joint splash. Pure: the shapes and the
+ * Reactions and replies on a note (H25): what a reader leaves under a
+ * block. Neither is a note — no category, no date, never a record on the
+ * board, never a side written on a joint page. Pure: the shapes and the
  * arithmetic every surface shares, so the post page and the top card agree
  * on what there is. The calendar board shows none of it.
  */
@@ -20,7 +20,7 @@ export type ReactionRow = {
   user_id: string;
   emoji: string;
   created_at: string;
-  /** The pool it was left in (0053); null for the record's owner from no pool. */
+  /** The group it was left in (0053); null for the record's owner from no group. */
   thread_group_id: string | null;
 };
 
@@ -28,14 +28,14 @@ export type ReplyRow = {
   id: string;
   note_id: string;
   author_id: string;
-  /** Null when hidden by the ripple's author, unless I wrote it or the ripple is mine. */
+  /** Null when hidden by the note's author, unless I wrote it or the note is mine. */
   body: string | null;
   created_at: string;
   edited_at: string | null;
   hidden: boolean;
-  /** Left every pool the ripple lives in, keeping their records ("Former member"). */
+  /** Left every group the note lives in, keeping their records ("Former member"). */
   former: boolean;
-  /** The pool it was written in (0053); null for the record's owner from no pool. */
+  /** The group it was written in (0053); null for the record's owner from no group. */
   thread_group_id: string | null;
   /** The words of the note it answers (H83, 0077); absent or null for the whole note. */
   quote?: string | null;
@@ -44,36 +44,36 @@ export type ReplyRow = {
 };
 
 /**
- * One pool's thread (0053): its replies only — the owner's from no pool are
- * to the owner alone and never show in a pool (H) — and its reactions with
- * the owner's from no pool, as before (reactions are not part of H). The
- * owner reads another pool's only in that pool's tab. Null: no pool to
+ * One group's thread (0053): its replies only — the owner's from no group are
+ * to the owner alone and never show in a group (H) — and its reactions with
+ * the owner's from no group, as before (reactions are not part of H). The
+ * owner reads another group's only in that group's tab. Null: no group to
  * narrow to, everything readable shows.
  */
-export function inThread(value: RippleResponsesValue, pool: string | null): RippleResponsesValue {
-  if (pool === null) return value;
+export function inThread(value: NoteResponsesValue, group: string | null): NoteResponsesValue {
+  if (group === null) return value;
   const ours = (row: { thread_group_id: string | null }): boolean =>
-    row.thread_group_id === null || row.thread_group_id === pool;
+    row.thread_group_id === null || row.thread_group_id === group;
   return {
     reactions: value.reactions.filter(ours),
-    replies: value.replies.filter((row) => row.thread_group_id === pool),
+    replies: value.replies.filter((row) => row.thread_group_id === group),
   };
 }
 
-/** On the owner's own Home card: whose record it is, and each pool's name. */
-export type ThreadLabels = { owner: string; pools: Record<string, string> };
+/** On the owner's own Home card: whose record it is, and each group's name. */
+export type ThreadLabels = { owner: string; groups: Record<string, string> };
 
-export type ThreadGroup = { key: string; label: string | null; value: RippleResponsesValue };
+export type ThreadGroup = { key: string; label: string | null; value: NoteResponsesValue };
 
 /**
  * The owner's Home card (0053, review): every thread, each said where it
- * came from — mine from no pool first, unlabelled; then each pool's, "in
- * Church"; then any whose pool was deleted (0054: only the owner's and a
- * writer's from no pool can be pool-less, so anyone else's is closed).
+ * came from — mine from no group first, unlabelled; then each group's, "in
+ * Church"; then any whose group was deleted (0054: only the owner's and a
+ * writer's from no group can be group-less, so anyone else's is closed).
  */
-export function byThread(value: RippleResponsesValue, labels: ThreadLabels): ThreadGroup[] {
-  const keyOf = (pool: string | null, writer: string): string =>
-    pool ?? (writer === labels.owner ? '' : 'closed');
+export function byThread(value: NoteResponsesValue, labels: ThreadLabels): ThreadGroup[] {
+  const keyOf = (group: string | null, writer: string): string =>
+    group ?? (writer === labels.owner ? '' : 'closed');
   const groups = new Map<string, ThreadGroup>([
     ['', { key: '', label: null, value: { reactions: [], replies: [] } }],
   ]);
@@ -81,7 +81,7 @@ export function byThread(value: RippleResponsesValue, labels: ThreadLabels): Thr
     let found = groups.get(key);
     if (!found) {
       const label =
-        key === 'closed' ? 'in a deleted group' : `in ${labels.pools[key] ?? 'a group'}`;
+        key === 'closed' ? 'in a deleted group' : `in ${labels.groups[key] ?? 'a group'}`;
       found = { key, label, value: { reactions: [], replies: [] } };
       groups.set(key, found);
     }
@@ -99,7 +99,7 @@ export function byThread(value: RippleResponsesValue, labels: ThreadLabels): Thr
 export type ReactionChip = { emoji: string; count: number; mine: boolean; who: string[] };
 
 /** A block's responses, as its section holds them. */
-export type RippleResponsesValue = { reactions: ReactionRow[]; replies: ReplyRow[] };
+export type NoteResponsesValue = { reactions: ReactionRow[]; replies: ReplyRow[] };
 
 const segmenter =
   typeof Intl !== 'undefined' && 'Segmenter' in Intl
@@ -129,10 +129,10 @@ export function lastGrapheme(text: string): string {
 }
 
 /** A block's chips: one per emoji, in the order each was first left. */
-export function chipsOf(rows: ReactionRow[], rippleId: string, me: string): ReactionChip[] {
+export function chipsOf(rows: ReactionRow[], noteId: string, me: string): ReactionChip[] {
   const chips = new Map<string, ReactionChip>();
   const ordered = rows
-    .filter((r) => r.note_id === rippleId)
+    .filter((r) => r.note_id === noteId)
     .sort((a, b) => a.created_at.localeCompare(b.created_at));
   for (const row of ordered) {
     const chip = chips.get(row.emoji) ?? { emoji: row.emoji, count: 0, mine: false, who: [] };
@@ -147,18 +147,18 @@ export function chipsOf(rows: ReactionRow[], rippleId: string, me: string): Reac
 /** A tap on a chip: mine with that emoji goes if it is there, else it is added. */
 export function toggled(
   rows: ReactionRow[],
-  rippleId: string,
+  noteId: string,
   me: string,
   emoji: string,
   at: string = new Date().toISOString(),
-  pool: string | null = null,
+  group: string | null = null,
 ): { rows: ReactionRow[]; on: boolean } {
-  const mine = (r: ReactionRow) => r.note_id === rippleId && r.user_id === me && r.emoji === emoji;
+  const mine = (r: ReactionRow) => r.note_id === noteId && r.user_id === me && r.emoji === emoji;
   if (rows.some(mine)) return { rows: rows.filter((r) => !mine(r)), on: false };
   return {
     rows: [
       ...rows,
-      { note_id: rippleId, user_id: me, emoji, created_at: at, thread_group_id: pool },
+      { note_id: noteId, user_id: me, emoji, created_at: at, thread_group_id: group },
     ],
     on: true,
   };
@@ -167,29 +167,29 @@ export function toggled(
 /** A block's replies, oldest first: the first two, and how many more wait behind "+n more replies". */
 export function repliesShown(
   replies: ReplyRow[],
-  rippleId: string,
+  noteId: string,
   expanded: boolean,
 ): { shown: ReplyRow[]; more: number } {
   const all = replies
-    .filter((r) => r.note_id === rippleId)
+    .filter((r) => r.note_id === noteId)
     .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
   if (expanded || all.length <= REPLIES_SHOWN) return { shown: all, more: 0 };
   return { shown: all.slice(0, REPLIES_SHOWN), more: all.length - REPLIES_SHOWN };
 }
 
 /**
- * The newest thing someone else left on each of my ripples: what the unseen
- * dot compares with the last time I opened the splash (H25).
+ * The newest thing someone else left on each of my notes: what the unseen
+ * dot compares with the last time I opened the page (H25).
  */
 export function latestFromOthers(
-  value: RippleResponsesValue,
+  value: NoteResponsesValue,
   me: string,
-  mine: (rippleId: string) => boolean,
+  mine: (noteId: string) => boolean,
 ): Record<string, string> {
   const latest: Record<string, string> = {};
-  const note = (rippleId: string, who: string, at: string) => {
-    if (who === me || !mine(rippleId)) return;
-    if (!latest[rippleId] || at > latest[rippleId]) latest[rippleId] = at;
+  const note = (noteId: string, who: string, at: string) => {
+    if (who === me || !mine(noteId)) return;
+    if (!latest[noteId] || at > latest[noteId]) latest[noteId] = at;
   };
   for (const r of value.reactions) note(r.note_id, r.user_id, r.created_at);
   for (const r of value.replies) note(r.note_id, r.author_id, r.created_at);

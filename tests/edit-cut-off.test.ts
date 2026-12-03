@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// The 2026-10-28 edit on a pool's page: its update was cut off at the
+// The 2026-10-28 edit on a group's page: its update was cut off at the
 // deadline, the author was shown "TimeoutError: …", and Sentry got it twice.
 
 const captured = vi.hoisted(() => [] as Error[]);
@@ -28,8 +28,8 @@ vi.mock('@/lib/supabase/server', () => ({
   }),
 }));
 
-import { saveSplashEdit } from '@/features/splash-sheet/edit-actions';
-import { saveHeader } from '@/features/splash/header';
+import { savePageEdit } from '@/features/page-sheet/edit-actions';
+import { saveHeader } from '@/features/page/header';
 import { UNCONFIRMED } from '@/lib/supabase/fetch';
 
 const ID = '5de3cf00-d146-4f81-aa16-a0511460d981';
@@ -38,7 +38,7 @@ const HEADER = {
   icon: null,
   declaredStart: '2026-10-28',
   declaredEnd: null,
-  declaredLaneId: null,
+  declaredCategoryId: null,
 };
 const ROW = {
   id: ID,
@@ -57,14 +57,14 @@ beforeEach(() => {
 describe('a header update cut off at the deadline', () => {
   it('is saved when the row, read back, already holds it', async () => {
     db.row = ROW;
-    expect(await saveHeader(ID, HEADER)).toEqual({ ok: true, splash: ROW });
+    expect(await saveHeader(ID, HEADER)).toEqual({ ok: true, page: ROW });
   });
 
   it('writes an end on the start’s day as no end, and reads it back so', async () => {
     db.row = ROW;
     expect(await saveHeader(ID, { ...HEADER, declaredEnd: '2026-10-28' })).toEqual({
       ok: true,
-      splash: ROW,
+      page: ROW,
     });
   });
 
@@ -74,11 +74,11 @@ describe('a header update cut off at the deadline', () => {
   });
 
   it('reaches Sentry once from the edit sheet, not again from the header inside it', async () => {
-    const result = await saveSplashEdit({
+    const result = await savePageEdit({
       id: ID,
       kind: 'own',
-      poolId: null,
-      poolLaneId: null,
+      groupId: null,
+      groupCategoryId: null,
       share: [],
       ...HEADER,
     });

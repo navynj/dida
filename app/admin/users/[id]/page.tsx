@@ -13,7 +13,7 @@ import {
   permissionLabel,
   recordSplit,
   signupRetention,
-  userPoolRows,
+  userGroupRows,
   userTiming,
   type Returned,
 } from '@/lib/admin/users';
@@ -32,7 +32,7 @@ export default async function AdminUser({ params, searchParams }: PageProps<'/ad
   const { id } = await params;
   const zone = zoneOf((await searchParams).tz);
   if (!isUuid(id)) notFound();
-  const [now, start, users, events, records, people, pools, opens, sent, push, permissions] =
+  const [now, start, users, events, records, people, groups, opens, sent, push, permissions] =
     await Promise.all([
       read.readAt(),
       read.trackingStart(db),
@@ -40,7 +40,7 @@ export default async function AdminUser({ params, searchParams }: PageProps<'/ad
       read.userEvents(db, id),
       read.userRecords(db, id),
       read.people(db),
-      read.pools(db),
+      read.groups(db),
       read.opens(db, [id]),
       read.notifications(db),
       read.pushStatus(db),
@@ -49,21 +49,21 @@ export default async function AdminUser({ params, searchParams }: PageProps<'/ad
   const user = users.find((u) => u.user_id === id);
   if (!user) notFound();
 
-  const poolNames = new Map(pools.map((p) => [p.group_id, p.name]));
+  const groupNames = new Map(groups.map((p) => [p.group_id, p.name]));
   const memberships = withOwnersJoined(
     people.filter((p) => p.user_id === id),
-    pools,
+    groups,
   );
   const timing = userTiming({ user, records, memberships, events, opens });
   const back = signupRetention(user.signed_up_at, events, opens, now);
   const split = recordSplit(records);
-  const poolRows = userPoolRows(memberships, poolNames, events);
+  const groupRows = userGroupRows(memberships, groupNames, events);
   const chart = userChart({
     name: user.display_name,
     signedUp: user.signed_up_at,
     events,
     opens,
-    pools: poolRows.map((p) => ({ poolId: p.poolId, name: p.name, joinedAt: p.joinedAt })),
+    groups: groupRows.map((p) => ({ groupId: p.groupId, name: p.name, joinedAt: p.joinedAt })),
     trackingStart: start,
     now,
     zone,
@@ -75,12 +75,12 @@ export default async function AdminUser({ params, searchParams }: PageProps<'/ad
   return (
     <AdminFrame path={`/admin/users/${id}`} zone={zone} trackingStart={start}>
       <h1 className="mb-1 text-lg font-semibold">{user.display_name}</h1>
-      <p className="text-pool-500 mb-1">
+      <p className="mb-1 text-gray-500">
         {user.user_id} · push: {subscriptions > 0 ? 'subscribed' : 'no subscription'},{' '}
         {permissionLabel(permission)}
       </p>
-      <p className="text-pool-500 mb-1">{LOCKED_ON_USER_PAGES}</p>
-      <p className="text-pool-500 mb-6">{PUSH_NOTE}</p>
+      <p className="mb-1 text-gray-500">{LOCKED_ON_USER_PAGES}</p>
+      <p className="mb-6 text-gray-500">{PUSH_NOTE}</p>
 
       <Section title="Timing">
         <Table
@@ -96,7 +96,7 @@ export default async function AdminUser({ params, searchParams }: PageProps<'/ad
             [
               formatAt(timing.signedUp, zone),
               formatAt(timing.firstRecord, zone),
-              formatAt(timing.firstPoolJoin, zone),
+              formatAt(timing.firstGroupJoin, zone),
               formatDuration(timing.signupToFirstRecord),
               formatAt(timing.lastSeen, zone),
               <LastWrite key="last-write" at={timing.lastWrite} now={now} zone={zone} />,
@@ -129,8 +129,8 @@ export default async function AdminUser({ params, searchParams }: PageProps<'/ad
             [
               String(split.total),
               `${split.home} (${formatRate(split.total ? split.home / split.total : null)})`,
-              String(split.onePool),
-              String(split.manyPools),
+              String(split.oneGroup),
+              String(split.manyGroups),
             ],
           ]}
         />
@@ -150,15 +150,15 @@ export default async function AdminUser({ params, searchParams }: PageProps<'/ad
             { label: 'Writing', span: 4 },
           ]}
           head={['Group', 'Status', 'Joined', 'Last write', 'Page', 'Note', 'Reply', 'Reaction']}
-          rows={poolRows.map((p) => [
-            <Link key="pool" className="underline" href={`/admin/pools/${p.poolId}?tz=${zone}`}>
+          rows={groupRows.map((p) => [
+            <Link key="group" className="underline" href={`/admin/groups/${p.groupId}?tz=${zone}`}>
               {p.name}
             </Link>,
             p.leftAt ? 'left' : 'member',
             formatAt(p.joinedAt, zone),
             <LastWrite key="last-write" at={p.lastWrite} now={now} zone={zone} />,
-            String(p.counts.splash),
-            String(p.counts.ripple),
+            String(p.counts.page),
+            String(p.counts.note),
             String(p.counts.reply),
             String(p.counts.reaction),
           ])}
@@ -172,7 +172,7 @@ export default async function AdminUser({ params, searchParams }: PageProps<'/ad
         <Table
           head={['Group', 'Sent', 'Tapped', 'Tap rate', 'Influenced', 'Median send → open']}
           rows={notifyStatsBy(mine, (n) => n.group_id).map((g) => [
-            poolNames.get(g.key) ?? g.key,
+            groupNames.get(g.key) ?? g.key,
             String(g.stats.sent),
             String(g.stats.tapped),
             formatRate(g.stats.tapRate),

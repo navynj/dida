@@ -10,7 +10,7 @@ describe('fetchWithDeadline', () => {
   function deadlineFor(method: string | undefined): number {
     const timeout = vi.spyOn(AbortSignal, 'timeout');
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null));
-    void fetchWithDeadline(5_000, 30_000)('http://db.test/rest/v1/splashes', { method });
+    void fetchWithDeadline(5_000, 30_000)('http://db.test/rest/v1/pages', { method });
     return timeout.mock.calls[0][0];
   }
 

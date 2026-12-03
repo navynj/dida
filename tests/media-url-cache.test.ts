@@ -91,7 +91,7 @@ describe('one URL per photo copy', () => {
   });
 });
 
-describe('a face or a pool photo (2026-10-30)', () => {
+describe('a face or a group photo (2026-10-30)', () => {
   const face = (nonce: string, version = 1) =>
     urlFor('ben', 7 * DAY, nonce).replace('ripple-media', 'avatars') + `#v${version}`;
 
@@ -126,17 +126,17 @@ describe('asking the server', () => {
     const cache = await freshModule();
     const a = urlFor('u1/a.webp', 7 * DAY);
     signBoardPhotos.mockResolvedValue({ 'u1/a.webp': a, 'u1/b.webp': null });
-    cache.requestMediaUrls('thumb', [{ rippleId: 'r1', path: 'u1/a.webp' }]);
+    cache.requestMediaUrls('thumb', [{ noteId: 'r1', path: 'u1/a.webp' }]);
     cache.requestMediaUrls('thumb', [
-      { rippleId: 'r1', path: 'u1/a.webp' },
-      { rippleId: 'r2', path: 'u1/b.webp' },
+      { noteId: 'r1', path: 'u1/a.webp' },
+      { noteId: 'r2', path: 'u1/b.webp' },
     ]);
     vi.runAllTimers();
     expect(signBoardPhotos).toHaveBeenCalledTimes(1);
     expect(signBoardPhotos).toHaveBeenCalledWith(
       [
-        { rippleId: 'r1', path: 'u1/a.webp' },
-        { rippleId: 'r2', path: 'u1/b.webp' },
+        { noteId: 'r1', path: 'u1/a.webp' },
+        { noteId: 'r2', path: 'u1/b.webp' },
       ],
       'thumb',
     );
@@ -145,8 +145,8 @@ describe('asking the server', () => {
 
     // Kept or refused: neither is asked for again.
     cache.requestMediaUrls('thumb', [
-      { rippleId: 'r1', path: 'u1/a.webp' },
-      { rippleId: 'r2', path: 'u1/b.webp' },
+      { noteId: 'r1', path: 'u1/a.webp' },
+      { noteId: 'r2', path: 'u1/b.webp' },
     ]);
     vi.runAllTimers();
     expect(signBoardPhotos).toHaveBeenCalledTimes(1);

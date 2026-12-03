@@ -26,13 +26,13 @@ export function Canvas({
   height,
   shapes,
   photos,
-  lanes,
+  categories,
 }: {
   board: BoardLayout;
   height: number;
   shapes: ReadonlySet<string>;
   photos: SignedMedia;
-  lanes: Pick<GridColumn, 'id' | 'icon' | 'name'>[];
+  categories: Pick<GridColumn, 'id' | 'icon' | 'name'>[];
 }) {
   const { metrics } = board;
   const stacking = useMemo(
@@ -97,10 +97,10 @@ export function Canvas({
           <BoardTapeView
             key={tape.key}
             tape={tape}
-            lanes={lanes}
+            categories={categories}
             metrics={metrics}
             onPick={noop}
-            ripple={null}
+            note={null}
           />
         ),
       )}
@@ -112,11 +112,11 @@ export function Canvas({
             key={piece.id}
             piece={piece}
             photos={photos}
-            lanes={lanes}
+            categories={categories}
             metrics={metrics}
             onPick={noop}
             onWrite={noop as (card: Card) => void}
-            ripple={null}
+            note={null}
             plunge={false}
             // A video reads as one on a story: its play mark over its thumbnail.
             videoPlay

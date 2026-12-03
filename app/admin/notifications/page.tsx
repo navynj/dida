@@ -17,19 +17,19 @@ function cells(s: NotifyStats): string[] {
   ];
 }
 
-/** /admin/notifications: pushes sent, tapped, and what followed, per pool and person (H71). */
+/** /admin/notifications: pushes sent, tapped, and what followed, per group and person (H71). */
 export default async function AdminNotifications({
   searchParams,
 }: PageProps<'/admin/notifications'>) {
   const { db } = await requireAdmin();
   const zone = zoneOf((await searchParams).tz);
-  const [start, pools, people, sent] = await Promise.all([
+  const [start, groups, people, sent] = await Promise.all([
     read.trackingStart(db),
-    read.pools(db),
+    read.groups(db),
     read.people(db),
     read.notifications(db),
   ]);
-  const poolName = new Map(pools.map((p) => [p.group_id, p.name]));
+  const groupName = new Map(groups.map((p) => [p.group_id, p.name]));
   const personName = new Map(people.map((p) => [p.user_id, p.display_name]));
 
   return (
@@ -44,7 +44,7 @@ export default async function AdminNotifications({
         <Table
           head={['Group', ...HEAD]}
           rows={notifyStatsBy(sent, (n) => n.group_id).map((g) => [
-            poolName.get(g.key) ?? g.key,
+            groupName.get(g.key) ?? g.key,
             ...cells(g.stats),
           ])}
         />

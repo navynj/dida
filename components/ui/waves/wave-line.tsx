@@ -8,7 +8,7 @@ import {
 } from './wave-math';
 import type { WaveState } from './wave-math';
 
-/** The export's width. Lanes cells and the timeline both use it. */
+/** The export's width. Categories cells and the timeline both use it. */
 export const WAVE_WIDTH = 22;
 
 export type WaveLineProps = {

@@ -6,7 +6,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 import { DEFAULT_THEME, THEMES, type ThemeColor, type ThemeMode } from '@/lib/theme';
 
 import { useToast } from '@/components/ui/toast';
-import { Switch } from '@/features/pool/switch';
+import { Switch } from '@/features/group/switch';
 
 import { useTheme } from './theme-provider';
 
@@ -18,32 +18,32 @@ const MODES: { mode: ThemeMode; label: string }[] = [
 
 /**
  * The Theme tab (0032, 0036; 0059). On Home: my colour, worn and saved for
- * Home alone the moment it is tapped, then offered for every pool too —
- * "Apply to all pools" or "Not now" — seen by me alone (review). In a pool: the pool's colour, shared by its
+ * Home alone the moment it is tapped, then offered for every group too —
+ * "Apply to all groups" or "Not now" — seen by me alone (review). In a group: the group's colour, shared by its
  * members and any member's to set or clear, and my colour there, over
- * everything for me, behind "Use my color" (H43): off, the pool's colour
+ * everything for me, behind "Use my color" (H43): off, the group's colour
  * (or the usual fallback) and the swatches muted with none chosen; a
  * swatch turns it on; on with none chosen, my Home colour; off clears mine
- * here. A colour and its mode are one choice (0062): in a pool the mode —
+ * here. A colour and its mode are one choice (0062): in a group the mode —
  * Dark, Light or Pastel, with no label — sits under my colour here and is
  * mine here (a tap turns my colour here on, with the colour worn now), and
- * the pool's default, unfolded, has a mode of its own (none chosen: each
+ * the group's default, unfolded, has a mode of its own (none chosen: each
  * member's own). On Home it is my Home mode, at the bottom.
  * Every choice shows at once and saves behind it (CLAUDE.md, the
  * principle); a refusal takes it back and says why. Chosen wears ink
  * (H20f). Every colour keeps 3:1 against its ground (tests/theme.test.tsx).
  */
 export function ThemePicker() {
-  const { mine, place, theme, chooseHome, chooseMode, choosePoolColor, chooseMyPoolColor } =
+  const { mine, place, theme, chooseHome, chooseMode, chooseGroupColor, chooseMyGroupColor } =
     useTheme();
   // The mode a colour here is chosen with: mine here when I use my colour,
   // else the one worn now.
   const hereMode = place?.colors.mine ? (place.colors.mineMode ?? mine.mode) : theme.mode;
   const [message, setMessage] = useState<string | null>(null);
-  // A Home colour just picked, worn on Home at once; offered for every pool too.
+  // A Home colour just picked, worn on Home at once; offered for every group too.
   const [offering, setOffering] = useState<ThemeColor | null>(null);
-  // The pool's default, folded until asked for (review).
-  const [poolOpen, setPoolOpen] = useState(false);
+  // The group's default, folded until asked for (review).
+  const [groupOpen, setGroupOpen] = useState(false);
   const toast = useToast();
 
   async function done(work: Promise<string | null>): Promise<void> {
@@ -63,7 +63,7 @@ export function ThemePicker() {
             muted={place.colors.mine === null}
             mode={theme.mode}
             data="mine"
-            onPick={(color) => void done(chooseMyPoolColor(color, hereMode))}
+            onPick={(color) => void done(chooseMyGroupColor(color, hereMode))}
             trailing={
               <span data-theme-use-mine>
                 <Switch
@@ -71,7 +71,7 @@ export function ThemePicker() {
                   label="Use my color"
                   onChange={(on) =>
                     void done(
-                      chooseMyPoolColor(on ? (mine.home ?? DEFAULT_THEME.color) : null, hereMode),
+                      chooseMyGroupColor(on ? (mine.home ?? DEFAULT_THEME.color) : null, hereMode),
                     )
                   }
                 />
@@ -83,58 +83,58 @@ export function ThemePicker() {
             value={place.colors.mine ? hereMode : null}
             muted={place.colors.mine === null}
             data="mine"
-            onPick={(mode) => void done(chooseMyPoolColor(place.colors.mine ?? theme.color, mode))}
+            onPick={(mode) => void done(chooseMyGroupColor(place.colors.mine ?? theme.color, mode))}
           />
-          {/* The pool's own default (review): a row that folds it, closed each
+          {/* The group's own default (review): a row that folds it, closed each
               time the sheet opens; its colour shows before the chevron when set. */}
-          <div data-theme-pool className="flex flex-col gap-3">
+          <div data-theme-group className="flex flex-col gap-3">
             <button
               type="button"
-              data-theme-pool-open
-              aria-expanded={poolOpen}
-              onClick={() => setPoolOpen((open) => !open)}
+              data-theme-group-open
+              aria-expanded={groupOpen}
+              onClick={() => setGroupOpen((open) => !open)}
               className="text-main-900 flex w-full items-center gap-2 text-left text-sm font-semibold"
             >
               <span className="min-w-0 flex-1">Set default color for this group</span>
-              {place.colors.pool ? (
+              {place.colors.group ? (
                 <span
-                  aria-label={THEMES.find((t) => t.key === place.colors.pool)?.name}
-                  data-theme-pool-swatch={place.colors.pool}
+                  aria-label={THEMES.find((t) => t.key === place.colors.group)?.name}
+                  data-theme-group-swatch={place.colors.group}
                   className="h-5 w-5 shrink-0 rounded-full"
                   style={{
                     backgroundColor:
-                      (place.colors.poolMode ?? theme.mode) === 'pastel'
-                        ? THEMES.find((t) => t.key === place.colors.pool)?.pastel.fill
-                        : THEMES.find((t) => t.key === place.colors.pool)?.hex,
+                      (place.colors.groupMode ?? theme.mode) === 'pastel'
+                        ? THEMES.find((t) => t.key === place.colors.group)?.pastel.fill
+                        : THEMES.find((t) => t.key === place.colors.group)?.hex,
                   }}
                 />
               ) : null}
-              {poolOpen ? (
-                <ChevronUp aria-hidden size={18} className="text-pool-500 shrink-0" />
+              {groupOpen ? (
+                <ChevronUp aria-hidden size={18} className="shrink-0 text-gray-500" />
               ) : (
-                <ChevronDown aria-hidden size={18} className="text-pool-500 shrink-0" />
+                <ChevronDown aria-hidden size={18} className="shrink-0 text-gray-500" />
               )}
             </button>
-            {poolOpen ? (
+            {groupOpen ? (
               <>
                 <Colours
                   name="Group default color"
                   hint="Everyone here sees it, unless they choose their own."
-                  value={place.colors.pool}
-                  mode={place.colors.poolMode ?? theme.mode}
+                  value={place.colors.group}
+                  mode={place.colors.groupMode ?? theme.mode}
                   clear="None"
-                  data="pool"
+                  data="group"
                   onPick={(color) =>
-                    void done(choosePoolColor(color, place.colors.poolMode ?? null))
+                    void done(chooseGroupColor(color, place.colors.groupMode ?? null))
                   }
                 />
                 {/* The default's own mode (0062); with no colour, nothing to wear it with. */}
                 <Modes
-                  value={place.colors.pool ? (place.colors.poolMode ?? null) : null}
-                  muted={place.colors.pool === null}
-                  disabled={place.colors.pool === null}
-                  data="pool"
-                  onPick={(mode) => void done(choosePoolColor(place.colors.pool, mode))}
+                  value={place.colors.group ? (place.colors.groupMode ?? null) : null}
+                  muted={place.colors.group === null}
+                  disabled={place.colors.group === null}
+                  data="group"
+                  onPick={(mode) => void done(chooseGroupColor(place.colors.group, mode))}
                 />
               </>
             ) : null}
@@ -149,7 +149,7 @@ export function ThemePicker() {
             mode={theme.mode}
             data="home"
             // Worn and saved at once, Home only (review: waiting on the
-            // question left the swatches dead); every pool is asked after.
+            // question left the swatches dead); every group is asked after.
             onPick={(color) => {
               if (!color) return;
               setOffering(color);
@@ -161,7 +161,7 @@ export function ThemePicker() {
               role="dialog"
               aria-label="Apply to all groups"
               data-theme-everywhere-ask
-              className="bg-pool-100 flex flex-col gap-3 rounded-2xl p-4"
+              className="flex flex-col gap-3 rounded-2xl bg-gray-100 p-4"
             >
               <p className="text-ink text-sm">Apply to all groups too? Only you will see it.</p>
               <div className="flex gap-2">
@@ -180,7 +180,7 @@ export function ThemePicker() {
                   type="button"
                   data-theme-home-only
                   onClick={() => setOffering(null)}
-                  className="border-pool-200 text-ink rounded-full border px-4 py-2 text-sm font-medium"
+                  className="text-ink rounded-full border border-gray-200 px-4 py-2 text-sm font-medium"
                 >
                   Not now
                 </button>
@@ -190,7 +190,7 @@ export function ThemePicker() {
         </>
       )}
 
-      {/* My Home mode, on Home; in a pool each colour carries its own above. */}
+      {/* My Home mode, on Home; in a group each colour carries its own above. */}
       {place ? null : (
         <Modes value={mine.mode} data="home" onPick={(mode) => void done(chooseMode(mode))} />
       )}
@@ -205,7 +205,7 @@ export function ThemePicker() {
 
 /**
  * Dark · Light · Pastel, the chosen one in ink (H20f), no label. `value`
- * null: none chosen (in a pool, the colour it goes with is not set);
+ * null: none chosen (in a group, the colour it goes with is not set);
  * `muted` shows it faded, still a tap to choose; `disabled`, not a tap.
  */
 function Modes({
@@ -227,7 +227,7 @@ function Modes({
       aria-label="Mode"
       data-theme-modes={data}
       data-muted={muted ? '' : undefined}
-      className={`bg-pool-100 flex w-full rounded-full p-1 text-sm font-medium ${muted ? 'opacity-40' : ''}`}
+      className={`flex w-full rounded-full bg-gray-100 p-1 text-sm font-medium ${muted ? 'opacity-40' : ''}`}
     >
       {MODES.map(({ mode, label }) => {
         const on = mode === value;
@@ -285,7 +285,7 @@ function Colours({
         <span className="flex items-start gap-3">
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="text-ink text-sm font-medium">{name}</span>
-            {hint ? <span className="text-pool-500 text-xs">{hint}</span> : null}
+            {hint ? <span className="text-xs text-gray-500">{hint}</span> : null}
           </span>
           {trailing}
         </span>
@@ -323,7 +323,7 @@ function Colours({
             title={clear}
             data-theme-clear={data}
             onClick={() => onPick(null)}
-            className={`border-pool-200 relative h-9 w-9 justify-self-center overflow-hidden rounded-full border ${
+            className={`relative h-9 w-9 justify-self-center overflow-hidden rounded-full border border-gray-200 ${
               value === null ? 'ring-ink ring-2 ring-offset-2 ring-offset-white' : ''
             }`}
             // White on any ground, whatever a mode makes of `white` there.

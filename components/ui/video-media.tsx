@@ -19,7 +19,7 @@ export function VideoThumb({
   url: string | null | undefined;
   /** The play mark; off on the board, where a video is a sticker (H42c). */
   play?: boolean;
-  /** A small play mark, for a thumbnail a lane wide or less (H63: a shared image). */
+  /** A small play mark, for a thumbnail a category wide or less (H63: a shared image). */
   small?: boolean;
   className?: string;
 }) {

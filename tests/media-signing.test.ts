@@ -17,7 +17,7 @@ vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({ storage: { from: () => ({ createSignedUrls: sign, remove }) } }),
 }));
 
-import { removeRippleMedia, signOwnMedia } from '@/lib/media';
+import { removeNoteMedia, signOwnMedia } from '@/lib/media';
 import { clearSignedMediaCache } from '@/lib/signed-media-objects';
 
 const MINE = ['u1/a.jpg', 'u1/b.jpg'];
@@ -124,9 +124,9 @@ describe('an app asset (H58) is the app’s, not the account’s', () => {
 
   it('is never removed with the record that carried it', async () => {
     remove.mockResolvedValue({ data: [], error: null });
-    await removeRippleMedia([SHELL]);
+    await removeNoteMedia([SHELL]);
     expect(remove).not.toHaveBeenCalled();
-    await removeRippleMedia([SHELL, 'u1/a.jpg']);
+    await removeNoteMedia([SHELL, 'u1/a.jpg']);
     // The display copy's and thumbnail's paths are derived, so they go too.
     expect(remove).toHaveBeenCalledWith(['u1/a.jpg', 'u1/a.d.jpg', 'u1/a.t.jpg']);
   });

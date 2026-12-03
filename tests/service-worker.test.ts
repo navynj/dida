@@ -64,8 +64,8 @@ describe('the push worker', () => {
       data: {
         json: () => ({
           title: 'Weming',
-          body: 'Mina replied in Our Pool',
-          url: '/splash/s#reply-y',
+          body: 'Mina replied in Our Group',
+          url: '/page/s#reply-y',
           tag: 'n1',
           unread: 3,
         }),
@@ -74,39 +74,39 @@ describe('the push worker', () => {
     expect(sw.shown).toHaveLength(1);
     expect(sw.shown[0].title).toBe('Weming');
     expect(sw.shown[0].options).toMatchObject({
-      body: 'Mina replied in Our Pool',
+      body: 'Mina replied in Our Group',
       tag: 'n1',
-      data: { url: '/splash/s#reply-y' },
+      data: { url: '/page/s#reply-y' },
     });
     expect(sw.badges).toEqual([3]);
   });
 
   it('focuses an open window and sends it to the record', async () => {
-    const open: Client = { url: `${ORIGIN}/pool/p`, focused: false, messages: [] };
+    const open: Client = { url: `${ORIGIN}/group/p`, focused: false, messages: [] };
     const sw = worker([open]);
-    await sw.fire('notificationclick', click('/splash/s#block-r'));
+    await sw.fire('notificationclick', click('/page/s#block-r'));
     expect(open.focused).toBe(true);
-    expect(open.messages).toEqual([{ type: 'weming:open', url: '/splash/s#block-r' }]);
+    expect(open.messages).toEqual([{ type: 'weming:open', url: '/page/s#block-r' }]);
     expect(sw.opened).toEqual([]);
   });
 
   it("keeps a push's open marker on the way to the app (H71)", async () => {
-    const open: Client = { url: `${ORIGIN}/pool/p`, focused: false, messages: [] };
+    const open: Client = { url: `${ORIGIN}/group/p`, focused: false, messages: [] };
     const sw = worker([open]);
-    await sw.fire('notificationclick', click('/splash/s?src=notif&nid=n1#block-r'));
+    await sw.fire('notificationclick', click('/page/s?src=notif&nid=n1#block-r'));
     expect(open.messages).toEqual([
-      { type: 'weming:open', url: '/splash/s?src=notif&nid=n1#block-r' },
+      { type: 'weming:open', url: '/page/s?src=notif&nid=n1#block-r' },
     ]);
     const cold = worker([]);
-    await cold.fire('notificationclick', click('/splash/s?src=notif&nid=n1'));
-    expect(cold.opened).toEqual([`${ORIGIN}/splash/s?src=notif&nid=n1`]);
+    await cold.fire('notificationclick', click('/page/s?src=notif&nid=n1'));
+    expect(cold.opened).toEqual([`${ORIGIN}/page/s?src=notif&nid=n1`]);
   });
 
   it('opens a window at the record when none is open', async () => {
     const elsewhere: Client = { url: 'https://other.test/', focused: false, messages: [] };
     const sw = worker([elsewhere]);
-    await sw.fire('notificationclick', click('/splash/s#reply-y'));
-    expect(sw.opened).toEqual([`${ORIGIN}/splash/s#reply-y`]);
+    await sw.fire('notificationclick', click('/page/s#reply-y'));
+    expect(sw.opened).toEqual([`${ORIGIN}/page/s#reply-y`]);
     expect(elsewhere.focused).toBe(false);
   });
 

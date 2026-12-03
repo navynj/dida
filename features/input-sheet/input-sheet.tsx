@@ -1,6 +1,6 @@
 'use client';
 
-// DORMANT (H20b, H21): the ripple sheet. No surface reaches this since the
+// DORMANT (H20b, H21): the note sheet. No surface reaches this since the
 // refounding — new posts come from the post sheet and every later word is
 // written on the post's page. Kept, compiling, because the dormant focus
 // screen hosts it for P3's Swim. Do not wire it back in; do not delete it.
@@ -8,44 +8,44 @@
 import { useState, useTransition } from 'react';
 
 import { COLUMN_MAX_WIDTH } from '@/components/ui/column';
-import { updateRipple } from '@/features/ripple-sheet/actions';
-import type { SplashSummary } from '@/features/splash/summary';
+import { updateNote } from '@/features/note-sheet/actions';
+import type { PageSummary } from '@/features/page/summary';
 import type { MyCategory } from '@/lib/queries/profile';
-import type { RippleWithSplash } from '@/lib/queries/ripples';
-import { wallClockToInstant } from '@/lib/ripple-kind';
+import type { NoteWithPage } from '@/lib/queries/notes';
+import { wallClockToInstant } from '@/lib/note-kind';
 import type { IsoDate } from '@/lib/time';
 
 import { AnnotationControl } from './annotation-control';
-import { commitRipple, type CommitResult } from './commit';
+import { commitNote, type CommitResult } from './commit';
 import {
   annotationVerdict,
   draftFrom,
   emptyDraft,
-  laneRule,
+  categoryRule,
   resolveCategory,
   spanIsEmpty,
   spanKeys,
   type Draft,
   type Prefill,
 } from './draft';
-import { LaneChips } from './lane-chips';
+import { CategoryChips } from './category-chips';
 import { AddImageAffordance, MediaPreviews, useMediaAttach } from './media-field';
-import { SplashPicker } from './splash-picker';
+import { PagePicker } from './page-picker';
 
 export type SheetContext = {
   categories: MyCategory[];
   /** Recent first, for the picker and for the board's chip. */
-  splashes: SplashSummary[];
+  pages: PageSummary[];
   timeZone: string;
   today: IsoDate;
 };
 
 /**
- * The ripple sheet (SPEC 6, `_docs/mockups/sheet-ripple.png`): lane chips,
- * one autofocused note field with the lane's emoji as its badge, two quiet
- * affordances, `+ Add to Splash`, and a single full-width Drop.
+ * The note sheet (SPEC 6, `_docs/mockups/sheet-ripple.png`): category chips,
+ * one autofocused note field with the category's emoji as its badge, two quiet
+ * affordances, `+ Add to Page`, and a single full-width Drop.
  *
- * No mode toggle — the entry path decided this was a ripple. No Timer, no
+ * No mode toggle — the entry path decided this was a note. No Timer, no
  * audience chip (H20b, H20g). A note-only, a photo-only and a chip-only
  * commit are all valid; nothing at all is the one thing that is not.
  */
@@ -55,35 +55,35 @@ export function InputSheet({
   editing,
   onClose,
   onCommitted,
-  onNewSplash,
+  onNewPage,
 }: {
   context: SheetContext;
   prefill: Prefill;
   /** Present in edit mode: the same sheet, correcting instead of composing. */
-  editing?: { ripple: RippleWithSplash } | null;
+  editing?: { note: NoteWithPage } | null;
   onClose: () => void;
-  onCommitted: (rippleId: string) => void;
-  /** The picker's *New splash*: hands over to the splash editor, note and all. */
-  onNewSplash?: (note: string) => void;
+  onCommitted: (noteId: string) => void;
+  /** The picker's *New page*: hands over to the page editor, note and all. */
+  onNewPage?: (note: string) => void;
 }) {
   const { categories, timeZone, today } = context;
   // A board created a moment ago rides in on the prefill until the page's
   // data catches up with it.
-  const splashes = prefill.splash
-    ? [prefill.splash, ...context.splashes.filter((s) => s.id !== prefill.splash!.id)]
-    : context.splashes;
+  const pages = prefill.page
+    ? [prefill.page, ...context.pages.filter((s) => s.id !== prefill.page!.id)]
+    : context.pages;
 
   const [draft, setDraft] = useState<Draft>(() =>
-    editing ? draftFrom(editing.ripple, timeZone) : emptyDraft(prefill),
+    editing ? draftFrom(editing.note, timeZone) : emptyDraft(prefill),
   );
   const [result, setResult] = useState<CommitResult | null>(null);
   const [pending, startTransition] = useTransition();
   const media = useMediaAttach(draft.media, (next) => setDraft((d) => ({ ...d, media: next })));
 
-  const splash = splashes.find((s) => s.id === draft.splashId) ?? null;
-  // A declaration is a default (H21f): the post's declared lane is where the
-  // selection starts, and the resolved lane is what the badge shows.
-  const rule = laneRule(splash);
+  const page = pages.find((s) => s.id === draft.pageId) ?? null;
+  // A declaration is a default (H21f): the post's declared category is where the
+  // selection starts, and the resolved category is what the badge shows.
+  const rule = categoryRule(page);
   const categoryId = resolveCategory(draft.categoryId, rule, categories);
   const selected = categories.find((c) => c.id === categoryId) ?? null;
 
@@ -106,8 +106,8 @@ export function InputSheet({
 
     if (editing) {
       startTransition(async () => {
-        const outcome = await updateRipple({
-          id: editing.ripple.id,
+        const outcome = await updateNote({
+          id: editing.note.id,
           categoryId,
           note: draft.note,
           media: draft.media,
@@ -116,19 +116,19 @@ export function InputSheet({
           occurredTime: a?.time ?? null,
           startInstant,
           endInstant,
-          splashId: draft.splashId,
+          pageId: draft.pageId,
         });
         if (outcome.ok) {
-          // Saved: the photos are the ripple's now, not the draft's to remove.
+          // Saved: the photos are the note's now, not the draft's to remove.
           media.keep(draft.media);
-          onCommitted(outcome.rippleId);
+          onCommitted(outcome.noteId);
         } else setResult(outcome);
       });
       return;
     }
 
     startTransition(async () => {
-      const outcome = await commitRipple({
+      const outcome = await commitNote({
         categoryId: draft.categoryId,
         note: draft.note,
         media: draft.media,
@@ -137,11 +137,11 @@ export function InputSheet({
         occurredTime: a?.time ?? null,
         startInstant,
         endInstant,
-        splashId: draft.splashId,
+        pageId: draft.pageId,
       });
       if (outcome.ok) {
         media.keep(draft.media);
-        onCommitted(outcome.rippleId);
+        onCommitted(outcome.noteId);
       } else setResult(outcome);
     });
   }
@@ -158,10 +158,10 @@ export function InputSheet({
       <section
         role="dialog"
         aria-label={isEdit ? 'Edit this note' : 'Drop a note'}
-        className={`sheet-rise bg-pool-100 relative mx-auto flex max-h-[88vh] w-full ${COLUMN_MAX_WIDTH} flex-col overflow-hidden rounded-t-[32px]`}
+        className={`sheet-rise relative mx-auto flex max-h-[88vh] w-full bg-gray-100 ${COLUMN_MAX_WIDTH} flex-col overflow-hidden rounded-t-[32px]`}
       >
-        {/* The post's declared lane is where the selection starts (H21f). */}
-        <LaneChips
+        {/* The post's declared category is where the selection starts (H21f). */}
+        <CategoryChips
           categories={categories}
           selectedId={categoryId}
           onSelect={(id) => setDraft((d) => ({ ...d, categoryId: id }))}
@@ -172,11 +172,11 @@ export function InputSheet({
           style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))' }}
         >
           <div className="flex items-start gap-3">
-            {/* The lane's emoji is the field's badge and follows the selection. */}
+            {/* The category's emoji is the field's badge and follows the selection. */}
             <span
               aria-hidden
-              data-lane-badge
-              className="bg-pool-100 flex h-[59px] w-[59px] shrink-0 items-center justify-center rounded-full text-3xl"
+              data-category-badge
+              className="flex h-[59px] w-[59px] shrink-0 items-center justify-center rounded-full bg-gray-100 text-3xl"
             >
               {selected?.icon ?? ''}
             </span>
@@ -206,7 +206,7 @@ export function InputSheet({
           </div>
 
           {result && !result.ok ? (
-            <p role="alert" className="text-pool-500 text-sm">
+            <p role="alert" className="text-sm text-gray-500">
               {result.reason === 'error' ? result.message : 'That could not be recorded.'}
             </p>
           ) : null}
@@ -220,11 +220,11 @@ export function InputSheet({
             onChange={media.change}
           />
 
-          <SplashPicker
-            splashes={splashes}
-            selected={splash}
-            onSelect={(id) => setDraft((d) => ({ ...d, splashId: id }))}
-            onNew={() => onNewSplash?.(draft.note)}
+          <PagePicker
+            pages={pages}
+            selected={page}
+            onSelect={(id) => setDraft((d) => ({ ...d, pageId: id }))}
+            onNew={() => onNewPage?.(draft.note)}
           />
 
           {/* Blue means action: the one filled thing here commits (H20f). */}

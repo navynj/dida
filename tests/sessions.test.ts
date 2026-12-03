@@ -70,20 +70,20 @@ describe('a monthly session is a lazy row (H21e)', () => {
     await asAdmin().from('sessions').delete().eq('owner_id', MINA);
   });
 
-  it('keys on the first of the month and carries no range or lane', async () => {
+  it('keys on the first of the month and carries no range or category', async () => {
     const { error } = await asUser(author)
       .from('sessions')
       .insert({ owner_id: author, kind: 'monthly', title: 'x', month: '2026-09-02' });
     expect(error?.message).toMatch(/sessions_shape/);
 
-    const { error: laned } = await asUser(author).from('sessions').insert({
+    const { error: categorized } = await asUser(author).from('sessions').insert({
       owner_id: author,
       kind: 'monthly',
       title: 'x',
       month: '2026-09-01',
       category_id: PLACE,
     });
-    expect(laned?.message).toMatch(/sessions_shape/);
+    expect(categorized?.message).toMatch(/sessions_shape/);
   });
 
   it('refuses an empty title: an untitled month has no row', async () => {
@@ -132,7 +132,7 @@ describe('a post sits on at most one custom session (H21e)', () => {
   it('moves by replacement, and is unshelved when the shelf goes', async () => {
     const trips = await custom('Trips');
     const runs = await custom('Food runs');
-    const { data: splash, error } = await asUser(author)
+    const { data: page, error } = await asUser(author)
       .from('pages')
       .insert({
         owner_id: author,
@@ -147,12 +147,12 @@ describe('a post sits on at most one custom session (H21e)', () => {
     const { error: moved } = await asUser(author)
       .from('pages')
       .update({ session_id: runs })
-      .eq('id', splash!.id);
+      .eq('id', page!.id);
     expect(moved).toBeNull();
     const { data: after } = await asUser(author)
       .from('pages')
       .select('session_id')
-      .eq('id', splash!.id)
+      .eq('id', page!.id)
       .single();
     expect(after?.session_id).toBe(runs);
 
@@ -160,7 +160,7 @@ describe('a post sits on at most one custom session (H21e)', () => {
     const { data: unshelved } = await asUser(author)
       .from('pages')
       .select('session_id')
-      .eq('id', splash!.id)
+      .eq('id', page!.id)
       .single();
     expect(unshelved?.session_id).toBeNull();
   });

@@ -5,7 +5,7 @@ import { supabaseServiceRoleKey, supabaseUrl } from '@/lib/env';
 
 /**
  * Visits to an invite link (H71), signed out included: "link opened N times
- * vs joined M" per pool. A visit is stored as the link and a time; nothing
+ * vs joined M" per group. A visit is stored as the link and a time; nothing
  * about the visitor. A browser that came back within half an hour — a
  * reload, or the return from sign-in — is not counted again: a cookie on
  * that one path says so, and it holds no identifier either.

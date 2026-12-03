@@ -1,5 +1,5 @@
 import type { DuringClient } from '@/lib/queries/profile';
-import type { RippleWithSplash } from '@/lib/queries/ripples';
+import type { NoteWithPage } from '@/lib/queries/notes';
 import type { IsoDate } from '@/lib/time';
 
 /** Postgres exclusion-constraint violation. */
@@ -12,7 +12,7 @@ export const EXCLUSION_VIOLATION = '23P01';
 export async function getRunningSession(
   supabase: DuringClient,
   authorId: string,
-): Promise<RippleWithSplash | null> {
+): Promise<NoteWithPage | null> {
   const { data, error } = await supabase
     .from('notes')
     .select('*, category:my_categories(name, icon)')
@@ -23,7 +23,7 @@ export async function getRunningSession(
     .eq('planned', false)
     .order('started_at', { ascending: false })
     .limit(1)
-    .returns<RippleWithSplash[]>();
+    .returns<NoteWithPage[]>();
 
   if (error) throw error;
   return data[0] ?? null;
@@ -46,7 +46,7 @@ export async function findCollision(
   authorId: string,
   at: Date,
   until: Date | null = null,
-): Promise<RippleWithSplash | null> {
+): Promise<NoteWithPage | null> {
   const from = at.toISOString();
   const to = (until ?? at).toISOString();
 
@@ -65,7 +65,7 @@ export async function findCollision(
   )
     .order('started_at', { ascending: false })
     .limit(1)
-    .returns<RippleWithSplash[]>();
+    .returns<NoteWithPage[]>();
 
   if (error) throw error;
   const candidate = data[0];
@@ -86,22 +86,22 @@ export async function findCollision(
   return candidate;
 }
 
-/** Today's Ripples, for the sheet's rail. Same query the timeline uses. */
+/** Today's Notes, for the sheet's rail. Same query the timeline uses. */
 export type ComposeContext = {
-  ripples: RippleWithSplash[];
-  running: RippleWithSplash | null;
+  notes: NoteWithPage[];
+  running: NoteWithPage | null;
   date: IsoDate;
 };
 
 /**
- * A running session's inner ripples. Their spans are what draw calm water in
+ * A running session's inner notes. Their spans are what draw calm water in
  * the parent's bundle, so the timeline needs them even though they never take
  * a row of their own (H10).
  */
-export async function getInnerRipples(
+export async function getInnerNotes(
   supabase: DuringClient,
   parentIds: string[],
-): Promise<RippleWithSplash[]> {
+): Promise<NoteWithPage[]> {
   if (parentIds.length === 0) return [];
 
   const { data, error } = await supabase
@@ -109,13 +109,13 @@ export async function getInnerRipples(
     .select('*, category:my_categories(name, icon)')
     .in('parent_note_id', parentIds)
     .order('started_at', { ascending: true })
-    .returns<RippleWithSplash[]>();
+    .returns<NoteWithPage[]>();
 
   if (error) throw error;
   return data;
 }
 
 /** The break currently running inside a session, if any. */
-export function runningBreak(inner: RippleWithSplash[]): RippleWithSplash | null {
+export function runningBreak(inner: NoteWithPage[]): NoteWithPage | null {
   return inner.find((child) => child.ended_at === null && child.occurred_time !== null) ?? null;
 }

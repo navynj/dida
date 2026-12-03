@@ -2,7 +2,7 @@ import type { BoardLayoutJson } from './board-layout';
 
 /**
  * Direct manipulation on the board (review, 2026-10-27): what a handle's
- * pixels mean in a layout's own units — X a share of the lane, Y in line
+ * pixels mean in a layout's own units — X a share of the category, Y in line
  * heights, tilts in degrees, sizes as the panel's sliders say them — so a
  * handle and a slider always write the same value.
  */
@@ -127,7 +127,7 @@ export function turned(startTilt: number | undefined, from: number, to: number):
 /**
  * A corner pulled, or a pinch: the size it started at, in pixels, times how
  * much further out the finger is, said in the field's unit — a sticker in
- * the board's line heights, a photo as a share of the lane.
+ * the board's line heights, a photo as a share of the category.
  */
 export function resized(
   kind: 'icon' | 'photo',
@@ -214,7 +214,7 @@ export function boundsOf(
  * The move that keeps a point of a part where it was while its size
  * changes (review): from the point as it stood when the gesture began, the
  * box the engine lays out at the new size — its own alignment included, a
- * right-aligned photo or a label reaching into an empty lane — and the
+ * right-aligned photo or a label reaching into an empty category — and the
  * turn about its centre. Computed, never measured on screen after the fact.
  */
 export function moveHolding(

@@ -6,14 +6,14 @@ const RULE_WIDTH = 600;
 export type WaveRuleProps = {
   /** Which edge the wave is anchored to; the other end is clipped, never stretched. */
   anchor?: 'left' | 'right';
-  /** The pinned geometry at 1; the splash stack draws at 1.5. */
+  /** The pinned geometry at 1; the page stack draws at 1.5. */
   scale?: number;
   className?: string;
 };
 
 /**
- * A wave line that fills whatever width it is given: a splash's right-anchored
- * stack, the ghost's underline, the `+ Add to Splash` link's rule.
+ * A wave line that fills whatever width it is given: a page's right-anchored
+ * stack, the ghost's underline, the `+ Add to Page` link's rule.
  *
  * The path is drawn long at the pinned geometry and the viewport slices it
  * (`preserveAspectRatio … slice`), so a wider box shows more wave rather than

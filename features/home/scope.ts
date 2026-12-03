@@ -1,6 +1,6 @@
-import { monthKey } from '@/features/splash/summary';
+import { monthKey } from '@/features/page/summary';
 import type { IsoDate } from '@/lib/time';
-import { splashPath } from '@/lib/routes';
+import { pagePath } from '@/lib/routes';
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -14,15 +14,15 @@ export function scopedMonth(param: string | string[] | undefined, today: IsoDate
 }
 
 /** Home's three views (round 3; Calendar first). */
-export type HomeView = 'lane' | 'date' | 'board';
+export type HomeView = 'category' | 'date' | 'board';
 
 /**
- * `?view=`: a lane page's tabs send Home back on that view (review);
+ * `?view=`: a category page's tabs send Home back on that view (review);
  * anything else, the Calendar. Here, not beside the toggle, so the server
  * may call it: the toggle's module is the client's.
  */
 export function homeViewParam(value: string | undefined): HomeView {
-  return value === 'lane' || value === 'date' ? value : 'board';
+  return value === 'category' || value === 'date' ? value : 'board';
 }
 
 /** The link that scopes the ground to a month. */
@@ -34,8 +34,8 @@ export function monthHref(month: string): string {
  * A post's URL. Opened in the app it is a sheet over the current screen,
  * which stays as it was beneath (review), so it carries no way back.
  */
-export function splashHref(id: string): string {
-  return splashPath(id);
+export function pageHref(id: string): string {
+  return pagePath(id);
 }
 
 /** `September`, from `2026-09`. */

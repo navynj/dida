@@ -1,4 +1,4 @@
-// DORMANT (H20b): no surface reaches this since the Splash pivot. Kept, with
+// DORMANT (H20b): no surface reaches this since the Page pivot. Kept, with
 // its tests, for P3's Swim. Do not wire it back in; do not delete it.
 'use server';
 
@@ -9,12 +9,12 @@ import { getAuthUser } from '@/lib/queries/profile';
 import type { CommitResult } from '@/features/input-sheet/commit';
 
 /**
- * Starts a break inside the running session: a timed inner ripple that
+ * Starts a break inside the running session: a timed inner note that
  * inherits the session's category (H15a2).
  *
  * No category of its own, and nothing to hide from a picker: inner
  * composition is Drop-only, so this button is the only thing that makes a
- * timed child, and "timed inner ripple" and "break" are the same set.
+ * timed child, and "timed inner note" and "break" are the same set.
  *
  * The session itself is untouched — its span stays one interval and its
  * duration stays gross.
@@ -62,7 +62,7 @@ export async function startBreak(sessionId: string): Promise<CommitResult> {
 
   revalidatePath('/');
   revalidatePath('/now');
-  return { ok: true, rippleId: data.id };
+  return { ok: true, noteId: data.id };
 }
 
 /** Ends the break and lets the water flow again. */
@@ -78,7 +78,7 @@ export async function endBreak(breakId: string): Promise<CommitResult> {
 
   revalidatePath('/');
   revalidatePath('/now');
-  return { ok: true, rippleId: breakId };
+  return { ok: true, noteId: breakId };
 }
 
 /**
@@ -107,5 +107,5 @@ export async function stopSessionWithBreak(
 
   revalidatePath('/');
   revalidatePath('/now');
-  return { ok: true, rippleId: sessionId };
+  return { ok: true, noteId: sessionId };
 }

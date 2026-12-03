@@ -3,8 +3,8 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * Joining asks nothing about lanes (hotfix 2026-10-26): a new account opens
- * an invite and lands on the pool — no matching step, every pool lane
+ * Joining asks nothing about categories (hotfix 2026-10-26): a new account opens
+ * an invite and lands on the group — no matching step, every group category
  * unconnected. A name is global (H60): shown, not asked, unless the profile
  * has none.
  */
@@ -23,8 +23,8 @@ vi.mock('next/navigation', () => ({
     refresh: () => {},
   }),
 }));
-vi.mock('@/features/pool/actions', () => ({
-  joinPool: (input: unknown) => {
+vi.mock('@/features/group/actions', () => ({
+  joinGroup: (input: unknown) => {
     joined.push(input);
     return Promise.resolve({ ok: true, id: 'p-ours' });
   },
@@ -39,7 +39,7 @@ vi.mock('@/features/people/actions', () => ({
 
 import { InputSheetProvider } from '@/features/input-sheet/sheet-provider';
 import { PeopleProvider } from '@/features/people/people-provider';
-import { JoinFlow } from '@/features/pool/join-flow';
+import { JoinFlow } from '@/features/group/join-flow';
 
 afterEach(() => {
   cleanup();
@@ -54,7 +54,7 @@ function invite(myName = 'Sora Kim') {
       <InputSheetProvider>
         <JoinFlow
           token="t-invite"
-          poolName="Our Pool"
+          groupName="Our Group"
           members={[
             { name: 'Yoonji Lee', photo: 'https://x/y.jpg' },
             { name: 'Mina', photo: null },
@@ -66,10 +66,10 @@ function invite(myName = 'Sora Kim') {
   );
 }
 
-describe('joining a pool asks nothing about lanes (hotfix)', () => {
-  it('a new account opens an invite and lands on the pool as the name it has', async () => {
+describe('joining a group asks nothing about categories (hotfix)', () => {
+  it('a new account opens an invite and lands on the group as the name it has', async () => {
     const view = invite();
-    // One screen: no step count, no matching, no word "lane".
+    // One screen: no step count, no matching, no word "category".
     expect(view.container.querySelector('[data-step]')).toBeNull();
     expect(view.container.querySelector('[data-match]')).toBeNull();
     expect(view.container.textContent!.toLowerCase()).not.toMatch(/\blanes?\b/);
@@ -77,7 +77,7 @@ describe('joining a pool asks nothing about lanes (hotfix)', () => {
     expect(view.container.querySelector('[data-join-name]')).toBeNull();
     expect(view.container.querySelector('[data-join-as-name]')?.textContent).toBe('Sora Kim');
     fireEvent.click(view.getByText('Join'));
-    await waitFor(() => expect(replaced).toEqual(['/pool/p-ours?welcome=1']));
+    await waitFor(() => expect(replaced).toEqual(['/group/p-ours?welcome=1']));
     // Just the invite: no name, no links, no earlier records.
     expect(joined).toEqual([{ token: 't-invite' }]);
     expect(saved).toEqual([]);
@@ -98,7 +98,7 @@ describe('joining a pool asks nothing about lanes (hotfix)', () => {
     expect((view.getByText('Join').closest('button') as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(field, { target: { value: ' Sora ' } });
     fireEvent.click(view.getByText('Join'));
-    await waitFor(() => expect(replaced).toEqual(['/pool/p-ours?welcome=1']));
+    await waitFor(() => expect(replaced).toEqual(['/group/p-ours?welcome=1']));
     expect(joined).toEqual([{ token: 't-invite', name: 'Sora' }]);
     expect(saved).toEqual([]);
   });

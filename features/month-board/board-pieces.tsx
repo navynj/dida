@@ -12,8 +12,8 @@ import {
 import { VideoThumb } from '@/components/ui/video-media';
 import {
   postIcon,
-  laneOfCard,
-  shownPools,
+  categoryOfCard,
+  shownGroups,
   type Card,
   type CardFace,
   type GridColumn,
@@ -86,14 +86,14 @@ import { useHeldPiece, useHoldToMove } from './use-hold-to-move';
 import type { ToolbarEye } from './board-handles';
 import { usePrefersReducedMotion } from '@/components/ui/waves/use-reduced-motion';
 
-type Lanes = Pick<GridColumn, 'id' | 'icon' | 'name'>[];
+type Categories = Pick<GridColumn, 'id' | 'icon' | 'name'>[];
 
-/** What a piece needs besides its place: the lanes its icon falls back to, the sizes, and what a tap does. */
+/** What a piece needs besides its place: the categories its icon falls back to, the sizes, and what a tap does. */
 type Shared = {
-  lanes: Lanes;
+  categories: Categories;
   /** The sizes that follow the board's width. */
   metrics: BoardMetrics;
-  /** Brings the post's card to the top of the stack, as a mark does in the Lane view. */
+  /** Brings the post's card to the top of the stack, as a mark does in the Category view. */
   onPick: (id: string) => void;
   /**
    * Direct manipulation (review, 2026-10-27): a tap goes here instead of
@@ -104,12 +104,12 @@ type Shared = {
    * The stack is heading to this post (review): it bobs on the water, once
    * per value — the ring's counterpart on the calendar.
    */
-  ripple: number | null;
+  note: number | null;
 };
 
 /**
  * A part's offset and tilt set by hand (review), as a transform: X a share
- * of the lane, Y in line heights; nothing when nothing is set.
+ * of the category, Y in line heights; nothing when nothing is set.
  */
 function moveOf(
   set: { x?: number; y?: number; tilt?: number } | undefined,
@@ -133,9 +133,9 @@ function nudge<T extends { x?: number; y?: number }>(
 }
 
 /** The motion a piece plays: a bob for the heading, a plunge for a drop. */
-function motionOf(ripple: number | null, plunge: boolean): string {
+function motionOf(note: number | null, plunge: boolean): string {
   if (plunge) return 'board-plunge';
-  if (ripple !== null) return 'board-bob';
+  if (note !== null) return 'board-bob';
   return '';
 }
 
@@ -143,7 +143,7 @@ function placed(box: Box): CSSProperties {
   return { left: box.x, top: box.y, width: box.w, height: box.h };
 }
 
-/** The words' colour and the fill beneath them: none, unless the splash is joint (review). */
+/** The words' colour and the fill beneath them: none, unless the page is joint (review). */
 const LABEL_CLASS: Record<LabelStyle, string> = {
   none: 'label-none text-white',
   // label-fill: the colour's pastel in pastel mode (0036, globals.css).
@@ -223,7 +223,7 @@ const SEPARATOR = '\u2002';
 
 /**
  * The first line's indent (a corner sticker's room) is inherited: an
- * inline box in the words would indent its own content by it — a pool's
+ * inline box in the words would indent its own content by it — a group's
  * monogram pushed right inside its tile (review). Every inline box in the
  * words resets it.
  */
@@ -231,16 +231,16 @@ const NO_INDENT = 'indent-0';
 
 /**
  * Shared, where no words are drawn (H78): a phone's month shows a post as
- * its sticker or its band alone, so a record in a pool carries a small dot.
+ * its sticker or its band alone, so a record in a group carries a small dot.
  * No dot is Only me, the default.
  */
 function SharedDot({ card, className }: { card: Card; className: string }) {
-  const pools = shownPools(card);
-  if (pools.length === 0) return null;
+  const groups = shownGroups(card);
+  if (groups.length === 0) return null;
   return (
     <span
       role="img"
-      aria-label={`Shared to ${pools.map((pool) => pool.name).join(', ')}`}
+      aria-label={`Shared to ${groups.map((group) => group.name).join(', ')}`}
       data-board-shared
       className={`ring-main-900 pointer-events-none absolute block h-1.5 w-1.5 rounded-full bg-white ring-1 ${className}`}
     />
@@ -248,30 +248,30 @@ function SharedDot({ card, className }: { card: Card; className: string }) {
 }
 
 /**
- * A joint splash's writers, stacked after its caption, whatever the label's
+ * A joint page's writers, stacked after its caption, whatever the label's
  * style: who wrote on it, else (where the card carries no list) its
- * branches' authors, else me. On Home a pool's splash shows its pool's
+ * branches' authors, else me. On Home a group's page shows its group's
  * monogram — its photo when set — in the faces' place instead (review):
- * Home says where a post lives; a pool says who wrote it.
+ * Home says where a post lives; a group says who wrote it.
  */
 function Faces({ card, ring }: { card: Card; ring: string }) {
   const { me } = usePeople();
-  // A joint splash's pool; else every pool my record is shared to (review).
-  const pools = shownPools(card);
-  if (pools.length > 0) {
+  // A joint page's group; else every group my record is shared to (review).
+  const groups = shownGroups(card);
+  if (groups.length > 0) {
     return (
       <>
         {SEPARATOR}
         <span
-          data-board-pool
+          data-board-group
           className={`inline-flex h-[var(--line,13px)] items-center gap-0.5 align-top ${NO_INDENT}`}
         >
-          {pools.map((pool) => (
+          {groups.map((group) => (
             <Monogram
-              key={pool.name}
-              name={pool.name}
+              key={group.name}
+              name={group.name}
               size="face"
-              photo={pool.photo}
+              photo={group.photo}
               // A face's size, scaling with the words (review), letters and all.
               className="!h-[calc(var(--line,13px)+3px)] !min-w-[calc(var(--line,13px)+3px)] !text-[length:calc((var(--line,13px)+3px)*0.42)]" // allow-small-text: scales with the face
             />
@@ -312,7 +312,7 @@ function Faces({ card, ring }: { card: Card; ring: string }) {
  * "Add your side" hanging from a band (review: Members): the slot's own
  * look — dashed white note, tilted down about its corner — under the tape in
  * my column, there only while it waits for my side (H42e). It opens the
- * splash to write my ripple.
+ * page to write my note.
  */
 export function TapeSlot({
   card,
@@ -331,7 +331,7 @@ export function TapeSlot({
   return (
     <button
       type="button"
-      data-tape-slot={card.splash.id}
+      data-tape-slot={card.page.id}
       aria-label={`Add your side to ${captionOf(card)}`}
       onClick={() => onWrite(card)}
       className="absolute z-0 flex items-center gap-1 border-[1.5px] border-dashed border-white/80 px-[6px] py-[3px] text-[10px] leading-none whitespace-nowrap text-white/80"
@@ -346,8 +346,8 @@ export function TapeSlot({
  * A together record's slot (review, H42e): a note stuck on the label after
  * the fact — a small rectangle, dashed 1.5px white outline, no fill, white at
  * 80% — reading "Add your side" ("Add" on a phone). Drawn only for me, only
- * while the record waits for my side; it opens the splash to write it. It
- * hangs from the label's bottom-right corner (bottom-left where the next lane
+ * while the record waits for my side; it opens the page to write it. It
+ * hangs from the label's bottom-right corner (bottom-left where the next category
  * is taken), tilted down about that corner, never over any words. Nobody's
  * pending side but mine is ever shown.
  */
@@ -473,8 +473,8 @@ function PhotoCardView({
 
 /**
  * A post on its day (Calendar view, the mockup's three recipes): A, a
- * label shifted into its lane — over the next, where that is empty — its
- * icon small before the words; B, a label flush the lane wide, its large
+ * label shifted into its category — over the next, where that is empty — its
+ * icon small before the words; B, a label flush the category wide, its large
  * sticker on the top-left corner; C, photos with the caption centred under
  * them, tucked into the padding above. Labels hug their words; nothing
  * ever covers them.
@@ -482,11 +482,11 @@ function PhotoCardView({
 export function BoardPieceView({
   piece,
   photos,
-  lanes,
+  categories,
   metrics,
   onPick,
   onWrite,
-  ripple,
+  note,
   plunge,
   editing = null,
   order = 0,
@@ -508,17 +508,17 @@ export function BoardPieceView({
   videoPlay?: boolean;
 }) {
   const { card } = piece;
-  const icon = postIcon(card.splash, laneOfCard(card, lanes));
+  const icon = postIcon(card.page, categoryOfCard(card, categories));
   const caption = captionOf(card);
   const top = piece.fan.length - 1;
   const label = piece.labelBox;
   const fade = piece.muted ? 'opacity-50' : '';
-  // Reduced motion (review): no bob and no ripple; a still outline says which.
+  // Reduced motion (review): no bob and no note; a still outline says which.
   const still = usePrefersReducedMotion();
-  const reading = ripple !== null;
-  const moving = still ? '' : motionOf(ripple, plunge);
+  const reading = note !== null;
+  const moving = still ? '' : motionOf(note, plunge);
   // Set by hand (review): offsets and tilts move only this piece's drawing,
-  // never the stack; X is a share of the lane, Y in line heights.
+  // never the stack; X is a share of the category, Y in line heights.
   const saved = card.layout ?? {};
   const line = piece.type.line;
   const shift = saved.piece ?? {};
@@ -558,7 +558,7 @@ export function BoardPieceView({
   // A size change holds a point of the part where it was (review): its
   // top-left for a corner or a width pulled, a pinch's midpoint. As the
   // engine lays the part out at each new size — its own alignment, a
-  // right-aligned photo, a label reaching into an empty lane — and as it
+  // right-aligned photo, a label reaching into an empty category — and as it
   // turns about its centre, the move that keeps that point still is
   // computed here and drawn in the same frame, then written with the size.
   const [holding, setHolding] = useState<{
@@ -614,12 +614,12 @@ export function BoardPieceView({
     if (selected && samePart(partAt(event.target), selected)) frameRef.current?.beginMove(event);
   };
   // A phone's edit mode (G): held, a piece is taken and moved with no tap first.
-  const lifted = useHeldPiece() === card.splash.id;
+  const lifted = useHeldPiece() === card.page.id;
   const onHoldDown = useHoldToMove({
-    piece: card.splash.id,
+    piece: card.page.id,
     enabled: editing?.direct ?? false,
     active,
-    onHold: () => editing?.tap(card.splash.id),
+    onHold: () => editing?.tap(card.page.id),
   });
   // The selected part takes the finger: dragging it never scrolls the board.
   const stillIf = (kind: BoardPart['kind']): CSSProperties | undefined =>
@@ -647,10 +647,10 @@ export function BoardPieceView({
   const zFor = (rank: number, kind: BoardPart['kind']) =>
     held && selected?.kind === kind ? overAll(total, 1) : zOf(order, rank);
   const frameZ = overAll(total, 2);
-  const id = card.splash.id;
+  const id = card.page.id;
   // The layer buttons: what each would do, on the pieces this one overlaps.
   const layers =
-    active && stacking && !isPeriod(card.splash)
+    active && stacking && !isPeriod(card.page)
       ? {
           can: Object.fromEntries(
             (['forward', 'backward', 'front', 'back'] as const).map((how) => [
@@ -683,8 +683,8 @@ export function BoardPieceView({
   }, [canKey, offer]);
 
   const tap = (event: React.MouseEvent): void => {
-    if (editing) editing.tap(card.splash.id, partAt(event.target));
-    else onPick(card.splash.id);
+    if (editing) editing.tap(card.page.id, partAt(event.target));
+    else onPick(card.page.id);
   };
   const units: FrameUnits = {
     column: metrics.column,
@@ -702,7 +702,7 @@ export function BoardPieceView({
     })(),
     labelW: label.w,
   };
-  const period = isPeriod(card.splash);
+  const period = isPeriod(card.page);
   // Where the label's right edge is drawn: at the board's edge its width bar would be clipped.
   const labelRight =
     piece.x + label.x + (nudge(layout.label, layout.piece)?.x ?? 0) * metrics.column + label.w;
@@ -716,7 +716,7 @@ export function BoardPieceView({
       widthInside={labelRight > metrics.width - 22}
       onHold={onHold}
       onHeld={setHeld}
-      onPick={(part) => editing!.tap(card.splash.id, part)}
+      onPick={(part) => editing!.tap(card.page.id, part)}
       ref={frameRef}
     />
   ) : null;
@@ -862,14 +862,14 @@ export function BoardPieceView({
   return (
     <div
       // Remounted per ring, so the motion plays again for the same post.
-      key={`${ripple ?? 'still'}:${plunge ? 'drop' : ''}`}
+      key={`${note ?? 'still'}:${plunge ? 'drop' : ''}`}
       data-board-piece={piece.id}
       data-board-day={piece.day}
       data-variant={piece.variant}
       data-label={piece.label}
       data-recipe={piece.recipe}
       data-overhang={piece.overhang ? '' : undefined}
-      data-heading={ripple !== null ? '' : undefined}
+      data-heading={note !== null ? '' : undefined}
       data-dropped={plunge ? '' : undefined}
       data-muted={piece.muted ? '' : undefined}
       data-board-moved={handMoved(layout) ? '' : undefined}
@@ -1013,8 +1013,8 @@ export function BoardPieceView({
               ) : null}
               {caption}
               {/* Where it is shared, on every record shared (H78): no marker is Only me. */}
-              {card.joint || card.together || card.side || card.sharedPools?.length ? (
-                // My side on someone's record shows its pool there (review).
+              {card.joint || card.together || card.side || card.sharedGroups?.length ? (
+                // My side on someone's record shows its group there (review).
                 <Faces card={card} ring={FACE_RING[piece.label]} />
               ) : card.authorFace && card.authorId ? (
                 <AuthorFace card={card} px={metrics.narrow ? 12 : 14} />
@@ -1038,8 +1038,8 @@ export function BoardPieceView({
                 h: front.h,
               };
               return (
-                <ReadingRipple
-                  key={ripple}
+                <ReadingNote
+                  key={note}
                   box={box}
                   transform={moveOf(
                     nudge(photoMove(layout.photos?.[front.path], front), layout.piece),
@@ -1052,8 +1052,8 @@ export function BoardPieceView({
               );
             })()
           ) : (
-            <ReadingRipple
-              key={ripple}
+            <ReadingNote
+              key={note}
               box={sticker ? piece.stickerBox! : label}
               transform={
                 sticker
@@ -1089,7 +1089,7 @@ export function BoardPieceView({
             {piece.compact ? <SharedDot card={card} className="-top-0.5 -right-0.5" /> : null}
           </span>
         ) : piece.compact && piece.stickerBox && !hideIcon ? (
-          // No lane to take an emoji from: a compact post is still something to tap.
+          // No category to take an emoji from: a compact post is still something to tap.
           <span
             aria-hidden
             data-board-sticker
@@ -1149,19 +1149,19 @@ export function BoardPieceView({
 
 /**
  * A ranged post's band across its days in one row (review): the full width
- * of its lanes, translucent white with no outline (review), at the top of
+ * of its categories, translucent white with no outline (review), at the top of
  * the row above the items.
  */
 export function BoardTapeView({
   tape,
-  lanes,
+  categories,
   metrics,
   onPick,
-  ripple,
+  note,
   editing = null,
 }: Shared & { tape: BoardTape }) {
   const { card } = tape;
-  const icon = postIcon(card.splash, laneOfCard(card, lanes));
+  const icon = postIcon(card.page, categoryOfCard(card, categories));
   const caption = captionOf(card);
   // Set by hand (0047): label and icon, offsets measured across the
   // band's full width — X a share of it, Y in lines — the whole piece's
@@ -1174,11 +1174,11 @@ export function BoardTapeView({
   // Being edited by hand (review): a range along its days takes its text size
   // alone; a band across Members its label and icon (0047), as the panel says.
   const active = editing !== null && editing.activeId === tape.id;
-  const period = isPeriod(card.splash);
+  const period = isPeriod(card.page);
   const selected = active ? tapeSelected(editing.part, layout) : null;
   const tap = (event: React.MouseEvent): void => {
-    if (editing) editing.tap(card.splash.id, partAt(event.target));
-    else onPick(card.splash.id);
+    if (editing) editing.tap(card.page.id, partAt(event.target));
+    else onPick(card.page.id);
   };
   const frameOf = (kind: 'label' | 'icon'): ReactNode =>
     selected?.kind === kind ? (
@@ -1216,14 +1216,14 @@ export function BoardTapeView({
   return (
     <>
       <div
-        key={ripple ?? 'still'}
+        key={note ?? 'still'}
         data-board-tape={tape.id}
         data-board-week={tape.week}
         data-starts-here={tape.startsHere ? '' : undefined}
         data-ends-here={tape.endsHere ? '' : undefined}
-        data-heading={ripple !== null ? '' : undefined}
+        data-heading={note !== null ? '' : undefined}
         data-muted={tape.muted ? '' : undefined}
-        className={`absolute ${tape.muted ? 'opacity-50' : ''} ${motionOf(ripple, false)}`}
+        className={`absolute ${tape.muted ? 'opacity-50' : ''} ${motionOf(note, false)}`}
         style={placed(tape)}
       >
         <button
@@ -1257,7 +1257,7 @@ export function BoardTapeView({
           {/* A phone's month (review): the band and its icon, no words, no faces. */}
           {tape.compact ? null : <span className="min-w-0 truncate">{caption}</span>}
           {/* Over the band the water reads as the joint surface: the faces' ring takes it. */}
-          {!tape.compact && (card.joint || card.together || card.sharedPools?.length) ? (
+          {!tape.compact && (card.joint || card.together || card.sharedGroups?.length) ? (
             <Faces card={card} ring="ring-joint" />
           ) : null}
           {tape.compact ? (
@@ -1398,7 +1398,7 @@ function toolbarAt(
  * three and a half times its size, once per time the post comes to the top,
  * then gone. Keyed by that time, so it never loops.
  */
-function ReadingRipple({
+function ReadingNote({
   box,
   transform,
   ring: at,
@@ -1413,7 +1413,7 @@ function ReadingRipple({
 }) {
   const [done, setDone] = useState(false);
   const host = useRef<HTMLSpanElement>(null);
-  // Each ring ends on its own; the ripple is over once the last has. The
+  // Each ring ends on its own; the note is over once the last has. The
   // standard event, listened to directly: React maps its prop to a
   // vendor-prefixed name where it guesses the browser lacks it.
   useEffect(() => {
@@ -1433,13 +1433,13 @@ function ReadingRipple({
   return (
     <span
       aria-hidden
-      data-reading-ripple-at
+      data-reading-note-at
       className="pointer-events-none absolute"
       style={{ left: box.x, top: box.y, width: box.w, height: box.h, transform, zIndex: z }}
     >
       <span
         ref={host}
-        data-reading-ripple
+        data-reading-note
         className="absolute flex items-center justify-center"
         style={{
           left: at.x + at.w / 2 - size / 2,
@@ -1459,7 +1459,7 @@ const RIPPLE_RINGS = 3;
 const RIPPLE_SPREAD = 96 / 28;
 
 /**
- * Whose a record is, in a pool's Calendar, Lane and List (review): their face
+ * Whose a record is, in a group's Calendar, Category and List (review): their face
  * after the title, 14px (12px on a phone), mine included; a joint record
  * shows its writers instead. Its initials scale with it, not the 10px floor:
  * a face is read as a mark.

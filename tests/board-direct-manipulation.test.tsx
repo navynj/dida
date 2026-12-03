@@ -15,7 +15,7 @@ vi.mock('next/navigation', () => ({
     prefetch: () => {},
   }),
 }));
-type Saved = { splashId: string; poolId: string | null; patch: unknown; clear: string[] };
+type Saved = { pageId: string; groupId: string | null; patch: unknown; clear: string[] };
 const saved: Saved[] = [];
 let answer: (input: Saved) => Promise<unknown> = async () => ({ ok: true, layout: {} });
 vi.mock('@/features/month-board/actions', () => ({
@@ -23,20 +23,20 @@ vi.mock('@/features/month-board/actions', () => ({
     saved.push(input);
     return answer(input);
   },
-  revertToPoolLayout: () => Promise.resolve({ ok: true, layout: {} }),
+  revertToGroupLayout: () => Promise.resolve({ ok: true, layout: {} }),
 }));
 vi.mock('@/lib/media', () => ({ signBoardPhotos: () => Promise.resolve({}) }));
-vi.mock('@/features/splash/actions', () => ({
-  setSplashPinned: () => Promise.resolve({ ok: true }),
-  deleteSplash: () => Promise.resolve({ ok: true }),
+vi.mock('@/features/page/actions', () => ({
+  setPagePinned: () => Promise.resolve({ ok: true }),
+  deletePage: () => Promise.resolve({ ok: true }),
 }));
-vi.mock('@/features/ripple-sheet/actions', () => ({
-  deleteRipple: () => Promise.resolve({ ok: true }),
+vi.mock('@/features/note-sheet/actions', () => ({
+  deleteNote: () => Promise.resolve({ ok: true }),
 }));
-vi.mock('@/features/lanes/actions', () => ({
-  saveLane: () => Promise.resolve({ ok: true }),
-  reorderLanes: () => Promise.resolve({ ok: true }),
-  deleteLane: () => Promise.resolve({ ok: true }),
+vi.mock('@/features/categories/actions', () => ({
+  saveCategory: () => Promise.resolve({ ok: true }),
+  reorderCategories: () => Promise.resolve({ ok: true }),
+  deleteCategory: () => Promise.resolve({ ok: true }),
 }));
 
 import { placeCard, type Card } from '@/features/home/grid';
@@ -46,14 +46,14 @@ import { MonthBoard } from '@/features/month-board/month-board';
 import { useBoardEditing, useLayoutHistory } from '@/features/month-board/use-board-editing';
 import { LAYOUT_SAVE_MS, useLayoutDrafts } from '@/features/month-board/use-layout-drafts';
 import { ThemeProvider } from '@/features/people/theme-provider';
-import { summarizeSplash, type Splash } from '@/features/splash/summary';
+import { summarizePage, type Page } from '@/features/page/summary';
 import type { MyCategory } from '@/lib/queries/profile';
 import type { ThemeMode } from '@/lib/theme';
 import { written } from './written-on';
 
 const TZ = 'America/Vancouver';
 const TODAY = '2026-10-23';
-const LANES: MyCategory[] = [
+const CATEGORIES: MyCategory[] = [
   {
     id: 'c-food',
     user_id: 'a1',
@@ -64,12 +64,12 @@ const LANES: MyCategory[] = [
     created_at: '2026-01-01T00:00:00Z',
   },
 ];
-/** A week board is laid out at 980px when jsdom measures nothing: seven 140px lanes; 10px type on 13px lines. */
+/** A week board is laid out at 980px when jsdom measures nothing: seven 140px categories; 10px type on 13px lines. */
 const COLUMN = 140;
 const LINE = 13;
 
 function card(id: string, title: string, day: string, over: Partial<Card> = {}): Card {
-  const splash = summarizeSplash(
+  const page = summarizePage(
     written({
       id,
       owner_id: 'a1',
@@ -88,7 +88,7 @@ function card(id: string, title: string, day: string, over: Partial<Card> = {}):
       prompt: null,
       ends_at: null,
       created_at: `${day}T18:00:00.000Z`,
-    } as Splash),
+    } as Page),
     [
       {
         id: `${id}-b`,
@@ -101,7 +101,7 @@ function card(id: string, title: string, day: string, over: Partial<Card> = {}):
     TZ,
     new Date('2026-10-26T20:00:00.000Z'),
   );
-  return { ...placeCard(splash, '', TZ), ...over };
+  return { ...placeCard(page, '', TZ), ...over };
 }
 
 function media(wide: boolean): void {
@@ -136,7 +136,7 @@ function home(cards: Card[] = TWO, mode: ThemeMode = 'dark', { editMode = true }
         <HomeGround
           cards={cards}
           pinned={[]}
-          categories={LANES}
+          categories={CATEGORIES}
           today={TODAY}
           timeZone={TZ}
           initials="YL"
@@ -153,7 +153,7 @@ function home(cards: Card[] = TWO, mode: ThemeMode = 'dark', { editMode = true }
 
 /** The Calendar alone, its editing as a ground holds it, with or without the right to edit. */
 function Board({ cards, canEdit }: { cards: Card[]; canEdit: boolean }) {
-  const [top, setTop] = useState(cards[0].splash.id);
+  const [top, setTop] = useState(cards[0].page.id);
   const history = useLayoutHistory();
   const drafts = useLayoutDrafts(cards, 'p1', 'calendar', history.recorders.calendar);
   const editing = useBoardEditing({
@@ -173,7 +173,7 @@ function Board({ cards, canEdit }: { cards: Card[]; canEdit: boolean }) {
         onMonth={() => {}}
         today={TODAY}
         onPick={setTop}
-        lanes={LANES}
+        categories={CATEGORIES}
         editing={editing}
       />
     </div>
@@ -317,7 +317,7 @@ describe('direct manipulation: which tap does what (review, 2026-10-27)', () => 
     const { container } = home([
       card('s2', 'Lynn Canyon', '2026-10-22'),
       card('s1', 'Song for the walk', '2026-10-21', {
-        photos: [{ rippleId: 's1-b', path, video }],
+        photos: [{ noteId: 's1-b', path, video }],
       }),
     ]);
     const thumb = () => q(container, `[data-board-photo-card="${path}"]`);
@@ -346,7 +346,7 @@ describe('direct manipulation: which tap does what (review, 2026-10-27)', () => 
 });
 
 describe('direct manipulation: handles write layout units, once on release', () => {
-  it('drags the label: the screen follows the finger, one save on release, in lanes and lines', async () => {
+  it('drags the label: the screen follows the finger, one save on release, in categories and lines', async () => {
     const { container } = home();
     editLabel(container, 's2');
     await drag(
@@ -365,8 +365,8 @@ describe('direct manipulation: handles write layout units, once on release', () 
     await settle();
     expect(saved).toEqual([
       {
-        splashId: 's2',
-        poolId: null,
+        pageId: 's2',
+        groupId: null,
         patch: { label: { x: 0.5, y: 2 } },
         clear: [],
         view: 'calendar',
@@ -449,7 +449,7 @@ describe('direct manipulation: handles write layout units, once on release', () 
     const path = 'a1/s2-0.webp';
     const { container } = home([
       card('s2', 'Lynn Canyon', '2026-10-22', {
-        photos: [{ rippleId: 's2-b', path }],
+        photos: [{ noteId: 's2-b', path }],
         layout: { photos: { [path]: { size: 100 / COLUMN } } },
       }),
       card('s1', 'Grand Austria Hotel', '2026-10-21'),
@@ -482,7 +482,7 @@ describe('direct manipulation: handles write layout units, once on release', () 
     const path = 'a1/s2-0.webp';
     const { container } = home([
       card('s2', 'Lynn Canyon', '2026-10-22', {
-        photos: [{ rippleId: 's2-b', path }],
+        photos: [{ noteId: 's2-b', path }],
         layout: { photos: { [path]: { size: 100 / COLUMN } } },
       }),
     ]);
@@ -524,8 +524,8 @@ describe('direct manipulation: handles write layout units, once on release', () 
       <Board
         cards={[
           card('r1', 'Island trip', '2026-10-20', {
-            splash: {
-              ...card('r1', 'Island trip', '2026-10-20').splash,
+            page: {
+              ...card('r1', 'Island trip', '2026-10-20').page,
               range: { start: '2026-10-20', end: '2026-10-22' },
             },
           }),
@@ -575,7 +575,7 @@ describe('direct manipulation: undo', () => {
     expect(saved).toHaveLength(1);
     fireEvent.click(q(container, '[data-edit-undo]'));
     await settle();
-    expect(saved[1]).toMatchObject({ splashId: 's2', patch: {}, clear: ['label.x', 'label.y'] });
+    expect(saved[1]).toMatchObject({ pageId: 's2', patch: {}, clear: ['label.x', 'label.y'] });
     // Nothing left to undo; the undo was not itself a change.
     expect(q(container, '[data-edit-undo]').hasAttribute('disabled')).toBe(true);
   });
@@ -645,7 +645,7 @@ describe('direct manipulation: the page around it', () => {
   it('on a phone, a tap opens the record’s sheet: no flip, no handles (review, 2026-10-31)', () => {
     const { container } = home(TWO, 'dark', { editMode: false });
     fireEvent.click(label(container, 's1'));
-    expect(pushed).toEqual(['/splash/s1']);
+    expect(pushed).toEqual(['/page/s1']);
     expect(q(container, '[data-stack-card="s2"]').dataset.stair).toBe('top');
     fireEvent.click(label(container, 's1'));
     expect(container.querySelector('[data-edit-frame]')).toBeNull();
@@ -891,7 +891,7 @@ describe('direct manipulation: the page around it', () => {
 
   it('sends a piece to the back from the toolbar: the Layer slider follows, saved after the rest, undoable', async () => {
     media(true);
-    // Oct 21's label moved a lane right, over Oct 22's: the two overlap.
+    // Oct 21's label moved a category right, over Oct 22's: the two overlap.
     const { container } = home([
       card('s2', 'Lynn Canyon', '2026-10-22'),
       card('s1', 'Grand Austria Hotel', '2026-10-21', { layout: { label: { x: 1 } } }),
@@ -940,8 +940,8 @@ describe('the rotate handle keeps off the piece’s other parts (review)', () =>
   const busy = (): Card[] => [
     card('s2', 'Lynn Canyon', '2026-10-22', {
       photos: [
-        { rippleId: 's2-b', path: P0 },
-        { rippleId: 's2-b', path: P1 },
+        { noteId: 's2-b', path: P0 },
+        { noteId: 's2-b', path: P1 },
       ],
       layout: { icon: { inline: false }, wave: { on: true } },
     }),
@@ -1022,7 +1022,7 @@ describe('the rotate handle keeps off the piece’s other parts (review)', () =>
     expect(tab('Label').getAttribute('aria-selected')).toBe('true');
     expect(tab('Label').className).toContain('text-ink');
     expect(tab('Label').querySelector('.bg-ink')).not.toBeNull();
-    expect(tab('Photo 1').className).toContain('text-pool-500');
+    expect(tab('Photo 1').className).toContain('text-gray-500');
     expect(tab('Photo 1').querySelector('.bg-ink')).toBeNull();
     // No pills: the row is underlined tabs over a hairline.
     expect(q(container, '[data-edit-parts]').className).toContain('border-b');
@@ -1155,7 +1155,7 @@ describe('the toolbar on a phone (review)', () => {
     const restore = phoneWidth();
     try {
       const { container } = home([
-        card('s2', 'Lynn Canyon', '2026-10-22', { photos: [{ rippleId: 's2-b', path: PATH }] }),
+        card('s2', 'Lynn Canyon', '2026-10-22', { photos: [{ noteId: 's2-b', path: PATH }] }),
         card('s1', 'Grand Austria Hotel', '2026-10-21'),
       ]);
       fireEvent.click(label(container, 's2'));
@@ -1267,7 +1267,7 @@ describe('More on a phone: Undo and Done in its header, the chips when out of si
   }
   const PATH = 'a1/s2-0.webp';
   const pictured = (): Card[] => [
-    card('s2', 'Lynn Canyon', '2026-10-22', { photos: [{ rippleId: 's2-b', path: PATH }] }),
+    card('s2', 'Lynn Canyon', '2026-10-22', { photos: [{ noteId: 's2-b', path: PATH }] }),
     card('s1', 'Grand Austria Hotel', '2026-10-21', { layout: { label: { x: 1 } } }),
   ];
   function openMore(cards: Card[] = pictured()) {
@@ -1496,7 +1496,7 @@ describe('the toolbar’s style swatch and eye (0058)', () => {
 
     // A post with its label alone shown: its eye stays, disabled.
     cleanup();
-    const plain = TWO.find((c) => c.splash.id === 's1')!;
+    const plain = TWO.find((c) => c.page.id === 's1')!;
     const only = home([{ ...plain, layout: { icon: { hidden: true } } }]);
     editLabel(only.container, 's1');
     const eye = q(only.container, '[data-edit-eye]');

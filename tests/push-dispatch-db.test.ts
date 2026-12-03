@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { asAdmin, asUser } from './as-user';
-import { poolSplashPath } from '@/lib/routes';
+import { groupPagePath } from '@/lib/routes';
 
 /**
  * The push path (H32) against the real schema: what a write leaves, the
@@ -37,8 +37,8 @@ vi.mock('@/lib/report-failure', () => ({
 
 let ana: string;
 let ben: string;
-let pool: string;
-let lane: string;
+let group: string;
+let category: string;
 const people: string[] = [];
 
 async function person(name: string): Promise<string> {
@@ -69,8 +69,8 @@ async function invite(title = 'Tofino'): Promise<string> {
   const id = crypto.randomUUID();
   const made = await asUser(ana).rpc('create_together_page', {
     p_id: id,
-    p_group: pool,
-    p_group_category: lane,
+    p_group: group,
+    p_group_category: category,
     p_title: title,
     p_icon: '',
     p_declared_start: null as unknown as string,
@@ -96,10 +96,11 @@ beforeAll(async () => {
     p_include_history: false,
   });
   if (made.error) throw made.error;
-  pool = made.data!;
-  lane = (await asUser(ana).from('group_categories').select('id').eq('group_id', pool).single())
-    .data!.id;
-  const token = (await asUser(ana).rpc('create_invite', { p_group: pool })).data![0].token;
+  group = made.data!;
+  category = (
+    await asUser(ana).from('group_categories').select('id').eq('group_id', group).single()
+  ).data!.id;
+  const token = (await asUser(ana).rpc('create_invite', { p_group: group })).data![0].token;
   const joined = await asUser(ben).rpc('join_group', {
     p_token: token,
     p_links: [],
@@ -118,7 +119,7 @@ afterAll(async () => {
   vi.unstubAllEnvs();
   const admin = asAdmin();
   await admin.from('notes').delete().in('author_id', people);
-  await admin.from('groups').delete().eq('id', pool);
+  await admin.from('groups').delete().eq('id', group);
   for (const id of people) await admin.auth.admin.deleteUser(id);
 });
 
@@ -133,9 +134,9 @@ describe('dispatching', () => {
     expect(payload).toMatchObject({
       title: 'Dida',
       body: 'Ana invited you to add your side in Crew',
-      // In its pool (H42d): Home's reader reads only my own records.
+      // In its group (H42d): Home's reader reads only my own records.
       url: expect.stringMatching(
-        new RegExp(`^${poolSplashPath(pool, record)}\\?src=notif&nid=[0-9a-f-]{36}$`),
+        new RegExp(`^${groupPagePath(group, record)}\\?src=notif&nid=[0-9a-f-]{36}$`),
       ),
     });
     expect(sent[0].body).not.toContain('Secret trip');
@@ -225,7 +226,7 @@ describe('dispatching', () => {
 });
 
 describe('the bell’s list', () => {
-  it('reads the recipient’s own, with face, pool and title, newest first', async () => {
+  it('reads the recipient’s own, with face, group and title, newest first', async () => {
     const { getNotifications, getUnreadCount } = await import('@/lib/queries/notifications');
     const record = await invite('Listed');
     const list = await getNotifications(asUser(ben) as never);
@@ -233,9 +234,9 @@ describe('the bell’s list', () => {
       type: 'new_post',
       invited: true,
       actorName: 'Ana',
-      poolName: 'Crew',
+      groupName: 'Crew',
       title: 'Listed',
-      splashId: record,
+      pageId: record,
     });
     expect(await getUnreadCount(asUser(ben) as never)).toBeGreaterThan(0);
     expect(await getNotifications(asUser(ana) as never)).toEqual([]);

@@ -1,8 +1,8 @@
 /**
- * The locked-ripple difference, said once on each side (asked in the
+ * The locked-note difference, said once on each side (asked in the
  * session: "Add a one-line note on both pages explaining this difference").
  */
-export const LOCKED_ON_POOL_PAGES =
+export const LOCKED_ON_GROUP_PAGES =
   'Locked notes are left out here: group pages measure what other members can see. A person’s page counts them, as time and kind only.';
 
 export const LOCKED_ON_USER_PAGES =

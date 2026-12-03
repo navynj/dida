@@ -1,16 +1,16 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
-// Skipped (H24, H20b): these dormant Timer tests write a ripple's own date,
-// time and parent — fields 0029 freezes: a ripple takes its lane and date
-// from its splash, and nothing writes them again. The modules stay dormant
+// Skipped (H24, H20b): these dormant Timer tests write a note's own date,
+// time and parent — fields 0029 freezes: a note takes its category and date
+// from its page, and nothing writes them again. The modules stay dormant
 // and untouched for P3's Swim (H20b); the tests stay too, skipped rather than
 // rewritten, until Swim decides what a live record's time belongs to.
 
-import { getInnerRipples, runningBreak } from '@/lib/queries/compose';
+import { getInnerNotes, runningBreak } from '@/lib/queries/compose';
 import { asAdmin } from './as-user';
 
 /**
- * H15a2: a break is a timed inner ripple. These go through the service role —
+ * H15a2: a break is a timed inner note. These go through the service role —
  * what is under test is the shape of the record and the order of the writes,
  * not what a policy hides.
  */
@@ -73,7 +73,7 @@ async function insert(row: {
     .select('id, started_at, ended_at, parent_note_id');
 }
 
-describe.skip('a break is an inner ripple', () => {
+describe.skip('a break is an inner note', () => {
   it('lies within the parent span and keeps off the top-level axis', async () => {
     const session = await insert({ time: '09:00' });
     const inside = await insert({
@@ -143,10 +143,9 @@ describe.skip('one running break at a time', () => {
       parent: session.data![0].id,
     });
 
-    const inner = await getInnerRipples(
-      asAdmin() as unknown as Parameters<typeof getInnerRipples>[0],
-      [session.data![0].id],
-    );
+    const inner = await getInnerNotes(asAdmin() as unknown as Parameters<typeof getInnerNotes>[0], [
+      session.data![0].id,
+    ]);
 
     expect(runningBreak(inner)?.id).toBe(open.data![0].id);
   });
@@ -159,10 +158,9 @@ describe.skip('one running break at a time', () => {
       parent: session.data![0].id,
     });
 
-    const inner = await getInnerRipples(
-      asAdmin() as unknown as Parameters<typeof getInnerRipples>[0],
-      [session.data![0].id],
-    );
+    const inner = await getInnerNotes(asAdmin() as unknown as Parameters<typeof getInnerNotes>[0], [
+      session.data![0].id,
+    ]);
     expect(runningBreak(inner)).toBeNull();
   });
 });

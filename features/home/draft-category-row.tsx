@@ -5,13 +5,13 @@ import { Search, X } from 'lucide-react';
 
 import { CategoryChip } from '@/components/ui/chips/category-chip';
 import { usePeople } from '@/features/people/people-provider';
-import type { AudiencePool } from '@/features/pool/audience-sheet';
-import { resolvePick } from '@/features/pool/pool-pick';
-import { PoolLanePicker } from '@/features/pool/pool-lane-picker';
-import { followHomeLane } from '@/features/pool/share-draft';
-import type { Composer } from '@/features/splash-sheet/use-composer';
+import type { AudienceGroup } from '@/features/group/audience-sheet';
+import { resolvePick } from '@/features/group/group-pick';
+import { GroupCategoryPicker } from '@/features/group/group-category-picker';
+import { followHomeCategory } from '@/features/group/share-draft';
+import type { Composer } from '@/features/page-sheet/use-composer';
 
-type Lane = { id: string; icon: string | null; name: string };
+type Category = { id: string; icon: string | null; name: string };
 
 /**
  * The composer's category row (H80, ninth pass): the full width, a search
@@ -20,46 +20,46 @@ type Lane = { id: string; icon: string | null; name: string };
  * stands (H85: never moved to the front). A fade at the right
  * edge says more are off-screen. The search button turns the row into a
  * field in place that filters the chips on the same line; × or Escape
- * closes it and keeps the choice. No popover, no sheet. From a pool, its
- * lanes; once one is chosen, Together under the row (0033).
+ * closes it and keeps the choice. No popover, no sheet. From a group, its
+ * categories; once one is chosen, Together under the row (0033).
  */
 export function DraftCategoryRow({
   composer: c,
-  pools,
+  groups,
 }: {
   composer: Composer;
-  pools: AudiencePool[];
+  groups: AudienceGroup[];
 }) {
   const { me } = usePeople();
-  const { categories, pool } = c;
+  const { categories, group } = c;
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
   const field = useRef<HTMLInputElement>(null);
   const line = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
 
-  const lanes: Lane[] = pool ? pool.lanes : categories;
-  const selectedId = pool ? (c.pick?.poolLaneId ?? null) : c.laneId;
+  const choices: Category[] = group ? group.categories : categories;
+  const selectedId = group ? (c.pick?.groupCategoryId ?? null) : c.categoryId;
   const needle = query.trim().toLowerCase();
-  const shown = lanes.filter((l) => !searching || l.name.toLowerCase().includes(needle));
+  const shown = choices.filter((l) => !searching || l.name.toLowerCase().includes(needle));
 
-  // Together's state, as the pool's picker reads it, for a lane chosen here.
-  const others = pool ? pool.members.filter((m) => m.id !== me).map((m) => m.id) : [];
+  // Together's state, as the group's picker reads it, for a category chosen here.
+  const others = group ? group.members.filter((m) => m.id !== me).map((m) => m.id) : [];
   const everyone = c.together.everyone;
   const picked = everyone ? others : c.together.picked;
 
   const choose = (id: string): void => {
     const off = id === selectedId;
-    if (pool) {
+    if (group) {
       c.setPick(off ? null : resolvePick(id, picked, everyone));
       return;
     }
-    // Tapping the chosen one lets go of it: no lane is a valid state.
+    // Tapping the chosen one lets go of it: no category is a valid state.
     const next = off ? null : id;
-    c.setLaneId(next);
-    // Auto pools follow to a lane of the same name, else stay (H75).
+    c.setCategoryId(next);
+    // Auto groups follow to a category of the same name, else stay (H75).
     const name = categories.find((cat) => cat.id === next)?.name ?? null;
-    c.setShare((draft) => followHomeLane(draft, name, pools));
+    c.setShare((draft) => followHomeCategory(draft, name, groups));
   };
 
   const close = (): void => {
@@ -101,7 +101,7 @@ export function DraftCategoryRow({
         {searching ? (
           <label
             data-category-search-field
-            className="bg-pool-100 text-pool-500 flex w-36 shrink-0 items-center gap-1.5 rounded-full py-1 pr-1 pl-2.5"
+            className="flex w-36 shrink-0 items-center gap-1.5 rounded-full bg-gray-100 py-1 pr-1 pl-2.5 text-gray-500"
           >
             <Search aria-hidden size={13} className="shrink-0" />
             <input
@@ -119,7 +119,7 @@ export function DraftCategoryRow({
               aria-label="Search categories"
               enterKeyHint="done"
               // 16px: a phone zooms into a smaller field.
-              className="placeholder:text-pool-500 text-ink min-w-0 flex-1 bg-transparent text-base/5 outline-none placeholder:opacity-60"
+              className="text-ink min-w-0 flex-1 bg-transparent text-base/5 outline-none placeholder:text-gray-500 placeholder:opacity-60"
             />
             <button
               type="button"
@@ -137,7 +137,7 @@ export function DraftCategoryRow({
             aria-label="Search categories"
             data-category-search
             onClick={() => setSearching(true)}
-            className="bg-pool-100 text-pool-500 hover:text-ink flex h-6 w-6 shrink-0 items-center justify-center rounded-full"
+            className="hover:text-ink flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-500"
           >
             <Search aria-hidden size={13} />
           </button>
@@ -152,31 +152,31 @@ export function DraftCategoryRow({
             more ? '[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]' : ''
           }`}
         >
-          {shown.map((lane) => (
+          {shown.map((category) => (
             <CategoryChip
-              key={lane.id}
-              icon={lane.icon}
-              name={lane.name}
-              selected={lane.id === selectedId}
-              data-pick-category={lane.id}
-              onSelect={() => choose(lane.id)}
+              key={category.id}
+              icon={category.icon}
+              name={category.name}
+              selected={category.id === selectedId}
+              data-pick-category={category.id}
+              onSelect={() => choose(category.id)}
             />
           ))}
           {shown.length === 0 ? (
-            <span data-category-none className="text-pool-500 py-1 text-xs whitespace-nowrap">
+            <span data-category-none className="py-1 text-xs whitespace-nowrap text-gray-500">
               No category matches
             </span>
           ) : null}
         </div>
       </div>
-      {pool && c.pick ? (
-        <PoolLanePicker
-          scope={pool}
+      {group && c.pick ? (
+        <GroupCategoryPicker
+          scope={group}
           pick={c.pick}
           onPick={c.setPick}
           together={c.together}
           onTogether={c.setTogether}
-          lanes={false}
+          categories={false}
         />
       ) : null}
     </div>

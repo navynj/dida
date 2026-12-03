@@ -36,7 +36,7 @@ if [ -n "$hits" ]; then
   printf '%s\n' "$hits" | sed 's/^/    /'
   echo ""
   echo "  main-400 is a chip foreground and a wave tone, nothing else."
-  echo "  Text is ink by default, main-900 for emphasis, pool-500 where muted."
+  echo "  Text is ink by default, main-900 for emphasis, gray-500 where muted."
   echo "  See CLAUDE.md, \"Design tokens and visual rules\"."
   exit 1
 fi

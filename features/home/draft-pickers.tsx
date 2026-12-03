@@ -4,10 +4,10 @@ import { useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 
 import type { Annotation } from '@/features/input-sheet/draft';
-import { shortDay } from '@/features/splash/block';
-import { DayChip } from '@/features/splash/day-chip';
-import { isRange } from '@/features/splash/block-day';
-import type { Composer } from '@/features/splash-sheet/use-composer';
+import { shortDay } from '@/features/page/block';
+import { DayChip } from '@/features/page/day-chip';
+import { isRange } from '@/features/page/block-day';
+import type { Composer } from '@/features/page-sheet/use-composer';
 import type { IsoDate } from '@/lib/time';
 
 import { cardDate } from './grid';
@@ -161,7 +161,7 @@ export function DraftDate({ composer: c, today }: { composer: Composer; today: I
       {/* The first note's own day inside the post's range (0031): in place,
           no step to reach it. */}
       {c.firstDay && ranged && isRange(c.draftRange) ? (
-        <label className="text-pool-500 flex items-center gap-2 text-xs">
+        <label className="flex items-center gap-2 text-xs text-gray-500">
           First note on
           <DayChip range={c.draftRange} value={c.firstDay} onChange={c.setChosenDay} />
         </label>

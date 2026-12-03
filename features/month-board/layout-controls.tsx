@@ -37,7 +37,7 @@ function Slider({
   min: number;
   max: number;
   step: number;
-  /** How a value reads: "0.25 lane", "3°". */
+  /** How a value reads: "0.25 category", "3°". */
   unit: (v: number) => string;
   onChange: (v: number) => void;
   onReset: () => void;
@@ -188,10 +188,10 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-const lanes = (v: number): string => `${Math.round(v * 100)}%`;
+const categories = (v: number): string => `${Math.round(v * 100)}%`;
 const lines = (v: number): string => `${v.toFixed(1)} ln`;
 const degrees = (v: number): string => `${Math.round(v)}°`;
-/** What the controls edit: the top card's splash, its layout as drawn, and whose it is. */
+/** What the controls edit: the top card's page, its layout as drawn, and whose it is. */
 export type LayoutControlsProps = {
   card: Card;
   /** The recipe the board drew it with; null while it is not on the page shown. */
@@ -215,7 +215,7 @@ export type LayoutControlsProps = {
 export type LayoutSections = 'all' | 'label' | 'icon' | 'photo';
 
 /**
- * Every hand-set field of a splash's layout as a slider, switch or choice
+ * Every hand-set field of a page's layout as a slider, switch or choice
  * (review): its icon, its label, each photo, every one with its own
  * reset, and Reset all back to the recipe. The desktop panel and the
  * phone's More sheet both hold these, and the board's handles write the
@@ -245,8 +245,8 @@ export function LayoutControls({
   const label = layout.label ?? {};
   // As drawn (review): the recipe's sticker reads off, not on, while Inline is unset.
   const inline = icon.inline ?? recipe !== 'B';
-  const pooled = home && card.joint === true && card.poolLayout !== undefined;
-  const period = card.splash.range != null && card.splash.range.start < card.splash.range.end;
+  const grouped = home && card.joint === true && card.groupLayout !== undefined;
+  const period = card.page.range != null && card.page.range.start < card.page.range.end;
   // Shown on the board (0055): at least one of photos, icon or label stays.
   const shownCount =
     photos.filter((p) => layout.photos?.[p.path]?.hidden !== true).length +
@@ -262,10 +262,10 @@ export function LayoutControls({
           <span data-layout-source className={t.name}>
             {source === 'home' ? 'Home override' : 'Using group layout'}
           </span>
-          {source === 'home' && pooled ? (
+          {source === 'home' && grouped ? (
             <button
               type="button"
-              data-layout-use-pool
+              data-layout-use-group
               onClick={onRevert}
               className={`rounded-full px-3 py-1 font-medium ${t.strong}`}
             >
@@ -285,7 +285,7 @@ export function LayoutControls({
             min={-3}
             max={3}
             step={0.01}
-            unit={lanes}
+            unit={categories}
             onChange={(v) => onEdit({ piece: { x: v } })}
             onReset={() => onEdit({}, ['piece.x'])}
           />
@@ -353,7 +353,7 @@ export function LayoutControls({
                 min={-3}
                 max={3}
                 step={0.01}
-                unit={lanes}
+                unit={categories}
                 onChange={(v) => onEdit({ icon: { x: v } })}
                 onReset={() => onEdit({}, ['icon.x'])}
               />
@@ -416,7 +416,7 @@ export function LayoutControls({
                 min={0.3}
                 max={4}
                 step={0.05}
-                unit={lanes}
+                unit={categories}
                 onChange={(v) => onEdit({ label: { width: v } })}
                 onReset={() => onEdit({}, ['label.width'])}
               />
@@ -442,7 +442,7 @@ export function LayoutControls({
                 min={-3}
                 max={3}
                 step={0.01}
-                unit={lanes}
+                unit={categories}
                 onChange={(v) => onEdit({ label: { x: v } })}
                 onReset={() => onEdit({}, ['label.x'])}
               />
@@ -513,7 +513,7 @@ export function LayoutControls({
                     min={0.2}
                     max={2}
                     step={0.01}
-                    unit={lanes}
+                    unit={categories}
                     onChange={(v) => onEdit({ photos: { [photo.path]: { size: v } } })}
                     onReset={() => onEdit({}, [field('size')])}
                   />
@@ -524,7 +524,7 @@ export function LayoutControls({
                     min={-3}
                     max={3}
                     step={0.01}
-                    unit={lanes}
+                    unit={categories}
                     onChange={(v) => onEdit({ photos: { [photo.path]: { x: v } } })}
                     onReset={() => onEdit({}, [field('x')])}
                   />

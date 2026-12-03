@@ -4,15 +4,15 @@ import { expect, test } from '@playwright/test';
 
 import { asAdmin, asUser } from '../tests/as-user';
 import { MEDIA_BUCKET } from '@/lib/media-bucket';
-import { poolPath } from '@/lib/routes';
+import { groupPath } from '@/lib/routes';
 import { todayIn } from '@/lib/time';
 
 config({ path: '.env.local', quiet: true });
 
 /**
  * Share as image (H63), in Chrome: the PNG is made in the browser, 1080×1920,
- * on the pool's own ground (pink here, Home blue), and opening it requests
- * no photo of anyone else's. Tea and Mina are throwaway people in a pool,
+ * on the group's own ground (pink here, Home blue), and opening it requests
+ * no photo of anyone else's. Tea and Mina are throwaway people in a group,
  * each with a record and a photo on today; removed after.
  */
 const admin = asAdmin();
@@ -20,7 +20,7 @@ const admin = asAdmin();
 test.describe.configure({ mode: 'serial' });
 const people: string[] = [];
 const objects: string[] = [];
-let pool = '';
+let group = '';
 let cookie = '';
 let minaPath = '';
 const TZ = 'America/Vancouver';
@@ -42,7 +42,7 @@ async function person(name: string): Promise<{ id: string; email: string }> {
 async function record(
   who: string,
   title: string,
-  poolLane: string,
+  groupCategory: string,
   note: string | null = null,
 ): Promise<string> {
   const path = `${who}/${crypto.randomUUID()}.png`;
@@ -51,8 +51,8 @@ async function record(
     .upload(path, PHOTO, { contentType: 'image/png' });
   if (stored.error) throw stored.error;
   objects.push(path);
-  const lane = (await admin.from('my_categories').select('id').eq('user_id', who).single()).data!
-    .id;
+  const category = (await admin.from('my_categories').select('id').eq('user_id', who).single())
+    .data!.id;
   const id = crypto.randomUUID();
   const made = await asUser(who)
     .from('pages')
@@ -61,16 +61,16 @@ async function record(
       owner_id: who,
       title,
       declared_start: todayIn(TZ),
-      declared_category_id: lane,
+      declared_category_id: category,
     });
   if (made.error) throw made.error;
-  const ripple = await asUser(who)
+  const inserted = await asUser(who)
     .from('notes')
     .insert({ author_id: who, media: [path], body: note, page_id: id });
-  if (ripple.error) throw ripple.error;
+  if (inserted.error) throw inserted.error;
   const placed = await asUser(who)
     .from('page_placements')
-    .insert({ page_id: id, group_id: pool, group_category_id: poolLane });
+    .insert({ page_id: id, group_id: group, group_category_id: groupCategory });
   if (placed.error) throw placed.error;
   return path;
 }
@@ -82,14 +82,14 @@ test.beforeAll(async () => {
     .from('my_theme_settings')
     .upsert({ user_id: tea.id, home_color: 'blue', mode: 'dark', apply_everywhere: false });
   const made = await asUser(tea.id).rpc('create_group', {
-    p_name: 'SENTINEL-POOL',
+    p_name: 'SENTINEL-GROUP',
     p_kind: null as unknown as 'friends',
     p_categories: [{ name: 'Trips', icon: '🏕', my_category_id: null }],
     p_include_history: false,
   });
   if (made.error) throw made.error;
-  pool = made.data!;
-  const token = (await asUser(tea.id).rpc('create_invite', { p_group: pool })).data![0].token;
+  group = made.data!;
+  const token = (await asUser(tea.id).rpc('create_invite', { p_group: group })).data![0].token;
   const joined = await asUser(mina.id).rpc('join_group', {
     p_token: token,
     p_links: [],
@@ -98,13 +98,18 @@ test.beforeAll(async () => {
   if (joined.error) throw joined.error;
   await asUser(tea.id)
     .from('member_group_settings')
-    .upsert({ group_id: pool, user_id: tea.id, theme: 'pink', theme_mode: 'dark' });
-  const poolLane = (
-    await asUser(tea.id).from('group_categories').select('id').eq('group_id', pool).single()
+    .upsert({ group_id: group, user_id: tea.id, theme: 'pink', theme_mode: 'dark' });
+  const groupCategory = (
+    await asUser(tea.id).from('group_categories').select('id').eq('group_id', group).single()
   ).data!.id;
   // A video each: Tea's thumbnail is fetched by the server; Mina's never.
-  await record(tea.id, 'Swim today', poolLane, `Song https://youtu.be/${TEA_VIDEO}`);
-  minaPath = await record(mina.id, 'SENTINEL-MINA', poolLane, `https://youtu.be/${MINA_VIDEO}`);
+  await record(tea.id, 'Swim today', groupCategory, `Song https://youtu.be/${TEA_VIDEO}`);
+  minaPath = await record(
+    mina.id,
+    'SENTINEL-MINA',
+    groupCategory,
+    `https://youtu.be/${MINA_VIDEO}`,
+  );
 
   const link = await admin.auth.admin.generateLink({ type: 'magiclink', email: tea.email });
   if (link.error) throw link.error;
@@ -127,14 +132,14 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   if (objects.length > 0) await admin.storage.from(MEDIA_BUCKET).remove(objects);
   await admin.from('notes').delete().in('author_id', people);
-  if (pool) await admin.from('groups').delete().eq('id', pool);
+  if (group) await admin.from('groups').delete().eq('id', group);
   for (const id of people) {
     await admin.from('pages').delete().eq('owner_id', id);
     await admin.auth.admin.deleteUser(id);
   }
 });
 
-test('a pool’s Calendar shares as a 1080×1920 PNG on its own ground, with no one else’s photo fetched', async ({
+test('a group’s Calendar shares as a 1080×1920 PNG on its own ground, with no one else’s photo fetched', async ({
   page,
   baseURL,
 }, info) => {
@@ -153,7 +158,7 @@ test('a pool’s Calendar shares as a 1080×1920 PNG on its own ground, with no 
       },
     });
   });
-  await page.goto(poolPath(pool));
+  await page.goto(groupPath(group));
   const glyph = page.locator('[data-board-share]');
   await expect(glyph).toBeVisible({ timeout: 60_000 });
   // The board shows Mina's record and may sign her photo; the export must not.
@@ -234,7 +239,7 @@ test('a pool’s Calendar shares as a 1080×1920 PNG on its own ground, with no 
   console.log(`[share-image] ${png.bytes} bytes, drawn in ${took}ms at 4x CPU throttling`);
   expect(png.type).toBe('image/png');
   expect([png.width, png.height]).toEqual([1080, 1920]);
-  // Pink's ground (#E5318C), opaque: the pool's colour, not Home's blue.
+  // Pink's ground (#E5318C), opaque: the group's colour, not Home's blue.
   expect(png.corner).toEqual([0xe5, 0x31, 0x8c, 255]);
 
   // Kept beside the run, to look at: this week, then this month.
@@ -265,7 +270,7 @@ test('a pool’s Calendar shares as a 1080×1920 PNG on its own ground, with no 
   await save('month.png');
 });
 
-test('in light mode the image is the white ground with the pool’s colour on it', async ({
+test('in light mode the image is the white ground with the group’s colour on it', async ({
   page,
   baseURL,
 }, info) => {
@@ -274,10 +279,10 @@ test('in light mode the image is the white ground with the pool’s colour on it
   const me = people[0];
   await asUser(me)
     .from('member_group_settings')
-    .upsert({ group_id: pool, user_id: me, theme: 'pink', theme_mode: 'light' });
+    .upsert({ group_id: group, user_id: me, theme: 'pink', theme_mode: 'light' });
   const ref = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).hostname.split('.')[0];
   await page.context().addCookies([{ name: `sb-${ref}-auth-token`, value: cookie, url: baseURL! }]);
-  await page.goto(poolPath(pool));
+  await page.goto(groupPath(group));
   await page.locator('[data-board-share]').click({ timeout: 60_000 });
   await expect(page.locator('[data-share-preview="ready"]')).toBeVisible({ timeout: 60_000 });
   const seen = await page

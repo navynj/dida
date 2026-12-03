@@ -9,30 +9,30 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/',
   useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {}, prefetch: () => {} }),
 }));
-const saved: { splashId: string; poolId: string | null; patch: unknown; clear: string[] }[] = [];
+const saved: { pageId: string; groupId: string | null; patch: unknown; clear: string[] }[] = [];
 const reverted: string[] = [];
 vi.mock('@/features/month-board/actions', () => ({
   setBoardLayout: (input: (typeof saved)[number]) => {
     saved.push(input);
     return Promise.resolve({ ok: true, layout: {} });
   },
-  revertToPoolLayout: (id: string) => {
+  revertToGroupLayout: (id: string) => {
     reverted.push(id);
     return Promise.resolve({ ok: true, layout: {} });
   },
 }));
 vi.mock('@/lib/media', () => ({ signBoardPhotos: () => Promise.resolve({}) }));
-vi.mock('@/features/splash/actions', () => ({
-  setSplashPinned: () => Promise.resolve({ ok: true }),
-  deleteSplash: () => Promise.resolve({ ok: true }),
+vi.mock('@/features/page/actions', () => ({
+  setPagePinned: () => Promise.resolve({ ok: true }),
+  deletePage: () => Promise.resolve({ ok: true }),
 }));
-vi.mock('@/features/ripple-sheet/actions', () => ({
-  deleteRipple: () => Promise.resolve({ ok: true }),
+vi.mock('@/features/note-sheet/actions', () => ({
+  deleteNote: () => Promise.resolve({ ok: true }),
 }));
-vi.mock('@/features/lanes/actions', () => ({
-  saveLane: () => Promise.resolve({ ok: true }),
-  reorderLanes: () => Promise.resolve({ ok: true }),
-  deleteLane: () => Promise.resolve({ ok: true }),
+vi.mock('@/features/categories/actions', () => ({
+  saveCategory: () => Promise.resolve({ ok: true }),
+  reorderCategories: () => Promise.resolve({ ok: true }),
+  deleteCategory: () => Promise.resolve({ ok: true }),
 }));
 
 import { autoLabel } from '@/features/month-board/auto-label';
@@ -44,13 +44,13 @@ import { layoutWeekBoard } from '@/features/month-board/layout';
 import { zOf } from '@/features/month-board/stacking';
 import { MonthBoard } from '@/features/month-board/month-board';
 import { LAYOUT_SAVE_MS } from '@/features/month-board/use-layout-drafts';
-import { summarizeSplash, type Splash } from '@/features/splash/summary';
+import { summarizePage, type Page } from '@/features/page/summary';
 import type { MyCategory } from '@/lib/queries/profile';
 import { written } from './written-on';
 
 const TZ = 'America/Vancouver';
 const TODAY = '2026-10-23';
-const LANES: MyCategory[] = [
+const CATEGORIES: MyCategory[] = [
   {
     id: 'c-food',
     user_id: 'a1',
@@ -63,12 +63,12 @@ const LANES: MyCategory[] = [
 ];
 
 function card(id: string, title: string, day: string, over: Partial<Card> = {}): Card {
-  const splash = summarizeSplash(
+  const page = summarizePage(
     written({
       id,
       owner_id: 'a1',
       title,
-      // A post owns its date and lane (H24); its block takes them.
+      // A post owns its date and category (H24); its block takes them.
       declared_start: day,
       declared_end: null,
       declared_category_id: 'c-food',
@@ -83,7 +83,7 @@ function card(id: string, title: string, day: string, over: Partial<Card> = {}):
       prompt: null,
       ends_at: null,
       created_at: `${day}T18:00:00.000Z`,
-    } as Splash),
+    } as Page),
     [
       {
         id: `${id}-b`,
@@ -96,7 +96,7 @@ function card(id: string, title: string, day: string, over: Partial<Card> = {}):
     TZ,
     new Date('2026-10-26T20:00:00.000Z'),
   );
-  return { ...placeCard(splash, '', TZ), ...over };
+  return { ...placeCard(page, '', TZ), ...over };
 }
 
 function media(wide: boolean): void {
@@ -126,7 +126,7 @@ function home(cards: Card[], theme: Theme = BLUE_WATER) {
         <HomeGround
           cards={cards}
           pinned={[]}
-          categories={LANES}
+          categories={CATEGORIES}
           today={TODAY}
           timeZone={TZ}
           initials="YL"
@@ -292,14 +292,14 @@ describe('the Layout panel (review)', () => {
       await Promise.resolve();
     });
     expect(saved).toEqual([
-      { splashId: 's1', poolId: null, patch: { label: { tilt: 7 } }, clear: [], view: 'calendar' },
+      { pageId: 's1', groupId: null, patch: { label: { tilt: 7 } }, clear: [], view: 'calendar' },
     ]);
   });
 
   it('hides a photo from the board with "Show on board", and shows it again (0044)', async () => {
     vi.useFakeTimers();
     media(true);
-    const photos = [0, 1].map((at) => ({ rippleId: 's1-b', path: `a1/s1-${at}.webp` }));
+    const photos = [0, 1].map((at) => ({ noteId: 's1-b', path: `a1/s1-${at}.webp` }));
     const { container } = home([{ ...ONE[0], photos }]);
     openLayout(container);
     const row = container.querySelector('[data-layout-photo="a1/s1-1.webp"]')!;
@@ -341,19 +341,19 @@ describe('the Layout panel (review)', () => {
     expect(saved.at(-1)).toMatchObject({ clear: ['photos.a1/s1-1.webp.hidden'] });
   });
 
-  it('says whose layout Home draws, and gives a joint splash back to its pool’s', () => {
+  it('says whose layout Home draws, and gives a joint page back to its group’s', () => {
     media(true);
     const joint = card('j1', 'Ours', '2026-10-21', {
       joint: true,
       together: true,
       layout: { label: { y: 1 } },
       layoutSource: 'home',
-      poolLayout: { label: { y: -1 } },
+      groupLayout: { label: { y: -1 } },
     });
     const { container } = home([joint]);
     openLayout(container);
     expect(container.querySelector('[data-layout-source]')!.textContent).toBe('Home override');
-    fireEvent.click(container.querySelector('[data-layout-use-pool]')!);
+    fireEvent.click(container.querySelector('[data-layout-use-group]')!);
     expect(reverted).toEqual(['j1']);
     expect(container.querySelector('[data-layout-source]')!.textContent).toBe('Using group layout');
   });
@@ -363,7 +363,7 @@ describe('a label’s width and style in the panel (review)', () => {
   it('widens the label as Width moves, and swaps a joint label’s fill as Style is picked; Auto hands it back', async () => {
     vi.useFakeTimers();
     media(true);
-    const { container } = home([{ ...ONE[0], joint: true, together: true, layoutSource: 'pool' }]);
+    const { container } = home([{ ...ONE[0], joint: true, together: true, layoutSource: 'group' }]);
     openLayout(container);
     const label = () =>
       container.querySelector<HTMLElement>('[data-board-piece="s1"] [data-board-label]')!;
@@ -406,7 +406,7 @@ describe('a label’s width and style in the panel (review)', () => {
 
   it('offers Style on my side of someone else’s record too, as on any record (0058)', () => {
     media(true);
-    const { container } = home([{ ...ONE[0], side: true, pools: ['Our Pool'] }]);
+    const { container } = home([{ ...ONE[0], side: true, groups: ['Our Group'] }]);
     openLayout(container);
     expect(container.querySelector('[data-layout-control="Style"]')).not.toBeNull();
   });
@@ -496,7 +496,7 @@ describe('a label’s width and style in the panel (review)', () => {
 describe('a period’s layout (review)', () => {
   const PERIOD = {
     ...ONE[0],
-    splash: { ...ONE[0].splash, range: { start: '2026-10-20', end: '2026-10-22' } },
+    page: { ...ONE[0].page, range: { start: '2026-10-20', end: '2026-10-22' } },
   } as Card;
 
   it('offers only Text size for a period: it is a tape along its days', () => {
@@ -543,7 +543,7 @@ function board(cards: Card[]) {
       onMonth={() => {}}
       today={TODAY}
       onPick={() => {}}
-      lanes={LANES}
+      categories={CATEGORIES}
     />,
   );
 }
@@ -576,7 +576,7 @@ describe('hand-set layouts on the calendar (review)', () => {
     ).toBeGreaterThanOrEqual(10);
   });
 
-  it('draws a hand-set width as set, across the next lane when wider than its own, for every recipe', () => {
+  it('draws a hand-set width as set, across the next category when wider than its own, for every recipe', () => {
     for (const layout of [
       { label: { width: 1.5 } },
       { label: { width: 1.5 }, icon: { inline: false } },

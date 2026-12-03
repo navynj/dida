@@ -10,50 +10,50 @@ vi.mock('next/navigation', () => ({
 }));
 const pins: [string, boolean][] = [];
 const deleted: string[] = [];
-vi.mock('@/features/splash/actions', () => ({
-  setSplashPinned: (id: string, pinned: boolean) => {
+vi.mock('@/features/page/actions', () => ({
+  setPagePinned: (id: string, pinned: boolean) => {
     pins.push([id, pinned]);
     return Promise.resolve({ ok: true });
   },
-  deleteSplash: (id: string) => {
+  deletePage: (id: string) => {
     deleted.push(id);
     return Promise.resolve({ ok: true });
   },
   // Save on the draft card (H80): held by the test, to answer it.
-  dropSplash: (input: { id: string; title: string; declaredStart: string }) =>
+  dropPage: (input: { id: string; title: string; declaredStart: string }) =>
     new Promise((resolve) => {
       saves.push({ input, resolve });
     }),
-  setSplashDescription: () => Promise.resolve({ ok: true }),
+  setPageDescription: () => Promise.resolve({ ok: true }),
 }));
 const saves: {
   input: { id: string; title: string; declaredStart: string };
   resolve: (result: unknown) => void;
 }[] = [];
-vi.mock('@/features/pool/actions', () => ({
-  placeNewSplash: () => Promise.resolve({ ok: true }),
-  createJointSplash: () => Promise.resolve({ ok: true }),
-  dropOwnPoolSplash: () => Promise.resolve({ ok: true }),
+vi.mock('@/features/group/actions', () => ({
+  placeNewPage: () => Promise.resolve({ ok: true }),
+  createJointPage: () => Promise.resolve({ ok: true }),
+  dropOwnGroupPage: () => Promise.resolve({ ok: true }),
 }));
-vi.mock('@/features/ripple-sheet/actions', () => ({
-  deleteRipple: (id: string) => {
+vi.mock('@/features/note-sheet/actions', () => ({
+  deleteNote: (id: string) => {
     deleted.push(id);
     return Promise.resolve({ ok: true });
   },
 }));
-const savedLanes: unknown[] = [];
+const savedCategories: unknown[] = [];
 const orders: string[][] = [];
-vi.mock('@/features/lanes/actions', () => ({
-  saveLane: (lane: unknown) => {
-    savedLanes.push(lane);
+vi.mock('@/features/categories/actions', () => ({
+  saveCategory: (category: unknown) => {
+    savedCategories.push(category);
     return Promise.resolve({ ok: true });
   },
-  reorderLanes: (ids: string[]) => {
+  reorderCategories: (ids: string[]) => {
     orders.push(ids);
     return Promise.resolve({ ok: true });
   },
   // Settled by the test, so the optimistic state can be observed in flight.
-  deleteLane: (id: string) =>
+  deleteCategory: (id: string) =>
     new Promise((resolve) => {
       deletes.push({ id, resolve });
     }),
@@ -67,16 +67,16 @@ import { PeopleProvider } from '@/features/people/people-provider';
 import type { HomeView } from '@/features/home/view-toggle';
 
 /** The view a test's Home opens on: a visit opens on the Calendar (review); these choose. */
-let homeView: HomeView = 'lane';
+let homeView: HomeView = 'category';
 import { InputSheetProvider, useInputSheet } from '@/features/input-sheet/sheet-provider';
 import { SheetHost } from '@/features/input-sheet/sheet-host';
 import {
-  summarizeSplash,
-  type Splash,
-  type SplashBlock,
-  type SplashSummary,
-} from '@/features/splash/summary';
-import { DETAIL_TITLE_CLASS } from '@/features/splash/splash-header';
+  summarizePage,
+  type Page,
+  type PageBlock,
+  type PageSummary,
+} from '@/features/page/summary';
+import { DETAIL_TITLE_CLASS } from '@/features/page/page-header';
 import type { MyCategory } from '@/lib/queries/profile';
 import { written } from './written-on';
 
@@ -88,8 +88,8 @@ const scrolled: ScrollToOptions[] = [];
 beforeEach(() => {
   scrolled.length = 0;
   window.localStorage.clear();
-  // A visit opens on the Calendar (review); these read the Lane view unless they choose.
-  homeView = 'lane';
+  // A visit opens on the Calendar (review); these read the Category view unless they choose.
+  homeView = 'category';
   window.sessionStorage.clear();
   Element.prototype.scrollTo = function scrollTo(
     this: Element,
@@ -132,7 +132,7 @@ function wideScreen(): void {
   });
 }
 
-function lane(id: string, name: string, icon: string, position: number): MyCategory {
+function category(id: string, name: string, icon: string, position: number): MyCategory {
   return {
     id,
     user_id: 'a1',
@@ -143,18 +143,18 @@ function lane(id: string, name: string, icon: string, position: number): MyCateg
     created_at: '2026-01-01T00:00:00Z',
   };
 }
-const LANES = [
-  lane('c-food', 'Food', '🍜', 0),
-  lane('c-place', 'Place', '📍', 1),
-  lane('c-day', 'Day', '🖋', 2),
+const CATEGORIES = [
+  category('c-food', 'Food', '🍜', 0),
+  category('c-place', 'Place', '📍', 1),
+  category('c-day', 'Day', '🖋', 2),
 ];
 
-/** A block, carrying the lane its post is given here (a block has none of its own, 0042). */
-type LanedBlock = SplashBlock & { lane: string };
-function block(id: string, day: string, category = 'c-day', note = id): LanedBlock {
+/** A block, carrying the category its post is given here (a block has none of its own, 0042). */
+type CategorizedBlock = PageBlock & { category: string };
+function block(id: string, day: string, category = 'c-day', note = id): CategorizedBlock {
   return {
     id,
-    lane: category,
+    category: category,
     body: note,
     occurred_on: day,
     occurred_time: null,
@@ -162,25 +162,25 @@ function block(id: string, day: string, category = 'c-day', note = id): LanedBlo
   };
 }
 /**
- * A post as 0028 leaves it (H24): its range is its blocks' days and its lane
+ * A post as 0028 leaves it (H24): its range is its blocks' days and its category
  * is theirs — the post owns both, and the blocks take them.
  */
 function post(
   id: string,
   title: string,
-  blocks: LanedBlock[],
-  over: Partial<Splash> = {},
-): SplashSummary {
+  blocks: CategorizedBlock[],
+  over: Partial<Page> = {},
+): PageSummary {
   const days = blocks.flatMap((b) => (b.occurred_on ? [b.occurred_on] : [])).sort();
   const last = days[days.length - 1];
-  return summarizeSplash(
+  return summarizePage(
     written({
       id,
       owner_id: 'a1',
       title,
       declared_start: days[0] ?? null,
       declared_end: last && last !== days[0] ? last : null,
-      declared_category_id: blocks[0]?.lane ?? null,
+      declared_category_id: blocks[0]?.category ?? null,
       session_id: null,
       icon: null,
       pinned_at: null,
@@ -219,9 +219,9 @@ const POSTS = [
   }),
 ];
 
-function Dropper({ splash, month }: { splash: SplashSummary; month: string }) {
+function Dropper({ page, month }: { page: PageSummary; month: string }) {
   const { markDropped } = useInputSheet();
-  useEffect(() => markDropped({ splash, month, note: null }), [splash, month, markDropped]);
+  useEffect(() => markDropped({ page, month, note: null }), [page, month, markDropped]);
   return null;
 }
 
@@ -237,7 +237,7 @@ function Deleter({ id }: { id: string }) {
   return null;
 }
 
-function cards(posts: SplashSummary[]): Card[] {
+function cards(posts: PageSummary[]): Card[] {
   return posts
     .map((p) =>
       placeCard(
@@ -252,9 +252,9 @@ function cards(posts: SplashSummary[]): Card[] {
 
 function ground(
   posts = POSTS,
-  dropped: SplashSummary | null = null,
+  dropped: PageSummary | null = null,
   deleted: string | null = null,
-  categories = LANES,
+  categories = CATEGORIES,
   month: string | null = null,
   board: 'stair' | 'flip' = 'stair',
   topParam: string | null = null,
@@ -262,13 +262,13 @@ function ground(
   return render(
     <PeopleProvider me="u-me" people={{ 'u-me': { name: 'Yoonji Lee', photo: null } }}>
       <InputSheetProvider>
-        {dropped ? <Dropper splash={dropped} month={month ?? '2026-09'} /> : null}
+        {dropped ? <Dropper page={dropped} month={month ?? '2026-09'} /> : null}
         {deleted ? <Deleter id={deleted} /> : null}
         <SheetProbe />
         <ShellDataProvider
           value={{
             categories,
-            compose: { categories, timeZone: TZ, today: TODAY, pools: [], initials: 'YL' },
+            compose: { categories, timeZone: TZ, today: TODAY, groups: [], initials: 'YL' },
           }}
         >
           <HomeGround
@@ -289,14 +289,16 @@ function ground(
   );
 }
 
-// The Lane view draws each post as its board piece (0045): found by its
-// lane and day, tapped by its pick.
+// The Category view draws each post as its board piece (0045): found by its
+// category and day, tapped by its pick.
 const markIds = (root: Element): (string | null)[] =>
-  [...root.querySelectorAll('[data-lane-piece]')].map((el) => el.getAttribute('data-lane-piece'));
+  [...root.querySelectorAll('[data-category-piece]')].map((el) =>
+    el.getAttribute('data-category-piece'),
+  );
 const cellOf = (mark: Element): HTMLElement => mark.closest<HTMLElement>('[data-cell]')!;
 const rowOf = (mark: Element): HTMLElement => {
   // A row is the rail cell and the pieces' strip after it.
-  let el: Element | null = mark.closest('[data-lane-pieces]') ?? cellOf(mark);
+  let el: Element | null = mark.closest('[data-category-pieces]') ?? cellOf(mark);
   while (el && !el.hasAttribute('data-day-row')) el = el.previousElementSibling;
   return el as HTMLElement;
 };
@@ -322,19 +324,21 @@ const stair = (root: Element, which: 'up' | 'down'): (string | null)[] =>
     .map((el) => el.getAttribute('data-stack-card'));
 const scaleOf = (el: Element): number =>
   Number(/scale\(([\d.]+)\)/.exec((el as HTMLElement).style.transform)?.[1] ?? 1);
-/** Translucent posts: none since the Lane view is drawn with pieces (0045). */
+/** Translucent posts: none since the Category view is drawn with pieces (0045). */
 const water = (root: Element): (string | null)[] =>
-  [...root.querySelectorAll('[data-lane-piece] [data-dived]')].map((el) =>
-    el.closest('[data-lane-piece]')!.getAttribute('data-lane-piece'),
+  [...root.querySelectorAll('[data-category-piece] [data-dived]')].map((el) =>
+    el.closest('[data-category-piece]')!.getAttribute('data-category-piece'),
   );
 /** The post the stack heads to bobs on the board (0045): one at a time. */
 const bobbing = (root: Element): (string | null)[] =>
-  [...root.querySelectorAll('[data-lane-piece] [data-board-piece][data-heading]')].map((el) =>
+  [...root.querySelectorAll('[data-category-piece] [data-board-piece][data-heading]')].map((el) =>
     el.getAttribute('data-board-piece'),
   );
 /** The ring arrives once the mark has been brought into view. */
 const ringed = (root: Element, id: string): Promise<void> =>
-  waitFor(() => expect(root.querySelector(`[data-lane-piece="${id}"][data-ring]`)).not.toBeNull());
+  waitFor(() =>
+    expect(root.querySelector(`[data-category-piece="${id}"][data-ring]`)).not.toBeNull(),
+  );
 /** The window reaches every day once the grid has measured where its end is. */
 const grown = (root: Element): Promise<void> =>
   waitFor(() => expect(root.querySelector('[data-day-row="2026-08-17"]')).not.toBeNull());
@@ -342,13 +346,13 @@ describe('the water ground (H22)', () => {
   it('is the blue ground: the grid above, the diving board below, white carrying content', () => {
     const { container } = ground();
     expect(container.querySelector('[data-home-ground]')!.className).toContain('water-ground');
-    const grid = container.querySelector('[data-lane-grid]')!;
+    const grid = container.querySelector('[data-category-grid]')!;
     const board = container.querySelector('[data-diving-board]')!;
     expect(grid.compareDocumentPosition(board) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     for (const mark of container.querySelectorAll('[data-mark]')) {
       expect(mark.className).toContain('bg-white');
     }
-    // No face floats above the lanes on Home (review). Settings are the
+    // No face floats above the categories on Home (review). Settings are the
     // header's gear (0059); the strip has none.
     expect(container.querySelector('[data-avatar-row]')).toBeNull();
     expect(container.querySelector('[data-home-header] [data-place-settings]')).not.toBeNull();
@@ -368,24 +372,24 @@ describe('the water ground (H22)', () => {
   });
 });
 
-describe('the lane grid', () => {
-  it('places every post exactly once, on its lane\u2019s column and its day\u2019s row', async () => {
+describe('the category grid', () => {
+  it('places every post exactly once, on its category\u2019s column and its day\u2019s row', async () => {
     const { container } = ground();
     await grown(container);
     const ids = markIds(container);
     expect([...ids].sort()).toEqual(['aug', 'early', 'late', 'mid', 'soup']);
     expect(
-      cellOf(container.querySelector('[data-lane-piece="late"]')!).getAttribute('data-cell'),
+      cellOf(container.querySelector('[data-category-piece="late"]')!).getAttribute('data-cell'),
     ).toBe('c-food');
     expect(
-      rowOf(container.querySelector('[data-lane-piece="late"]')!).getAttribute('data-day-row'),
+      rowOf(container.querySelector('[data-category-piece="late"]')!).getAttribute('data-day-row'),
     ).toBe('2026-09-20');
     // A post sits on the last day of its range (H22): Arnak's third block.
     expect(
-      rowOf(container.querySelector('[data-lane-piece="early"]')!).getAttribute('data-day-row'),
+      rowOf(container.querySelector('[data-category-piece="early"]')!).getAttribute('data-day-row'),
     ).toBe('2026-09-05');
     expect(
-      cellOf(container.querySelector('[data-lane-piece="early"]')!).getAttribute('data-cell'),
+      cellOf(container.querySelector('[data-category-piece="early"]')!).getAttribute('data-cell'),
     ).toBe('c-day');
   });
 
@@ -414,17 +418,17 @@ describe('the lane grid', () => {
     expect(monthLabelled).toEqual(['2026-09-20', '2026-08-17']);
   });
 
-  it('heads each column with its emoji over its name, in lane order, a rope down each', () => {
+  it('heads each column with its emoji over its name, in category order, a rope down each', () => {
     const { container } = ground();
-    const headers = [...container.querySelectorAll('[data-lane-header]')];
-    expect(headers.map((h) => h.getAttribute('data-lane-header'))).toEqual([
+    const headers = [...container.querySelectorAll('[data-category-header]')];
+    expect(headers.map((h) => h.getAttribute('data-category-header'))).toEqual([
       'c-food',
       'c-place',
       'c-day',
     ]);
     expect(headers[0].textContent).toBe('🍜Food');
-    // A rope runs beside each lane, between it and the next; none at the rail's side (review).
-    const strip = container.querySelector('[data-lane-pieces="2026-09-20"]')!;
+    // A rope runs beside each category, between it and the next; none at the rail's side (review).
+    const strip = container.querySelector('[data-category-pieces="2026-09-20"]')!;
     const ropes = [...strip.querySelectorAll<HTMLElement>('[data-rope]')];
     expect(ropes).toHaveLength(2);
     for (const rope of ropes) expect(parseFloat(rope.style.left)).toBeGreaterThan(0);
@@ -441,49 +445,52 @@ describe('the lane grid', () => {
     expect(container.querySelector('[data-compose]')).not.toBeNull();
   });
 
-  it('stacks two posts on one lane and day within the row', () => {
+  it('stacks two posts on one category and day within the row', () => {
     const twin = post('twin', 'Second soup', [block('t', '2026-09-08', 'c-food')]);
     const { container } = ground([...POSTS, twin]);
-    const soup = container.querySelector('[data-lane-piece="soup"]')!;
-    const row = soup.closest('[data-lane-pieces]')!;
-    const inFood = [...row.querySelectorAll('[data-lane-piece][data-cell="c-food"]')];
-    expect(inFood.map((p) => p.getAttribute('data-lane-piece')).sort()).toEqual(['soup', 'twin']);
+    const soup = container.querySelector('[data-category-piece="soup"]')!;
+    const row = soup.closest('[data-category-pieces]')!;
+    const inFood = [...row.querySelectorAll('[data-category-piece][data-cell="c-food"]')];
+    expect(inFood.map((p) => p.getAttribute('data-category-piece')).sort()).toEqual([
+      'soup',
+      'twin',
+    ]);
   });
 
-  it('places a post by its declared lane over the lane its blocks took', () => {
+  it('places a post by its declared category over the category its blocks took', () => {
     const declared = post('decl', 'Declared', [block('d', '2026-09-10', 'c-day')], {
       declared_category_id: 'c-place',
     });
     const { container } = ground([declared]);
     expect(
-      cellOf(container.querySelector('[data-lane-piece="decl"]')!).getAttribute('data-cell'),
+      cellOf(container.querySelector('[data-category-piece="decl"]')!).getAttribute('data-cell'),
     ).toBe('c-place');
   });
 
-  it('gives a post on no lane of mine one unlabelled column at the end, only when any', () => {
+  it('gives a post on no category of mine one unlabelled column at the end, only when any', () => {
     const { container: plain } = ground();
-    expect(plain.querySelector('[data-lane-header=""]')).toBeNull();
+    expect(plain.querySelector('[data-category-header=""]')).toBeNull();
     const stray = post('stray', 'Stray', [block('x', '2026-09-09', 'c-gone')]);
     const { container } = ground([stray]);
-    expect(container.querySelector('[data-lane-header=""]')).not.toBeNull();
+    expect(container.querySelector('[data-category-header=""]')).not.toBeNull();
     expect(
-      cellOf(container.querySelector('[data-lane-piece="stray"]')!).getAttribute('data-cell'),
+      cellOf(container.querySelector('[data-category-piece="stray"]')!).getAttribute('data-cell'),
     ).toBe('');
   });
 
   // Unmeasured in jsdom, the grid is a phone's: four share it, a fifth scrolls (review).
-  it('shares a phone’s width among four lanes or fewer, and scrolls the columns from the fifth', () => {
-    const four = Array.from({ length: 4 }, (_, i) => lane(`l${i}`, `Lane ${i}`, '🌊', i));
+  it('shares a phone’s width among four categories or fewer, and scrolls the columns from the fifth', () => {
+    const four = Array.from({ length: 4 }, (_, i) => category(`l${i}`, `Category ${i}`, '🌊', i));
     const { container: even } = ground([], null, null, four);
-    const grid = even.querySelector<HTMLElement>('[data-lane-grid]')!;
+    const grid = even.querySelector<HTMLElement>('[data-category-grid]')!;
     expect(grid.getAttribute('data-columns')).toBe('even');
     expect(grid.querySelector<HTMLElement>('[data-grid]')!.style.gridTemplateColumns).toContain(
       'repeat(4, minmax(0, 1fr))',
     );
     cleanup();
-    const five = [...four, lane('l4', 'Lane 4', '🌊', 4)];
+    const five = [...four, category('l4', 'Category 4', '🌊', 4)];
     const { container: fixed } = ground([], null, null, five);
-    const wide = fixed.querySelector<HTMLElement>('[data-lane-grid]')!;
+    const wide = fixed.querySelector<HTMLElement>('[data-category-grid]')!;
     expect(wide.getAttribute('data-columns')).toBe('fixed');
     // Unmeasured in jsdom, a column falls back to its fixed width.
     expect(wide.querySelector<HTMLElement>('[data-grid]')!.style.gridTemplateColumns).toContain(
@@ -499,7 +506,7 @@ describe('the lane grid', () => {
     expect(across.className).toContain('overflow-y-hidden');
     expect(across.querySelector('[data-day-row]')!.className).toContain('sticky left-0');
     expect(wide.querySelector('[data-grid-header]')!.className).toContain('sticky top-0');
-    expect(across.querySelector('[data-lane-header]')).toBeNull();
+    expect(across.querySelector('[data-category-header]')).toBeNull();
     // The header bar follows the columns sideways.
     across.scrollLeft = 40;
     fireEvent.scroll(across);
@@ -508,40 +515,44 @@ describe('the lane grid', () => {
     );
   });
 
-  it('writes the short title under each mark, at six lanes and at eight', () => {
-    const five = [...LANES, lane('l3', 'Lane 3', '🌊', 3), lane('l4', 'Lane 4', '🌊', 4)];
+  it('writes the short title under each mark, at six categories and at eight', () => {
+    const five = [
+      ...CATEGORIES,
+      category('l3', 'Category 3', '🌊', 3),
+      category('l4', 'Category 4', '🌊', 4),
+    ];
     const { container } = ground(POSTS, null, null, five);
     // Its title is its label's words (0045).
     const title = container.querySelector<HTMLElement>(
-      '[data-lane-piece="late"] [data-board-text]',
+      '[data-category-piece="late"] [data-board-text]',
     )!;
     expect(title.textContent).toContain('Toy Story 5');
     cleanup();
-    const eight = [...five, ...[5, 6, 7].map((i) => lane(`l${i}`, `Lane ${i}`, '🌊', i))];
+    const eight = [...five, ...[5, 6, 7].map((i) => category(`l${i}`, `Category ${i}`, '🌊', i))];
     const { container: fixed } = ground(POSTS, null, null, eight);
-    expect(fixed.querySelector('[data-lane-grid]')!.getAttribute('data-columns')).toBe('fixed');
+    expect(fixed.querySelector('[data-category-grid]')!.getAttribute('data-columns')).toBe('fixed');
     expect(
-      fixed.querySelector('[data-lane-piece="late"] [data-board-text]')!.textContent,
+      fixed.querySelector('[data-category-piece="late"] [data-board-text]')!.textContent,
     ).toContain('Toy Story 5');
   });
 
-  it('links each lane header to its lane page', () => {
+  it('links each category header to its category page', () => {
     const { container } = ground();
-    expect(container.querySelector('[data-lane-header="c-food"]')!.getAttribute('href')).toBe(
-      '/lane/c-food',
+    expect(container.querySelector('[data-category-header="c-food"]')!.getAttribute('href')).toBe(
+      '/category/c-food',
     );
-    expect(container.querySelector('[data-lane-detail]')).toBeNull();
+    expect(container.querySelector('[data-category-detail]')).toBeNull();
   });
 
-  it('keeps my lanes in the settings sheet’s Home tab (0059), and the new-lane sheet on the +', () => {
+  it('keeps my categories in the settings sheet’s Home tab (0059), and the new-category sheet on the +', () => {
     window.history.replaceState(null, '', '/?settings=home');
     const { container, getByLabelText, getByRole } = ground();
     expect(
       container.querySelector(
-        '[data-settings-sheet="home"] ~ * [data-lanes-editor], [data-settings-panel="home"] [data-lanes-editor]',
+        '[data-settings-sheet="home"] ~ * [data-categories-editor], [data-settings-panel="home"] [data-categories-editor]',
       ),
     ).not.toBeNull();
-    expect(container.querySelector('[data-manage-lanes]')).toBeNull();
+    expect(container.querySelector('[data-manage-categories]')).toBeNull();
     window.history.replaceState(null, '', '/');
     cleanup();
     const again = ground();
@@ -591,7 +602,7 @@ describe('the diving board, a staircase', () => {
     expect(card.textContent).toContain('🍜');
     expect(card.textContent).toContain('Toy Story 5');
     expect(card.textContent).toContain('YL');
-    expect(card.querySelector('[data-card-link]')!.getAttribute('href')).toBe('/splash/late');
+    expect(card.querySelector('[data-card-link]')!.getAttribute('href')).toBe('/page/late');
     const behind = container.querySelector('[data-stack-card="mid"] [data-card-title]')!;
     expect(behind.className).not.toContain('text-3xl');
   });
@@ -616,12 +627,12 @@ describe('the diving board, a staircase', () => {
     // The post's words, as the fixture's block carries them.
     expect(card.querySelector('[data-card-preview-text]')!.textContent).toBe('late 0');
     // No thread or replies: the first lines alone.
-    expect(card.querySelector('[data-ripple-thread]')).toBeNull();
+    expect(card.querySelector('[data-note-thread]')).toBeNull();
     const body = card.querySelector('[data-card-body]')!;
     expect(body.className).toContain('flex-1');
     expect(body.className).toContain('overflow-hidden');
     expect(body.querySelector('[data-card-fade]')).not.toBeNull();
-    expect(card.querySelector('[data-card-link]')!.getAttribute('href')).toBe('/splash/late');
+    expect(card.querySelector('[data-card-link]')!.getAttribute('href')).toBe('/page/late');
     // The peeking cards keep their one title line.
     const behind = container.querySelector('[data-stack-card="mid"]')!;
     expect(behind.querySelector('[data-card-title]')).not.toBeNull();
@@ -692,7 +703,7 @@ describe('the diving board, a staircase', () => {
     expect(container.querySelector('[data-pinned-cards]')).toBeNull();
     fireEvent.click(topCard(container).querySelector('[data-card-menu-button]')!);
     const menu = container.querySelector('[data-card-menu]')!;
-    expect(menu.querySelector('a[href="/splash/late"]')!.textContent).toBe('Open');
+    expect(menu.querySelector('a[href="/page/late"]')!.textContent).toBe('Open');
     fireEvent.click(getByRole('menuitem', { name: 'Pin' }));
     await waitFor(() =>
       expect(container.querySelector('[data-pinned-card="late"]')).not.toBeNull(),
@@ -709,7 +720,7 @@ describe('the diving board, a staircase', () => {
       'Deletes the page and its 1 block.',
     );
     fireEvent.click(getByText('Delete', { selector: '[data-card-delete-confirm] button' }));
-    await waitFor(() => expect(container.querySelector('[data-lane-piece="late"]')).toBeNull());
+    await waitFor(() => expect(container.querySelector('[data-category-piece="late"]')).toBeNull());
     expect(container.querySelector('[data-stack-card="late"]')).toBeNull();
     expect(topCard(container).getAttribute('data-stack-card')).toBe('mid');
     await waitFor(() => expect(deleted).toEqual(['late']));
@@ -747,7 +758,7 @@ describe('the diving board, a staircase', () => {
   });
 
   it('turns pages onto a pile instead when the page-turn board is chosen', async () => {
-    const { container } = ground(POSTS, null, null, LANES, null, 'flip');
+    const { container } = ground(POSTS, null, null, CATEGORIES, null, 'flip');
     expect(container.querySelector('[data-board="flip"]')).not.toBeNull();
     fireEvent.click(container.querySelector('[data-board-pick=\"mid\"]')!);
     await settled(container);
@@ -884,7 +895,7 @@ describe('the post just dropped', () => {
     const fresh = post('fresh', 'Just dropped', [block('f', '2026-09-25', 'c-place')]);
     const { container } = ground(POSTS, fresh);
     expect(
-      cellOf(container.querySelector('[data-lane-piece="fresh"]')!).getAttribute('data-cell'),
+      cellOf(container.querySelector('[data-category-piece="fresh"]')!).getAttribute('data-cell'),
     ).toBe('c-place');
     await settled(container);
     expect(topCard(container).getAttribute('data-stack-card')).toBe('fresh');
@@ -904,7 +915,7 @@ describe('the post just dropped', () => {
 
 describe('?m= as a scroll target', () => {
   it('opens with the month\u2019s newest post on top, and scrolls the grid to the month', () => {
-    const { container } = ground(POSTS, null, null, LANES, '2026-08');
+    const { container } = ground(POSTS, null, null, CATEGORIES, '2026-08');
     expect(topCard(container).getAttribute('data-stack-card')).toBe('aug');
     expect(scrolled.length).toBeGreaterThan(0);
   });
@@ -929,7 +940,7 @@ it('leaves the ring whole in the Date view: the day rail is not filled over it',
 });
 
 describe('pinned posts as cards (round 3)', () => {
-  const pinnedPosts = (): SplashSummary[] =>
+  const pinnedPosts = (): PageSummary[] =>
     POSTS.map((p) =>
       ['aug', 'soup'].includes(p.id) ? { ...p, pinnedAt: '2026-09-01T00:00:00Z' } : p,
     );
@@ -941,15 +952,15 @@ describe('pinned posts as cards (round 3)', () => {
     expect(cardsIn).toHaveLength(2);
     const card = strip.querySelector<HTMLElement>('[data-pinned-card="aug"]')!;
     expect(card.className).toContain('bg-white/20');
-    // The lane plainly, no chip; the title large; initials and the latest ripple.
-    const lane = card.querySelector<HTMLElement>('[data-pinned-lane]')!;
-    expect(lane.className).not.toMatch(/bg-|rounded/);
+    // The category plainly, no chip; the title large; initials and the latest note.
+    const category = card.querySelector<HTMLElement>('[data-pinned-category]')!;
+    expect(category.className).not.toMatch(/bg-|rounded/);
     expect(card.querySelector('[data-pinned-title]')!.className).toContain('text-2xl');
     expect(card.textContent).toContain('Whistler');
     expect(card.textContent).toContain('Place');
     expect(card.textContent).toContain('YL');
     const header = container.querySelector('[data-home-header]')!;
-    const grid = container.querySelector('[data-lane-grid]')!;
+    const grid = container.querySelector('[data-category-grid]')!;
     expect(header.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(strip.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // Several: the next card peeks at the right edge.
@@ -1011,16 +1022,16 @@ describe('the header and the Date view (round 3)', () => {
           (el.hasAttribute('data-place-settings') ? 'gear' : 'bell'),
       ),
     ).toEqual(['bell', 'me', 'gear']);
-    expect(header.querySelector('[data-pool-invite]')).toBeNull();
+    expect(header.querySelector('[data-group-invite]')).toBeNull();
     expect(
       [...header.querySelectorAll('[data-place-tabs] [data-view-option]')].map(
         (o) => o.textContent,
       ),
     ).toEqual(['Calendar', 'Category', 'List']);
-    const lanes = header.querySelector('[data-view-option="lane"]')!;
-    expect(lanes.getAttribute('aria-selected')).toBe('true');
-    expect(lanes.className).toContain('bg-white');
-    expect(lanes.className).toContain('text-main-900');
+    const categories = header.querySelector('[data-view-option="category"]')!;
+    expect(categories.getAttribute('aria-selected')).toBe('true');
+    expect(categories.className).toContain('bg-white');
+    expect(categories.className).toContain('text-main-900');
   });
 
   it('switches to the Date view, kept while I stay, not on the device', () => {
@@ -1028,7 +1039,7 @@ describe('the header and the Date view (round 3)', () => {
     fireEvent.click(container.querySelector('[data-view-option="date"]')!);
     expect(window.localStorage.getItem('weming.home-view')).toBeNull();
     expect(container.querySelector('[data-pill]')).not.toBeNull();
-    expect(container.querySelector('[data-lane-header]')).toBeNull();
+    expect(container.querySelector('[data-category-header]')).toBeNull();
     cleanup();
     // The next visit opens on the Calendar again (review).
     homeView = 'board';
@@ -1039,13 +1050,13 @@ describe('the header and the Date view (round 3)', () => {
   });
 
   it('opens a visit on the Calendar even where an earlier build kept another view', () => {
-    window.localStorage.setItem('weming.home-view', 'lane');
+    window.localStorage.setItem('weming.home-view', 'category');
     const { container } = render(
       <InputSheetProvider>
         <HomeGround
           cards={[]}
           pinned={[]}
-          categories={LANES}
+          categories={CATEGORIES}
           today={TODAY}
           timeZone={TZ}
           initials="YL"
@@ -1117,11 +1128,11 @@ describe('the header and the Date view (round 3)', () => {
 });
 
 describe('a post\u2019s own icon (0008)', () => {
-  it('stands for the post on its mark, its pill and its card, before its lane\u2019s emoji', () => {
+  it('stands for the post on its mark, its pill and its card, before its category\u2019s emoji', () => {
     const withIcon = POSTS.map((p) => (p.id === 'late' ? { ...p, icon: '🎬' } : p));
     const { container } = ground(withIcon);
-    expect(container.querySelector('[data-lane-piece="late"]')!.textContent).toContain('🎬');
-    expect(container.querySelector('[data-lane-piece="soup"]')!.textContent).toContain('🍜');
+    expect(container.querySelector('[data-category-piece="late"]')!.textContent).toContain('🎬');
+    expect(container.querySelector('[data-category-piece="soup"]')!.textContent).toContain('🍜');
     expect(topCard(container).querySelector('[data-card-title]')!.textContent).toContain('🎬');
     cleanup();
     homeView = 'date';
@@ -1131,17 +1142,17 @@ describe('a post\u2019s own icon (0008)', () => {
 });
 
 describe('the Home button at the foot', () => {
-  it('walks Board → Lane → Date on each tap, the header toggle following', () => {
+  it('walks Board → Category → Date on each tap, the header toggle following', () => {
     homeView = 'board';
     const { container } = ground();
     expect(
       [...container.querySelectorAll('[data-view-option]')].map((o) =>
         o.getAttribute('data-view-option'),
       ),
-    ).toEqual(['board', 'lane', 'date']);
+    ).toEqual(['board', 'category', 'date']);
     // Nothing remembered yet: Home opens on the Board.
     expect(container.querySelector('[data-month-board]')).not.toBeNull();
-    // The stack stays beside or beneath it, as in the Lane view.
+    // The stack stays beside or beneath it, as in the Category view.
     expect(container.querySelector('[data-stack-card]')).not.toBeNull();
     // Home is my face, first on the strip, ringed: I am here.
     const home = container.querySelector('[data-home-foot] [data-home-tab]')!;
@@ -1157,22 +1168,22 @@ describe('the Home button at the foot', () => {
       container.querySelector('[data-view-option="board"]')!.getAttribute('aria-selected'),
     ).toBe('true');
     // The tabs are the one way between views.
-    fireEvent.click(container.querySelector('[data-view-option="lane"]')!);
+    fireEvent.click(container.querySelector('[data-view-option="category"]')!);
     expect(container.querySelector('[data-month-board]')).toBeNull();
-    expect(container.querySelector('[data-lane-piece]')).not.toBeNull();
+    expect(container.querySelector('[data-category-piece]')).not.toBeNull();
   });
 });
 
 describe('coming back from a post\u2019s page', () => {
   it('opens with the post the page sent it back to on top', () => {
-    const { container } = ground(POSTS, null, null, LANES, null, 'stair', 'soup');
+    const { container } = ground(POSTS, null, null, CATEGORIES, null, 'stair', 'soup');
     expect(topCard(container).getAttribute('data-stack-card')).toBe('soup');
   });
 
-  it('links the top card to its splash, which opens as a sheet over Home (review)', () => {
+  it('links the top card to its page, which opens as a sheet over Home (review)', () => {
     const { container } = ground();
     expect(topCard(container).querySelector('[data-card-link]')!.getAttribute('href')).toBe(
-      '/splash/late',
+      '/page/late',
     );
   });
 
@@ -1183,13 +1194,13 @@ describe('coming back from a post\u2019s page', () => {
   });
 });
 
-describe('the top card\u2019s ripples as a thread (round 3)', () => {
-  it('reads one person’s ripples plain, each under the last: the face once, on the meta row (H80)', () => {
+describe('the top card\u2019s notes as a thread (round 3)', () => {
+  it('reads one person’s notes plain, each under the last: the face once, on the meta row (H80)', () => {
     wideScreen();
     const { container } = ground();
     fireEvent.click(container.querySelector('[data-board-pick=\"early\"]')!);
     return settled(container).then(() => {
-      const thread = topCard(container).querySelector('[data-ripple-thread]')!;
+      const thread = topCard(container).querySelector('[data-note-thread]')!;
       expect(thread.hasAttribute('data-plain')).toBe(true);
       expect(thread.querySelectorAll('[data-thread-entry]')).toHaveLength(3);
       expect(thread.querySelectorAll('[data-thread-avatar], [data-thread-line]')).toHaveLength(0);
@@ -1199,10 +1210,10 @@ describe('the top card\u2019s ripples as a thread (round 3)', () => {
     });
   });
 
-  it('draws no lone avatar for a single ripple', () => {
+  it('draws no lone avatar for a single note', () => {
     wideScreen();
     const { container } = ground();
-    const thread = topCard(container).querySelector('[data-ripple-thread]')!;
+    const thread = topCard(container).querySelector('[data-note-thread]')!;
     expect(thread.querySelectorAll('[data-thread-avatar]')).toHaveLength(0);
     expect(thread.querySelectorAll('[data-thread-line]')).toHaveLength(0);
   });
@@ -1212,7 +1223,7 @@ describe('Just mine on Home (0014)', () => {
   function homeWith(columns: { id: string; name: string; monogram: string }[]) {
     const own = {
       ...post('own', 'Arnak notes', [block('own-b', '2026-09-20')]),
-      ownPoolId: 'p-ours',
+      ownGroupId: 'p-ours',
     };
     return render(
       <InputSheetProvider>
@@ -1220,79 +1231,83 @@ describe('Just mine on Home (0014)', () => {
           initialView={homeView}
           cards={cards([...POSTS, own])}
           pinned={[]}
-          categories={LANES}
+          categories={CATEGORIES}
           today={TODAY}
           timeZone={TZ}
           initials="YL"
           scrollToMonth={null}
-          poolColumns={columns.map((c) => ({ ...c, icon: null, href: null }))}
+          groupColumns={columns.map((c) => ({ ...c, icon: null, href: null }))}
         />
       </InputSheetProvider>,
     );
   }
 
-  it('sits in a trailing column for its pool, headed by the pool’s monogram and name, unbadged', () => {
-    const { container } = homeWith([{ id: 'pool:p-ours', name: 'Our Pool', monogram: 'Our Pool' }]);
-    const headers = [...container.querySelectorAll('[data-lane-header]')].map((h) =>
-      h.getAttribute('data-lane-header'),
+  it('sits in a trailing column for its group, headed by the group’s monogram and name, unbadged', () => {
+    const { container } = homeWith([
+      { id: 'group:p-ours', name: 'Our Group', monogram: 'Our Group' },
+    ]);
+    const headers = [...container.querySelectorAll('[data-category-header]')].map((h) =>
+      h.getAttribute('data-category-header'),
     );
-    expect(headers.at(-1)).toBe('pool:p-ours');
-    const header = container.querySelector('[data-lane-header="pool:p-ours"]')!;
-    expect(header.textContent).toContain('Our Pool');
+    expect(headers.at(-1)).toBe('group:p-ours');
+    const header = container.querySelector('[data-category-header="group:p-ours"]')!;
+    expect(header.textContent).toContain('Our Group');
     expect(header.querySelector('[data-monogram="OU"]')).not.toBeNull();
-    const mark = container.querySelector('[data-lane-piece="own"][data-cell="pool:p-ours"]');
+    const mark = container.querySelector('[data-category-piece="own"][data-cell="group:p-ours"]');
     expect(mark).not.toBeNull();
-    expect(mark!.querySelector('[data-mark-pool]')).toBeNull();
+    expect(mark!.querySelector('[data-mark-group]')).toBeNull();
   });
 
-  it('reads "A pool you left" with a neutral tile once the pool is gone from me', () => {
-    const { container } = homeWith([{ id: 'pool:p-ours', name: 'A group you left', monogram: '' }]);
-    const header = container.querySelector('[data-lane-header="pool:p-ours"]')!;
+  it('reads "A group you left" with a neutral tile once the group is gone from me', () => {
+    const { container } = homeWith([
+      { id: 'group:p-ours', name: 'A group you left', monogram: '' },
+    ]);
+    const header = container.querySelector('[data-category-header="group:p-ours"]')!;
     expect(header.textContent).toContain('A group you left');
     expect(header.querySelector('[data-monogram=""]')).not.toBeNull();
   });
 });
 
-describe('a post just dropped from a pool (review)', () => {
-  function PoolDropper({ splash }: { splash: SplashSummary }) {
+describe('a post just dropped from a group (review)', () => {
+  function GroupDropper({ page }: { page: PageSummary }) {
     const { markDropped } = useInputSheet();
     useEffect(
       () =>
         markDropped({
-          splash,
+          page,
           month: '2026-09',
           note: null,
           home: {
             card: {
-              column: 'pool:p-ours',
-              lane: { icon: '🎲', name: 'Our Pool' },
-              pools: ['Our Pool'],
+              column: 'group:p-ours',
+              category: { icon: '🎲', name: 'Our Group' },
+              groups: ['Our Group'],
             },
             column: {
-              id: 'pool:p-ours',
-              name: 'Our Pool',
+              id: 'group:p-ours',
+              name: 'Our Group',
               icon: null,
-              monogram: 'Our Pool',
+              monogram: 'Our Group',
               href: null,
             },
           },
         }),
-      [splash, markDropped],
+      [page, markDropped],
     );
     return null;
   }
 
-  it('sits in its pool’s column at once, headed by the monogram, with the pool lane’s emoji', () => {
-    // A joint splash written as a title alone: no ripple, no lane of mine.
-    const shell = { ...post('shell', '테스트', []), declaredLaneId: null };
+  it('sits in its group’s column at once, headed by the monogram, with the group category’s emoji', () => {
+    // A joint page written as a title alone: no note, no category of mine.
+    const shell = { ...post('shell', '테스트', []), declaredCategoryId: null };
     const { container } = render(
       <InputSheetProvider>
-        <PoolDropper splash={shell} />
+        <GroupDropper page={shell} />
         <HomeGround
           initialView={homeView}
           cards={cards(POSTS)}
           pinned={[]}
-          categories={LANES}
+          categories={CATEGORIES}
           today={TODAY}
           timeZone={TZ}
           initials="YL"
@@ -1300,52 +1315,52 @@ describe('a post just dropped from a pool (review)', () => {
         />
       </InputSheetProvider>,
     );
-    const header = container.querySelector('[data-lane-header="pool:p-ours"]')!;
+    const header = container.querySelector('[data-category-header="group:p-ours"]')!;
     expect(header.querySelector('[data-monogram="OU"]')).not.toBeNull();
-    const mark = container.querySelector('[data-lane-piece="shell"][data-cell="pool:p-ours"]');
+    const mark = container.querySelector('[data-category-piece="shell"][data-cell="group:p-ours"]');
     expect(mark).not.toBeNull();
     expect(mark!.textContent).toContain('🎲');
   });
 });
 
 describe('?view= (review)', () => {
-  it('opens Home on the view a lane page’s tab named, else the Calendar', async () => {
+  it('opens Home on the view a category page’s tab named, else the Calendar', async () => {
     const { homeViewParam } = await import('@/features/home/scope');
-    const { poolViewParam } = await import('@/features/pool/pool-views');
+    const { groupViewParam } = await import('@/features/group/group-views');
     expect([
-      homeViewParam('lane'),
+      homeViewParam('category'),
       homeViewParam('date'),
       homeViewParam('board'),
       homeViewParam(undefined),
       homeViewParam('x'),
-    ]).toEqual(['lane', 'date', 'board', 'board', 'board']);
+    ]).toEqual(['category', 'date', 'board', 'board', 'board']);
     expect([
-      poolViewParam('members'),
-      poolViewParam('lane'),
-      poolViewParam('date'),
-      poolViewParam(undefined),
-    ]).toEqual(['members', 'lane', 'date', 'board']);
+      groupViewParam('members'),
+      groupViewParam('category'),
+      groupViewParam('date'),
+      groupViewParam(undefined),
+    ]).toEqual(['members', 'category', 'date', 'board']);
   });
 });
 
 describe('author faces stay off Home (review)', () => {
   it('shows no author face on any piece or row', () => {
-    homeView = 'lane';
-    const lane = ground();
-    expect(lane.container.querySelector('[data-board-author]')).toBeNull();
+    homeView = 'category';
+    const category = ground();
+    expect(category.container.querySelector('[data-board-author]')).toBeNull();
     cleanup();
     homeView = 'date';
     expect(ground().container.querySelector('[data-row-author-face]')).toBeNull();
   });
 });
 
-describe('the Lane view draws no band across its lanes (review)', () => {
-  it('draws a joint record and an Everyone record each as one piece in one lane column', () => {
-    homeView = 'lane';
+describe('the Category view draws no band across its categories (review)', () => {
+  it('draws a joint record and an Everyone record each as one piece in one category column', () => {
+    homeView = 'category';
     const drawn = cards(POSTS).map((card) =>
-      card.splash.id === 'late'
+      card.page.id === 'late'
         ? { ...card, joint: true, together: true }
-        : card.splash.id === 'soup'
+        : card.page.id === 'soup'
           ? { ...card, everyone: true, together: true }
           : card,
     );
@@ -1353,10 +1368,10 @@ describe('the Lane view draws no band across its lanes (review)', () => {
       <PeopleProvider me="u-me" people={{ 'u-me': { name: 'Yoonji Lee', photo: null } }}>
         <InputSheetProvider>
           <HomeGround
-            initialView="lane"
+            initialView="category"
             cards={drawn}
             pinned={[]}
-            categories={LANES}
+            categories={CATEGORIES}
             today={TODAY}
             timeZone={TZ}
             initials="YL"
@@ -1367,9 +1382,9 @@ describe('the Lane view draws no band across its lanes (review)', () => {
         </InputSheetProvider>
       </PeopleProvider>,
     );
-    expect(container.querySelectorAll('[data-lane-band]')).toHaveLength(0);
+    expect(container.querySelectorAll('[data-category-band]')).toHaveLength(0);
     for (const id of ['late', 'soup']) {
-      const pieces = container.querySelectorAll(`[data-lane-piece="${id}"]`);
+      const pieces = container.querySelectorAll(`[data-category-piece="${id}"]`);
       expect(pieces, id).toHaveLength(1);
       expect(cellOf(pieces[0]).getAttribute('data-cell'), id).toBeTruthy();
     }
@@ -1517,12 +1532,12 @@ describe('the draft card (H80)', () => {
           c.getAttribute('data-pick-category'),
         );
       const before = order();
-      const lane = LANES[1];
-      fireEvent.click(group.querySelector(`[data-pick-category="${lane.id}"]`)!);
+      const category = CATEGORIES[1];
+      fireEvent.click(group.querySelector(`[data-pick-category="${category.id}"]`)!);
       expect(document.querySelector('[role="dialog"][aria-label="Category"]')).toBeNull();
       expect(order()).toEqual(before);
       expect(
-        group.querySelector(`[data-pick-category="${lane.id}"]`)!.getAttribute('aria-pressed'),
+        group.querySelector(`[data-pick-category="${category.id}"]`)!.getAttribute('aria-pressed'),
       ).toBe('true');
       // The ring sits on the draft's day.
       await ringed(container, id);
@@ -1607,7 +1622,7 @@ describe('the draft card (H80)', () => {
     );
     expect(stair(container, 'up')).toEqual(['mid']);
     await ringed(container, id);
-    saves[0].resolve({ ok: true, splash: { id } });
+    saves[0].resolve({ ok: true, page: { id } });
   });
 
   it('opens the draft again, its fields intact, when the save is refused, and says why', async () => {
@@ -1629,19 +1644,25 @@ describe('compose on a phone: the page sheet (H80)', () => {
   beforeEach(() => {
     saves.length = 0;
   });
-  const COMPOSE = { categories: LANES, timeZone: TZ, today: TODAY, pools: [], initials: 'YL' };
+  const COMPOSE = {
+    categories: CATEGORIES,
+    timeZone: TZ,
+    today: TODAY,
+    groups: [],
+    initials: 'YL',
+  };
   /** Home with the shell's sheet host beside it, as the shell mounts them. */
   function withSheet() {
     return render(
       <PeopleProvider me="u-me" people={{ 'u-me': { name: 'Yoonji Lee', photo: null } }}>
         <InputSheetProvider>
           <SheetProbe />
-          <ShellDataProvider value={{ categories: LANES, compose: COMPOSE }}>
+          <ShellDataProvider value={{ categories: CATEGORIES, compose: COMPOSE }}>
             <HomeGround
               initialView={homeView}
               cards={cards(POSTS)}
               pinned={[]}
-              categories={LANES}
+              categories={CATEGORIES}
               today={TODAY}
               timeZone={TZ}
               initials="YL"
@@ -1655,7 +1676,7 @@ describe('compose on a phone: the page sheet (H80)', () => {
     );
   }
   const sheetOf = (): HTMLElement | null =>
-    document.querySelector<HTMLElement>('[data-splash-modal] [data-compose-sheet]');
+    document.querySelector<HTMLElement>('[data-page-modal] [data-compose-sheet]');
   const field = (label: string): HTMLTextAreaElement =>
     sheetOf()!.querySelector<HTMLTextAreaElement>(`[aria-label="${label}"]`)!;
   function compose(root: Element): HTMLElement {
@@ -1668,7 +1689,7 @@ describe('compose on a phone: the page sheet (H80)', () => {
     const sheet = compose(container);
     expect(sheet.getAttribute('role')).toBe('dialog');
     expect(sheet.getAttribute('aria-label')).toBe('New page');
-    expect(sheet.hasAttribute('data-splash-sheet')).toBe(true);
+    expect(sheet.hasAttribute('data-page-sheet')).toBe(true);
     expect(sheet.querySelector('[data-sheet-handle]')).not.toBeNull();
     expect(sheet.className).toContain('rounded-t-[32px]');
     // Not seated on the stack: the stack is not held for writing.
@@ -1701,7 +1722,7 @@ describe('compose on a phone: the page sheet (H80)', () => {
   it('closes at once when nothing is written, by the dimmed screen', () => {
     const { container } = withSheet();
     compose(container);
-    fireEvent.click(document.querySelector('[data-splash-modal] [data-sheet-scrim]')!);
+    fireEvent.click(document.querySelector('[data-page-modal] [data-sheet-scrim]')!);
     expect(container.querySelector('[data-sheet-open]')).toBeNull();
   });
 
@@ -1710,7 +1731,7 @@ describe('compose on a phone: the page sheet (H80)', () => {
     compose(container);
     fireEvent.change(field('Content'), { target: { value: 'the sea wall' } });
     for (const leave of [
-      () => fireEvent.click(document.querySelector('[data-splash-modal] [data-sheet-scrim]')!),
+      () => fireEvent.click(document.querySelector('[data-page-modal] [data-sheet-scrim]')!),
       () => fireEvent.keyDown(window, { key: 'Escape' }),
       () => fireEvent.click(sheetOf()!.querySelector('[data-draft-cancel]')!),
     ]) {
@@ -1741,7 +1762,7 @@ describe('compose on a phone: the page sheet (H80)', () => {
     await settled(container);
     expect(topCard(container).getAttribute('data-stack-card')).toBe(id);
     await ringed(container, id);
-    saves[0].resolve({ ok: true, splash: { id } });
+    saves[0].resolve({ ok: true, page: { id } });
   });
 
   it('opens the sheet again with its fields when the save is refused, and says why', async () => {
@@ -1771,7 +1792,7 @@ describe('compose on a phone: the page sheet (H80)', () => {
     fireEvent.click(document.querySelector('[data-open]')!);
     const sheet = document.querySelector('[data-sheet-frame] [data-compose-sheet]')!;
     expect(sheet.querySelector('[data-draft-card] [data-draft-save]')).not.toBeNull();
-    expect(document.querySelector('[data-splash-modal]')).toBeNull();
+    expect(document.querySelector('[data-page-modal]')).toBeNull();
   });
 });
 

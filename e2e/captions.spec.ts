@@ -8,8 +8,8 @@ import { activate } from './measure';
  * corner grows the photo 100px, the caption box's left edge stays (0px),
  * its centred words move half the growth (50px) and its right edge all of
  * it (100px), ±3, and nothing ever moves left — for a photo the engine sets
- * left in its lane and one it sets right. Desktop only: on a phone a 100px
- * growth is past a photo's two-lane limit.
+ * left in its category and one it sets right. Desktop only: on a phone a 100px
+ * growth is past a photo's two-category limit.
  */
 type Edges = { left: number; words: number; right: number };
 

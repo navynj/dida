@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 
 import { DidaMark } from '@/components/ui/dida-mark';
 import { UnderlineTabs } from '@/components/ui/underline-tabs';
-import { SplashModal } from '@/features/splash/splash-modal';
+import { PageModal } from '@/features/page/page-modal';
 import { clearMediaUrls } from '@/lib/media-url-cache';
 
 import { useSettings } from './use-settings';
@@ -13,19 +13,19 @@ export type SettingsTab = { key: string; label: string; render: () => ReactNode 
 
 /**
  * Settings (0059), a bottom sheet over the place it is opened from, as a
- * splash's detail is (its size, its drag, back to close): Home's tabs, Home
- * and Theme; a pool's, Pool, Theme and Advanced. Its heading and tabs stay
+ * page's detail is (its size, its drag, back to close): Home's tabs, Home
+ * and Theme; a group's, Group, Theme and Advanced. Its heading and tabs stay
  * pinned; a tab draws at once from what the place already holds. A small
- * "Log out" sits at the heading's right end, the same on Home and a pool.
+ * "Log out" sits at the heading's right end, the same on Home and a group.
  */
 export function SettingsSheet({ title, tabs }: { title: string; tabs: SettingsTab[] }) {
   const { tab, select, close } = useSettings();
   if (!tab) return null;
   const current = tabs.find((t) => t.key === tab) ?? tabs[0];
   return (
-    <SplashModal closeTo={null} onLeave={close} fit>
+    <PageModal closeTo={null} onLeave={close} fit>
       <div
-        data-splash-side
+        data-page-side
         data-settings-sheet={current.key}
         // Its heading and tabs pinned over what scrolls beneath.
         className="sticky top-0 z-10 flex flex-col gap-3 bg-white pt-2 pb-4"
@@ -38,7 +38,7 @@ export function SettingsSheet({ title, tabs }: { title: string; tabs: SettingsTa
             <button
               type="submit"
               data-sign-out
-              className="text-pool-500 px-1 py-1 text-xs font-medium"
+              className="px-1 py-1 text-xs font-medium text-gray-500"
             >
               Log out
             </button>
@@ -55,11 +55,11 @@ export function SettingsSheet({ title, tabs }: { title: string; tabs: SettingsTa
       <div role="tabpanel" data-settings-panel={current.key} className="flex flex-col pb-10">
         {current.render()}
         {/* Whose app this is, quietly, at the foot (H78): the light mark and the name. */}
-        <p data-settings-app className="text-pool-500 mt-12 flex items-center gap-2 text-xs">
+        <p data-settings-app className="mt-12 flex items-center gap-2 text-xs text-gray-500">
           <DidaMark height={16} />
           Dida
         </p>
       </div>
-    </SplashModal>
+    </PageModal>
   );
 }

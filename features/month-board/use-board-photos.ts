@@ -27,7 +27,7 @@ const ON_SERVER = -1;
  * fetched again; only the rest are asked for, in one call with every other
  * list's.
  */
-export function useSignedPhotos(refs: { rippleId: string; path: string }[]): SignedMedia {
+export function useSignedPhotos(refs: { noteId: string; path: string }[]): SignedMedia {
   const key = JSON.stringify([...refs].sort((a, b) => a.path.localeCompare(b.path)));
   const version = useSyncExternalStore(subscribeMediaUrls, mediaUrlsVersion, () => ON_SERVER);
   // A video's thumbnail needs no signing (part 5): YouTube's own, fetched
@@ -58,7 +58,7 @@ export function useSignedPhotos(refs: { rippleId: string; path: string }[]): Sig
     );
   }, [key, version]);
   useEffect(() => {
-    const photos = (JSON.parse(key) as { rippleId: string; path: string }[]).filter(
+    const photos = (JSON.parse(key) as { noteId: string; path: string }[]).filter(
       (p) => !isVideoPath(p.path) && !isAppAsset(p.path),
     );
     if (photos.length > 0) requestMediaUrls('thumb', photos);
@@ -69,7 +69,7 @@ export function useSignedPhotos(refs: { rippleId: string; path: string }[]): Sig
 /** The month's thumbnails, signed once the board shows them. */
 export function useBoardPhotos(pieces: BoardPiece[]): SignedMedia {
   const wanted = useMemo(
-    () => pieces.flatMap((p) => p.fan.map(({ rippleId, path }) => ({ rippleId, path }))),
+    () => pieces.flatMap((p) => p.fan.map(({ noteId, path }) => ({ noteId, path }))),
     [pieces],
   );
   return useSignedPhotos(wanted);

@@ -1,5 +1,5 @@
 import type { MyCategory } from '@/lib/queries/profile';
-import type { SplashSummary } from '@/features/splash/summary';
+import type { PageSummary } from '@/features/page/summary';
 import { RESIDUAL_CATEGORY } from '@/features/auth/preset-categories';
 import type { IsoDate } from '@/lib/time';
 
@@ -18,7 +18,7 @@ export type Annotation = {
 };
 
 export type Draft = {
-  /** Null = no lane chosen; the residual lane (Day) takes it (H20i). */
+  /** Null = no category chosen; the residual category (Day) takes it (H20i). */
   categoryId: string | null;
   note: string;
   /** Storage paths, never URLs: a URL expires and the row would rot. */
@@ -26,40 +26,40 @@ export type Draft = {
   /** Unset is the default: a plain posted fragment. */
   annotation: Annotation | null;
   /** The post this block composes, or none (H21a). */
-  splashId: string | null;
+  pageId: string | null;
 };
 
 export type Prefill = {
   categoryId?: string;
-  /** Dormant (H20b): the old ripple sheet opened preset to a post. */
-  splashId?: string;
+  /** Dormant (H20b): the old note sheet opened preset to a post. */
+  pageId?: string;
   /** Dormant (H20b): a post carried inline before the page's data had it. */
-  splash?: SplashSummary;
+  page?: PageSummary;
 };
 
 /**
- * The lane rule a post gives a new block (H21f): a declared lane is a
+ * The category rule a post gives a new block (H21f): a declared category is a
  * **default, never an override**. The chip row is always the author's; the
- * declared lane is merely where the selection starts.
+ * declared category is merely where the selection starts.
  *
- *   default   the post declares a lane: a new block starts there
- *   free      none declared: the residual lane takes an unchosen block
+ *   default   the post declares a category: a new block starts there
+ *   free      none declared: the residual category takes an unchosen block
  */
-export type LaneRule = { kind: 'default'; categoryId: string } | { kind: 'free' };
+export type CategoryRule = { kind: 'default'; categoryId: string } | { kind: 'free' };
 
-export function laneRule(splash: Pick<SplashSummary, 'declaredLaneId'> | null): LaneRule {
-  if (!splash || splash.declaredLaneId === null) return { kind: 'free' };
-  return { kind: 'default', categoryId: splash.declaredLaneId };
+export function categoryRule(page: Pick<PageSummary, 'declaredCategoryId'> | null): CategoryRule {
+  if (!page || page.declaredCategoryId === null) return { kind: 'free' };
+  return { kind: 'default', categoryId: page.declaredCategoryId };
 }
 
 /**
  * The category a draft commits with: what was chosen; else the post's
- * declared lane; else the residual lane (H20i). A choice always wins — a
- * block may take another lane, and the post then carries both as tags.
+ * declared category; else the residual category (H20i). A choice always wins — a
+ * block may take another category, and the post then carries both as tags.
  */
 export function resolveCategory(
   chosen: string | null,
-  rule: LaneRule,
+  rule: CategoryRule,
   categories: MyCategory[],
 ): string | null {
   if (chosen) return chosen;
@@ -67,29 +67,29 @@ export function resolveCategory(
   return residualCategory(categories)?.id ?? null;
 }
 
-/** Day, if the account still has it; else the first lane, else nothing. */
+/** Day, if the account still has it; else the first category, else nothing. */
 export function residualCategory(categories: MyCategory[]): MyCategory | null {
   return categories.find((c) => c.name === RESIDUAL_CATEGORY) ?? categories[0] ?? null;
 }
 
 export function emptyDraft(prefill: Prefill): Draft {
   return {
-    // No lane pre-chosen: a note-only commit is valid and lands in Day. A chip
+    // No category pre-chosen: a note-only commit is valid and lands in Day. A chip
     // tap alone is still the zero-character diary.
     categoryId: prefill.categoryId ?? null,
     note: '',
     media: [],
     annotation: null,
-    splashId: prefill.splashId ?? prefill.splash?.id ?? null,
+    pageId: prefill.pageId ?? prefill.page?.id ?? null,
   };
 }
 
 /**
- * The draft that corrects an existing Ripple. Edit is the same sheet, not a
+ * The draft that corrects an existing Note. Edit is the same sheet, not a
  * second editor — there is one place to say what a record is (H17).
  */
 export function draftFrom(
-  ripple: {
+  note: {
     body: string | null;
     media: string[];
     occurred_on: string | null;
@@ -101,29 +101,29 @@ export function draftFrom(
   timeZone: string,
 ): Draft {
   let annotation: Annotation | null = null;
-  if (ripple.occurred_on) {
-    const time = ripple.occurred_time ? ripple.occurred_time.slice(0, 5) : null;
+  if (note.occurred_on) {
+    const time = note.occurred_time ? note.occurred_time.slice(0, 5) : null;
     // With a clock, a span is an end past the start instant. Without one, an
     // end is a span by dates alone: the close of its end day, read back as
     // a date with no clock.
     const spans =
-      ripple.ended_at !== null &&
-      (time === null || (ripple.started_at !== null && ripple.ended_at !== ripple.started_at));
+      note.ended_at !== null &&
+      (time === null || (note.started_at !== null && note.ended_at !== note.started_at));
     annotation = {
-      date: ripple.occurred_on,
+      date: note.occurred_on,
       time,
-      endDate: spans ? wallDate(ripple.ended_at!, timeZone) : null,
-      endTime: spans && time !== null ? wallTime(ripple.ended_at!, timeZone) : null,
+      endDate: spans ? wallDate(note.ended_at!, timeZone) : null,
+      endTime: spans && time !== null ? wallTime(note.ended_at!, timeZone) : null,
     };
   }
 
   return {
-    // A block's lane is its post's (H24, 0042): none of its own to read back.
+    // A block's category is its post's (H24, 0042): none of its own to read back.
     categoryId: null,
-    note: ripple.body ?? '',
-    media: ripple.media,
+    note: note.body ?? '',
+    media: note.media,
     annotation,
-    splashId: ripple.page_id,
+    pageId: note.page_id,
   };
 }
 

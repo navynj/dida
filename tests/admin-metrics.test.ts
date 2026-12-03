@@ -6,7 +6,7 @@ import {
   funnelOf,
   memberRows,
   notifyStats,
-  poolSummaries,
+  groupSummaries,
   returnedOn,
   withOwnersJoined,
 } from '@/lib/admin/metrics';
@@ -74,71 +74,68 @@ describe('the funnel', () => {
       person('ben'),
       person('cy', { joined_at: null }),
     ];
-    const events = [event('ana', 'splash', at(1)), event('ben', 'reaction', at(8))];
+    const events = [event('ana', 'page', at(1)), event('ben', 'reaction', at(8))];
     const opens = [open('ana', at(3, 2))];
     const f = funnelOf(people, events, activityOf(events, opens), T0 + 10 * DAY_MS);
     // The owner joined (day 0) but did nothing after: in every step but Invited.
     expect(f.invited).toBe(3);
     expect(f.joined).toBe(3);
-    expect(f.firstSplash).toBe(1);
+    expect(f.firstPage).toBe(1);
     expect(f.day3.strict).toEqual({ yes: 1, of: 3 });
     expect(f.day3.retained).toEqual({ yes: 2, of: 3 });
     expect(f.day7.strict).toEqual({ yes: 0, of: 3 });
     expect(f.day7.retained).toEqual({ yes: 1, of: 3 });
   });
 
-  it("keeps an owner's own join, as for one handed the pool after it was made", () => {
-    const pools = [{ group_id: 'p', name: 'Crew', created_at: at(-5), owner_id: 'owner' }];
-    const [owner] = withOwnersJoined([person('owner', { is_owner: true })], pools);
+  it("keeps an owner's own join, as for one handed the group after it was made", () => {
+    const groups = [{ group_id: 'p', name: 'Crew', created_at: at(-5), owner_id: 'owner' }];
+    const [owner] = withOwnersJoined([person('owner', { is_owner: true })], groups);
     expect(owner.joined_at).toBe(at(0));
   });
 
-  it('counts the owner from Joined on, joined when the pool was made without a member row', () => {
-    const pools = [{ group_id: 'p', name: 'Crew', created_at: at(-2), owner_id: 'owner' }];
-    // No join of the owner's own: the pool's making, day -2, stands in.
+  it('counts the owner from Joined on, joined when the group was made without a member row', () => {
+    const groups = [{ group_id: 'p', name: 'Crew', created_at: at(-2), owner_id: 'owner' }];
+    // No join of the owner's own: the group's making, day -2, stands in.
     const people = withOwnersJoined(
       [person('owner', { is_owner: true, joined_at: null }), person('ana', { joined_at: null })],
-      pools,
+      groups,
     );
     expect(people[0].joined_at).toBe(at(-2));
     // Only an owner falls back: Ana opened an invite and never joined.
     expect(people[1].joined_at).toBeNull();
-    // Back on day 1 (day 3 from the pool's making), and splashing; Ana is quiet.
-    const events = [event('owner', 'splash', at(1, 2))];
+    // Back on day 1 (day 3 from the group's making), and writing a page; Ana is quiet.
+    const events = [event('owner', 'page', at(1, 2))];
     const f = funnelOf(people, events, activityOf(events, []), T0 + 10 * DAY_MS);
     expect(f.invited).toBe(1);
     expect(f.joined).toBe(1);
-    expect(f.firstSplash).toBe(1);
+    expect(f.firstPage).toBe(1);
     expect(f.day3.strict).toEqual({ yes: 1, of: 1 });
     expect(f.day3.retained).toEqual({ yes: 1, of: 1 });
     expect(f.day7.retained).toEqual({ yes: 0, of: 1 });
     const [owner] = memberRows(people, events, []);
-    expect(owner.joinToFirstSplash).toBe(3 * DAY_MS + 2 * 3_600_000);
+    expect(owner.joinToFirstPage).toBe(3 * DAY_MS + 2 * 3_600_000);
   });
 });
 
-describe('pools and members', () => {
-  it("rates a pool by others' activity: the admin's own writes keep nothing alive", () => {
-    const pools = [{ group_id: 'p', name: 'Crew', created_at: at(0), owner_id: 'admin' }];
-    const events = [event('ana', 'splash', at(2)), event('admin', 'splash', at(9))];
-    const [crew] = poolSummaries(pools, [person('admin')], events, [], 'admin', T0 + 10 * DAY_MS);
+describe('groups and members', () => {
+  it("rates a group by others' activity: the admin's own writes keep nothing alive", () => {
+    const groups = [{ group_id: 'p', name: 'Crew', created_at: at(0), owner_id: 'admin' }];
+    const events = [event('ana', 'page', at(2)), event('admin', 'page', at(9))];
+    const [crew] = groupSummaries(groups, [person('admin')], events, [], 'admin', T0 + 10 * DAY_MS);
     expect(crew.lastActivity).toBe(Date.parse(at(9)));
     expect(crew.lastOthersActivity).toBe(Date.parse(at(2)));
     expect(crew.active).toBe(false);
   });
 
-  it('marks a pool inactive after three quiet days and knows whether the admin is in it', () => {
-    const pools = [
+  it('marks a group inactive after three quiet days and knows whether the admin is in it', () => {
+    const groups = [
       { group_id: 'p', name: 'Crew', created_at: at(0), owner_id: 'owner' },
       { group_id: 'q', name: 'Quiet', created_at: at(0), owner_id: 'owner' },
     ];
     const people = [person('admin'), person('ana', { group_id: 'q', left_at: at(2) })];
-    const events = [
-      event('ana', 'ripple', at(9)),
-      { ...event('ana', 'splash', at(1)), group_id: 'q' },
-    ];
-    const [crew, quiet] = poolSummaries(
-      pools,
+    const events = [event('ana', 'note', at(9)), { ...event('ana', 'page', at(1)), group_id: 'q' }];
+    const [crew, quiet] = groupSummaries(
+      groups,
       people,
       events,
       [{ group_id: 'q' }],
@@ -146,24 +143,24 @@ describe('pools and members', () => {
       T0 + 10 * DAY_MS,
     );
     expect(crew).toMatchObject({ active: true, adminIsMember: true, members: 1, linkVisits: 0 });
-    expect(crew.counts.ripple).toBe(1);
+    expect(crew.counts.note).toBe(1);
     expect(quiet).toMatchObject({ active: false, adminIsMember: false, members: 0, linkVisits: 1 });
   });
 
-  it("splits a member's splashes by photo and times the first one from the join", () => {
+  it("splits a member's pages by photo and times the first one from the join", () => {
     const [row] = memberRows(
       [person('ana', { joined_at: at(1) })],
       [
-        event('ana', 'splash', at(0)),
-        event('ana', 'splash', at(2), true),
-        event('ana', 'splash', at(3)),
+        event('ana', 'page', at(0)),
+        event('ana', 'page', at(2), true),
+        event('ana', 'page', at(3)),
         event('ana', 'reply', at(4)),
       ],
       [open('ana', at(2)), open('ana', at(5), 'notification'), open('ana', at(6), 'influenced')],
     );
-    expect(row.joinToFirstSplash).toBe(DAY_MS);
-    expect(row).toMatchObject({ photoSplashes: 1, textSplashes: 2 });
-    expect(row.counts).toEqual({ splash: 3, ripple: 0, reply: 1, reaction: 0 });
+    expect(row.joinToFirstPage).toBe(DAY_MS);
+    expect(row).toMatchObject({ photoPages: 1, textPages: 2 });
+    expect(row.counts).toEqual({ page: 3, note: 0, reply: 1, reaction: 0 });
     expect(row.opens).toEqual({ notification: 1, direct: 1, influenced: 1 });
     expect(row.lastSeen).toBe(Date.parse(at(6)));
   });

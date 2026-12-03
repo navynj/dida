@@ -4,7 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import sharp from 'sharp';
 
 import type { Database } from '@/lib/database.types';
-import { splashPath } from '@/lib/routes';
+import { pagePath } from '@/lib/routes';
 
 config({ path: '.env.local', quiet: true });
 
@@ -15,7 +15,7 @@ config({ path: '.env.local', quiet: true });
  * objects.ts) lets the browser's cache answer every time after the first;
  * five-minute URLs signed afresh fetched the same photo three times a
  * session. Boards and cards load the thumbnail, the page the display copy.
- * A face and a pool's photo too (lib/avatars.ts): one URL per version.
+ * A face and a group's photo too (lib/avatars.ts): one URL per version.
  */
 const admin = createClient<Database>(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -24,8 +24,8 @@ const admin = createClient<Database>(
 );
 
 let user = '';
-let pool = '';
-let splash = '';
+let group = '';
+let pageId = '';
 let cookie = '';
 const paths: string[] = [];
 
@@ -45,24 +45,24 @@ test.beforeAll(async () => {
   await admin
     .from('profiles')
     .insert({ id: user, display_name: 'Once', timezone: 'America/Vancouver' });
-  const lane = await admin
+  const category = await admin
     .from('my_categories')
     .insert({ user_id: user, name: 'Walks', icon: '🚶' })
     .select('id')
     .single();
-  if (lane.error) throw lane.error;
+  if (category.error) throw category.error;
   const post = await admin
     .from('pages')
     .insert({
       owner_id: user,
       created_by: user,
       title: 'Two photos',
-      declared_category_id: lane.data.id,
+      declared_category_id: category.data.id,
     })
     .select('id')
     .single();
   if (post.error) throw post.error;
-  splash = post.data.id;
+  pageId = post.data.id;
 
   // Two photos with every copy an upload makes now, cached as an upload says.
   const meta: { [path: string]: { [k: string]: number | { w: number; h: number } } } = {};
@@ -84,12 +84,12 @@ test.beforeAll(async () => {
     meta[path] = { w: 1600, h: 1200, d: { w: 1024, h: 768 }, t: { w: 400, h: 300 } };
     paths.push(path);
   }
-  const ripple = await admin
+  const note = await admin
     .from('notes')
-    .insert({ author_id: user, page_id: splash, body: 'A walk', media: paths, media_meta: meta });
-  if (ripple.error) throw ripple.error;
+    .insert({ author_id: user, page_id: pageId, body: 'A walk', media: paths, media_meta: meta });
+  if (note.error) throw note.error;
 
-  // My face, and a pool of mine with its photo: both drawn on Home's foot and header.
+  // My face, and a group of mine with its photo: both drawn on Home's foot and header.
   const face = await admin.storage // storage-boundary: allow
     .from('avatars')
     .upload(user, await webp(256, 256, 90), { contentType: 'image/webp' });
@@ -125,12 +125,12 @@ test.beforeAll(async () => {
     p_include_history: false,
   });
   if (created.error) throw created.error;
-  pool = created.data!;
+  group = created.data!;
   const tile = await admin.storage // storage-boundary: allow
     .from('pool-photos')
-    .upload(pool, await webp(256, 256, 220), { contentType: 'image/webp' });
+    .upload(group, await webp(256, 256, 220), { contentType: 'image/webp' });
   if (tile.error) throw tile.error;
-  await admin.from('groups').update({ photo_path: pool, photo_version: 1 }).eq('id', pool);
+  await admin.from('groups').update({ photo_path: group, photo_version: 1 }).eq('id', group);
 });
 
 test.afterAll(async () => {
@@ -139,10 +139,10 @@ test.afterAll(async () => {
     const stored = (data ?? []).map((o) => `${user}/${o.name}`);
     if (stored.length) await admin.storage.from('ripple-media').remove(stored); // storage-boundary: allow
   }
-  if (splash) await admin.from('pages').delete().eq('id', splash);
-  if (pool) {
-    await admin.storage.from('pool-photos').remove([pool]); // storage-boundary: allow
-    await admin.from('groups').delete().eq('id', pool);
+  if (pageId) await admin.from('pages').delete().eq('id', pageId);
+  if (group) {
+    await admin.storage.from('pool-photos').remove([group]); // storage-boundary: allow
+    await admin.from('groups').delete().eq('id', group);
   }
   if (user) await admin.storage.from('avatars').remove([user]); // storage-boundary: allow
   if (user) await admin.auth.admin.deleteUser(user);
@@ -174,7 +174,7 @@ test('each photo copy is fetched once, by one URL, across reloads and the page',
   // the browser's cache did not answer.
   const urls = new Map<string, Set<string>>();
   const fetched = new Map<string, number>();
-  // Bucket and object: a photo's copies, a face, a pool's photo.
+  // Bucket and object: a photo's copies, a face, a group's photo.
   const objectOf = (url: string) => {
     const match = new URL(url).pathname.match(
       /\/storage\/v1\/object\/sign\/(ripple-media|avatars|pool-photos)\/(.+)$/,
@@ -204,10 +204,10 @@ test('each photo copy is fetched once, by one URL, across reloads and the page',
   const onPage = 'img[data-photo]';
   await page.goto('/');
   await loaded(page, card, 2);
-  // The face and the pool's photo, drawn by Home's foot and header.
+  // The face and the group's photo, drawn by Home's foot and header.
   await page.waitForFunction(
     () =>
-      ['img[data-avatar-photo]', 'img[data-pool-photo]'].every((selector) =>
+      ['img[data-avatar-photo]', 'img[data-group-photo]'].every((selector) =>
         [...document.querySelectorAll<HTMLImageElement>(selector)].some(
           (img) => img.complete && img.naturalWidth > 0,
         ),
@@ -217,7 +217,7 @@ test('each photo copy is fetched once, by one URL, across reloads and the page',
   );
   await page.reload();
   await loaded(page, card, 2);
-  await page.goto(splashPath(splash));
+  await page.goto(pagePath(pageId));
   await loaded(page, onPage, 2);
   await page.goBack();
   await loaded(page, card, 2);
@@ -227,9 +227,9 @@ test('each photo copy is fetched once, by one URL, across reloads and the page',
   const thumbs = paths.map((p) => `ripple-media/${p.replace(/\.webp$/, '.t.webp')}`);
   const displays = paths.map((p) => `ripple-media/${p.replace(/\.webp$/, '.d.webp')}`);
   // Cards load the thumbnail, the page the display copy, nothing the full
-  // photo; the face and the pool's photo load too.
+  // photo; the face and the group's photo load too.
   expect([...urls.keys()].sort()).toEqual(
-    [...thumbs, ...displays, `avatars/${user}`, `pool-photos/${pool}`].sort(),
+    [...thumbs, ...displays, `avatars/${user}`, `pool-photos/${group}`].sort(),
   );
   for (const object of urls.keys()) {
     expect(urls.get(object)!.size, `one URL for ${object.slice(-12)}`).toBe(1);

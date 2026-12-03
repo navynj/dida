@@ -5,7 +5,7 @@
  * stay on the Tailwind default scale — nothing else belongs in this block.
  *
  * The main ramp reaches the screen in exactly two places: wave rendering and
- * chip foregrounds. Text is ink by default, main-900 for emphasis, pool-500
+ * chip foregrounds. Text is ink by default, main-900 for emphasis, gray-500
  * where the hierarchy needs muting. scripts/check-tokens.sh enforces it.
  *
  * A person's theme (0032, H26) moves the main ramp: one colour of eleven
@@ -27,7 +27,7 @@
     var(--theme-900) 17%,
     #ffffff
   ); /* settled / past — never text */
-  /* A joint splash's surface: white at 20% over the ground, solid (H23). */
+  /* A joint page's surface: white at 20% over the ground, solid (H23). */
   --color-joint: color-mix(in srgb, var(--color-white) 20%, var(--color-main-900));
   /* A face on a joint surface: half the colour, solid, so stacked faces never show through. */
   --color-joint-face: color-mix(in srgb, var(--theme-900) 50%, #ffffff);
@@ -35,9 +35,9 @@
   /* Gray ramp — structure */
   /* The grey ramp follows the theme (H78): see [data-theme] below. The
      fallbacks are Blue's own, the ramp as it was. */
-  --color-pool-100: var(--theme-gray-100, #f2f3fc); /* surfaces */
-  --color-pool-200: var(--theme-gray-200, #d8dce8); /* deeper surfaces, dividers, lane ropes */
-  --color-pool-500: var(--theme-gray-500, #586386); /* muted and secondary text */
+  --color-gray-100: var(--theme-gray-100, #f2f3fc); /* surfaces */
+  --color-gray-200: var(--theme-gray-200, #d8dce8); /* deeper surfaces, dividers, category ropes */
+  --color-gray-500: var(--theme-gray-500, #586386); /* muted and secondary text */
 
   /* Ink — body text */
   --color-ink: #161621;
@@ -86,10 +86,10 @@
   --surface-2: color-mix(in srgb, var(--theme-900) 7%, #ffffff);
   --surface-3: color-mix(in srgb, var(--theme-900) 9%, #ffffff);
   /* The grey ramp's surface step is surface-1 (H78h): every secondary fill — the
-     splash sheet, settings, profile, admin rows — on the one light scale. */
+     page sheet, settings, profile, admin rows — on the one light scale. */
   --theme-gray-100: var(--surface-1);
   /* Each theme sets its own (H78l): a lighter, more coloured muted for inactive labels. */
-  --text-inactive: var(--color-pool-500);
+  --text-inactive: var(--color-gray-500);
   /* The card stack's edge chroma (H78i): Black's stays under the lavender test's 0.03. */
   --edge-chroma: 0.05;
 }
@@ -457,7 +457,7 @@ body {
   background: linear-gradient(
     to right,
     var(--color-ink) var(--fill, 50%),
-    var(--color-pool-200) var(--fill, 50%)
+    var(--color-gray-200) var(--fill, 50%)
   );
 }
 .layout-range-card::-webkit-slider-thumb {
@@ -479,7 +479,7 @@ body {
 }
 
 /*
- * The water ground (H21c): Home's surface IS the pool, solid #0507C9. On it
+ * The water ground (H21c): Home's surface IS the group, solid #0507C9. On it
  * the colour channels invert — white carries content and action, ink stays
  * selection — and the waves drawn as data are white. Not a live session
  * (that meaning stays with .live-surface, dormant); the water itself.
@@ -535,7 +535,7 @@ body {
 }
 
 /*
- * The sign-in sample diary (H78): paper — ink words and labels, grey lane
+ * The sign-in sample diary (H78): paper — ink words and labels, grey category
  * lines — the light-mode swap inside the block alone. No frame at all
  * (H78w): no border, hairline or fill; it sits on the page's own ground,
  * so every label and photo stays at least 8px inside where an edge would be.
@@ -565,7 +565,7 @@ body {
 [data-mode='light'] .water-ground {
   --color-white: var(--theme-900);
   --color-main-900: #ffffff;
-  /* The pale tint turns strong, so a tile in it (a pool's monogram) keeps
+  /* The pale tint turns strong, so a tile in it (a group's monogram) keeps
      its white letters readable: the same swap, one step further. */
   --color-main-100: color-mix(in srgb, var(--theme-900) 85%, #ffffff);
   --color-joint: color-mix(in srgb, var(--theme-900) 20%, #ffffff);
@@ -580,7 +580,7 @@ body {
  * the same hue darkened to 4.5:1 on white and surface-1 (--pastel-text,
  * H78t), and fills — selected chips, the compose disc, a label's
  * fill — take its pastel (--theme-pastel), with grey words on them
- * (--pastel-ink). Lane rules are the faintest tint (--pastel-rule).
+ * (--pastel-ink). Category rules are the faintest tint (--pastel-rule).
  */
 [data-mode='pastel'] .water-ground {
   --pastel-ink: #45424d;
@@ -590,7 +590,7 @@ body {
   --color-main-100: var(--theme-pastel);
   --color-joint: var(--pastel-stack-1);
   --color-joint-face: var(--theme-pastel);
-  --color-pool-200: var(--pastel-rule);
+  --color-gray-200: var(--pastel-rule);
   background-color: #ffffff;
   color: var(--pastel-text);
   --wave-ink: var(--pastel-tone);
@@ -641,7 +641,7 @@ body {
  * hairline keeps the plain border.
  */
 [data-mode='light'] .water-ground .surface-edge {
-  box-shadow: 0 0 0 1px oklch(from var(--color-pool-200) l var(--edge-chroma) var(--theme-hue));
+  box-shadow: 0 0 0 1px oklch(from var(--color-gray-200) l var(--edge-chroma) var(--theme-hue));
 }
 /* A back card's title (H78y): the accent, or where it falls under 4.5:1,
    the accent darkened in its hue (--back-title, per theme). On the stack,
@@ -665,7 +665,7 @@ body {
   background-color: var(--surface-1);
 }
 [data-mode='light'] .water-ground .tint-1 [class*='text-white/'] {
-  color: var(--color-pool-500);
+  color: var(--color-gray-500);
 }
 /*
  * An inactive label in a tab bar or a segmented control (H78l): the accent's
@@ -686,7 +686,7 @@ body {
  */
 [data-mode='light'] .water-ground .card-filled,
 [data-mode='pastel'] .water-ground .card-filled {
-  --color-pool-100: #ffffff;
+  --color-gray-100: #ffffff;
 }
 [data-mode='light'] .water-ground .card-filled [data-avatar-blank],
 [data-mode='pastel'] .water-ground .card-filled [data-avatar-blank] {
@@ -695,13 +695,13 @@ body {
 /* A picker opened from the filled card (H80): white, its chips and search
    field on surface-1 again rather than the card's white. */
 .card-filled .picker-surface {
-  --color-pool-100: var(--surface-1);
+  --color-gray-100: var(--surface-1);
 }
 /* A face with no photo: surface-1, muted initials — white on a surface-1
    card, so it keeps its circle. */
 [data-mode='light'] .water-ground [data-avatar-blank] {
   background-color: var(--surface-1);
-  color: var(--color-pool-500);
+  color: var(--color-gray-500);
 }
 [data-mode='light'] .water-ground .tint-1 [data-avatar-blank] {
   background-color: #ffffff;
@@ -709,8 +709,8 @@ body {
 /* A diary's tile with no photo: surface-1, muted letters, the plain border. */
 [data-mode='light'] .water-ground span[data-monogram] {
   background-color: var(--surface-1);
-  color: var(--color-pool-500);
-  border-color: var(--color-pool-200);
+  color: var(--color-gray-500);
+  border-color: var(--color-gray-200);
 }
 /* An ink fill on the light ground — a label in its ink style, a menu —
    keeps white words: the swap's white is the theme colour, which on a dark
@@ -846,7 +846,7 @@ body {
 }
 
 /*
- * Calendar view (review): the splash the stack is heading to bobs on the
+ * Calendar view (review): the page the stack is heading to bobs on the
  * water — the commit ring's counterpart on the board, played once per
  * heading — and one just dropped plunges in. Chrome moving on its own
  * terms, not the record; still under reduced motion.

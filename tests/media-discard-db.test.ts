@@ -4,7 +4,7 @@ import { asAdmin } from './as-user';
 
 /**
  * Uploads a draft will not use, removed (2026-10-30): only my own, only
- * what no ripple names, each with its display copy and thumbnail.
+ * what no note names, each with its display copy and thumbnail.
  *
  * Needs the local stack; the db project runs it.
  */
@@ -29,7 +29,7 @@ import { discardMediaUploads } from '@/features/input-sheet/upload-actions';
 const BUCKET = 'ripple-media';
 let ana: string;
 let ben: string;
-let splash: string;
+let page: string;
 
 async function person(name: string): Promise<string> {
   const admin = asAdmin();
@@ -64,19 +64,24 @@ async function names(owner: string): Promise<string[]> {
 beforeAll(async () => {
   ana = await person('Ana');
   ben = await person('Ben');
-  const lane = await asAdmin()
+  const category = await asAdmin()
     .from('my_categories')
     .insert({ user_id: ana, name: 'Walks', icon: '🚶' })
     .select('id')
     .single();
-  if (lane.error) throw lane.error;
+  if (category.error) throw category.error;
   const made = await asAdmin()
     .from('pages')
-    .insert({ owner_id: ana, created_by: ana, title: 'Keep', declared_category_id: lane.data.id })
+    .insert({
+      owner_id: ana,
+      created_by: ana,
+      title: 'Keep',
+      declared_category_id: category.data.id,
+    })
     .select('id')
     .single();
   if (made.error) throw made.error;
-  splash = made.data.id;
+  page = made.data.id;
 });
 
 afterAll(async () => {
@@ -85,17 +90,17 @@ afterAll(async () => {
     const left = await names(who);
     if (left.length) await admin.storage.from(BUCKET).remove(left); // storage-boundary: allow
   }
-  await admin.from('pages').delete().eq('id', splash);
+  await admin.from('pages').delete().eq('id', page);
   for (const id of [ana, ben]) await admin.auth.admin.deleteUser(id);
 });
 
 describe('discarding a draft’s uploads', () => {
-  it('removes my unused photo with its copies, and keeps one a ripple names', async () => {
+  it('removes my unused photo with its copies, and keeps one a note names', async () => {
     const unused = await stored(ana);
     const named = await stored(ana);
     const { error } = await asAdmin()
       .from('notes')
-      .insert({ author_id: ana, page_id: splash, media: [named] });
+      .insert({ author_id: ana, page_id: page, media: [named] });
     if (error) throw error;
 
     as.user = ana;

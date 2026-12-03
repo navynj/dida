@@ -11,7 +11,7 @@ vi.mock('next/navigation', () => ({
 import { CardFace } from '@/features/home/card-face';
 import { placeCard, type Card } from '@/features/home/grid';
 import { PeopleProvider } from '@/features/people/people-provider';
-import type { SplashSummary } from '@/features/splash/summary';
+import type { PageSummary } from '@/features/page/summary';
 
 afterEach(cleanup);
 
@@ -20,30 +20,30 @@ const SUMMARY = {
   title: 'Arnak league',
   ghostTitle: null,
   description: null,
-  declaredLaneId: null,
+  declaredCategoryId: null,
   icon: '🎲',
-  laneIds: [],
+  categoryIds: [],
   declaredRange: null,
   range: { start: '2026-10-26', end: '2026-10-26' },
   count: 1,
   blocks: [],
   latestCreatedAt: '2026-10-26T18:00:00Z',
   writtenOn: '2026-10-26',
-  ownPoolId: null,
+  ownGroupId: null,
   open: true,
   createdAt: '2026-10-26T18:00:00Z',
   pinnedAt: null,
   sessionId: null,
   orphan: false,
-} satisfies SplashSummary;
+} satisfies PageSummary;
 
-const LANE = { icon: '🎬', name: 'Media' };
+const CATEGORY = { icon: '🎬', name: 'Media' };
 
 function face(over: Partial<Card> = {}, compact = false) {
   const card = { ...placeCard(SUMMARY, 'Mina won by two', 'UTC'), ...over };
   return render(
     <PeopleProvider me="u-me" people={{ 'u-me': { name: 'Yoonji', photo: null } }}>
-      <CardFace card={card} lane={LANE} initials="YL" edge="full" compact={compact} />
+      <CardFace card={card} category={CATEGORY} initials="YL" edge="full" compact={compact} />
     </PeopleProvider>,
   );
 }
@@ -116,7 +116,7 @@ describe('a card face is the page’s skeleton (H80, tenth pass)', () => {
   it('on the phone’s top card, my page with others’ notes: the meta row, no chip', () => {
     const { container } = face(
       {
-        ripples: [
+        notes: [
           { id: 'a', note: 'mine', createdAt: '2026-10-26T18:00:00Z' },
           {
             id: 'b',
@@ -136,7 +136,7 @@ describe('a card face is the page’s skeleton (H80, tenth pass)', () => {
 
   it('writes a range as the page does', () => {
     const { container } = face({
-      splash: { ...SUMMARY, range: { start: '2026-11-14', end: '2026-11-16' } },
+      page: { ...SUMMARY, range: { start: '2026-11-14', end: '2026-11-16' } },
     });
     expect(container.querySelector('[data-card-date]')!.textContent).toBe('Nov 14 – Nov 16');
   });
@@ -148,9 +148,9 @@ describe('a card face is the page’s skeleton (H80, tenth pass)', () => {
   });
 
   it('names one diary by its monogram and name, in the page’s outline chip', () => {
-    const { container } = face({ sharedPools: [{ name: 'Our Pool', photo: null }] });
+    const { container } = face({ sharedGroups: [{ name: 'Our Group', photo: null }] });
     const chip = container.querySelector('[data-card-date-row] [data-card-diary-chip]')!;
-    expect(chip.querySelector('.truncate')!.textContent).toBe('Our Pool');
+    expect(chip.querySelector('.truncate')!.textContent).toBe('Our Group');
     expect(chip.querySelector('[data-monogram]')).not.toBeNull();
     // Plain words on the card, not a chip: no outline, no fill.
     expect(chip.className).not.toMatch(/\bborder\b|rounded-full/);
@@ -159,8 +159,8 @@ describe('a card face is the page’s skeleton (H80, tenth pass)', () => {
 
   it('says N diaries from two', () => {
     const { container } = face({
-      sharedPools: [
-        { name: 'Our Pool', photo: null },
+      sharedGroups: [
+        { name: 'Our Group', photo: null },
         { name: 'Crew', photo: null },
         { name: 'Family', photo: null },
       ],
@@ -168,21 +168,21 @@ describe('a card face is the page’s skeleton (H80, tenth pass)', () => {
     expect(container.querySelector('[data-card-diary-chip]')!.textContent).toBe('3 groups');
   });
 
-  it('has no "Pool · lane" line and no lone avatar: the chip and the meta row carry them', () => {
+  it('has no "Group · category" line and no lone avatar: the chip and the meta row carry them', () => {
     const { container } = face({
-      sharedPools: [{ name: 'Our Pool', photo: null }],
-      origins: ['Our Pool · ☀ Day'],
+      sharedGroups: [{ name: 'Our Group', photo: null }],
+      origins: ['Our Group · ☀ Day'],
     });
     expect(container.querySelector('[data-origin-tags], [data-origin-tag]')).toBeNull();
-    expect(container.textContent).not.toContain('Our Pool · ☀ Day');
+    expect(container.textContent).not.toContain('Our Group · ☀ Day');
     // One person's notes: plain, the face once on the meta row.
-    expect(container.querySelector('[data-ripple-thread]')!.hasAttribute('data-plain')).toBe(true);
+    expect(container.querySelector('[data-note-thread]')!.hasAttribute('data-plain')).toBe(true);
     expect(container.querySelectorAll('[data-thread-avatar]')).toHaveLength(0);
   });
 
   it('keeps each note’s avatar once someone else has written on it', () => {
     const { container } = face({
-      ripples: [
+      notes: [
         { id: 'a', note: 'mine', createdAt: '2026-10-26T18:00:00Z' },
         {
           id: 'b',
@@ -193,19 +193,21 @@ describe('a card face is the page’s skeleton (H80, tenth pass)', () => {
         },
       ],
     });
-    expect(container.querySelector('[data-ripple-thread]')!.hasAttribute('data-plain')).toBe(false);
+    expect(container.querySelector('[data-note-thread]')!.hasAttribute('data-plain')).toBe(false);
     expect(container.querySelectorAll('[data-thread-avatar]')).toHaveLength(2);
   });
 
   it('still says a page is no longer shared, where the place line used to', () => {
-    const { container } = face({ pools: ['Our Pool'], origins: ['No longer shared'] });
+    const { container } = face({ groups: ['Our Group'], origins: ['No longer shared'] });
     expect(container.querySelector('[data-card-gone]')!.textContent).toBe('No longer shared');
   });
 
   it('leaves the stair’s title strips as they were', () => {
     const card = placeCard(SUMMARY, 'words', 'UTC');
     for (const edge of ['top', 'bottom'] as const) {
-      const { container } = render(<CardFace card={card} lane={LANE} initials="YL" edge={edge} />);
+      const { container } = render(
+        <CardFace card={card} category={CATEGORY} initials="YL" edge={edge} />,
+      );
       expect(container.querySelector('[data-card-title]')).not.toBeNull();
       expect(container.querySelector('[data-card-date-row], [data-card-meta-row]')).toBeNull();
       cleanup();

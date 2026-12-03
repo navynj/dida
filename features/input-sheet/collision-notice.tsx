@@ -1,6 +1,6 @@
 'use client';
 
-// DORMANT (H20b): no surface reaches this since the Splash pivot. Kept, with
+// DORMANT (H20b): no surface reaches this since the Page pivot. Kept, with
 // its tests, for P3's Swim. Do not wire it back in; do not delete it.
 
 import type { CommitResult } from './commit';
@@ -22,7 +22,7 @@ export function CollisionNotice({
 }) {
   if (result.reason !== 'collision') {
     return (
-      <p role="alert" className="text-pool-500 text-sm">
+      <p role="alert" className="text-sm text-gray-500">
         {result.message}
       </p>
     );
@@ -31,7 +31,7 @@ export function CollisionNotice({
   const name = result.withNote ?? 'another record';
 
   return (
-    <div role="alert" className="bg-pool-100 flex flex-col gap-2 rounded-lg px-3 py-2 text-sm">
+    <div role="alert" className="flex flex-col gap-2 rounded-lg bg-gray-100 px-3 py-2 text-sm">
       <p className="text-ink">
         That time already belongs to <span className="font-medium">{name}</span>.
       </p>
@@ -45,7 +45,7 @@ export function CollisionNotice({
           Add it into that session instead
         </button>
       ) : (
-        <p className="text-pool-500">Pick another time, or give this one the whole day.</p>
+        <p className="text-gray-500">Pick another time, or give this one the whole day.</p>
       )}
     </div>
   );

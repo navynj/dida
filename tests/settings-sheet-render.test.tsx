@@ -23,7 +23,7 @@ window.matchMedia ??= ((query: string) => ({
 })) as typeof window.matchMedia;
 afterEach(cleanup);
 
-/** Log out sits where a pool's settings has it, on Home's too (2026-10-29). */
+/** Log out sits where a group's settings has it, on Home's too (2026-10-29). */
 describe('the heading of Home’s settings', () => {
   it('ends in the same small Log out', () => {
     window.history.replaceState(null, '', '/?settings=home');
@@ -31,7 +31,7 @@ describe('the heading of Home’s settings', () => {
       <InputSheetProvider>
         <SettingsSheet
           title="Settings"
-          tabs={[{ key: 'home', label: 'Home', render: () => <p>lanes</p> }]}
+          tabs={[{ key: 'home', label: 'Home', render: () => <p>categories</p> }]}
         />
       </InputSheetProvider>,
     );

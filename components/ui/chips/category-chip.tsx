@@ -7,7 +7,7 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
  * selection, blue means action (H20f), so the one blue thing in the sheet is
  * the Drop that commits. Unselected is a quiet surface with muted text, so
  * the row reads on a white page as well as on the old sheet's grey band.
- * `onInk` is the same chip set inside an ink-filled one — a pool turned on
+ * `onInk` is the same chip set inside an ink-filled one — a group turned on
  * in Share to (H75) — a lighter wash of white so it stays legible there.
  */
 export function CategoryChip({
@@ -42,7 +42,7 @@ export function CategoryChip({
           ? 'bg-white/15 text-white hover:bg-white/25'
           : selected
             ? 'bg-(--accent-fill) text-(--accent-contrast)'
-            : 'bg-pool-100 hover:text-ink text-(--text-inactive)'
+            : 'hover:text-ink bg-gray-100 text-(--text-inactive)'
       } ${className}`}
     >
       {icon ? <span aria-hidden>{icon}</span> : null}
@@ -53,16 +53,16 @@ export function CategoryChip({
 }
 
 /**
- * The outline chip's look, one string: a lane's chip and a record's
+ * The outline chip's look, one string: a category's chip and a record's
  * *Shared* chip on its page read as one vocabulary.
  */
 export const OUTLINE_CHIP_CLASS =
-  'border-pool-100 text-pool-500 inline-flex h-5 shrink-0 items-center gap-1 rounded-full border bg-white px-2 text-[10px]';
+  'border-gray-100 text-gray-500 inline-flex h-5 shrink-0 items-center gap-1 rounded-full border bg-white px-2 text-[10px]';
 
 /**
- * A lane named on a splash: outline only, never a fill (SPEC 5). The same
+ * A category named on a page: outline only, never a fill (SPEC 5). The same
  * shape at a smaller size, so a board's chips and the sheet's read as one
- * vocabulary. A board with several lanes shows one chip and a `+N` at its
+ * vocabulary. A board with several categories shows one chip and a `+N` at its
  * right end, rather than a row of chips.
  */
 export function OutlineChip({
@@ -73,18 +73,18 @@ export function OutlineChip({
 }: {
   icon: string | null;
   name: string;
-  /** How many further lanes the chip stands for. */
+  /** How many further categories the chip stands for. */
   more?: number;
   className?: string;
 }): ReactNode {
-  // A record with no category (one written in a pool) draws no chip at all.
+  // A record with no category (one written in a group) draws no chip at all.
   if (!name.trim() && !icon) return null;
   return (
     <span className={`${OUTLINE_CHIP_CLASS} ${className}`}>
       {icon ? <span aria-hidden>{icon}</span> : null}
       {name}
       {more > 0 ? (
-        <span data-more-lanes className="text-ink pl-0.5">
+        <span data-more-categories className="text-ink pl-0.5">
           +{more}
         </span>
       ) : null}

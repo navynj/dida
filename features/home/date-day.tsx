@@ -10,7 +10,7 @@ export const DAY_RAIL_PX = 56;
 export const DAY_LIST_TEMPLATE = `${DAY_RAIL_PX}px minmax(0, 1fr)`;
 
 /**
- * A day in a day list (review) — the List view and a lane's page alike:
+ * A day in a day list (review) — the List view and a category's page alike:
  * a date divider, then the day's rows. The divider is the day's number and
  * weekday as one unit at the left, then a thin white line at 20% across the
  * rest; the month, when it changes, is a line of its own above it. No

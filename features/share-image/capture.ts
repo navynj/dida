@@ -20,7 +20,7 @@ export async function loadExportPhotos(cards: Card[]): Promise<SignedMedia> {
   const wanted = cards.flatMap((card) =>
     boardPhotos(card.photos, card.layout)
       .slice(0, PHOTOS_SHOWN)
-      .map(({ rippleId, path }) => ({ rippleId, path })),
+      .map(({ noteId, path }) => ({ noteId, path })),
   );
   if (wanted.length === 0) return {};
   const signed = await signExportMedia(wanted);

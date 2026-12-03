@@ -2,14 +2,14 @@
 
 import { useEffect, useState } from 'react';
 
-import { Switch } from '@/features/pool/switch';
+import { Switch } from '@/features/group/switch';
 import type { NotificationSettings as Settings } from '@/lib/queries/notifications';
 
 import { loadNotificationSettings, setNotificationSettings } from './actions';
 
 /**
- * The two that hold across every pool (H32), in the bell's Notification
- * settings (0059): Pause all notifications, which overrides every pool;
+ * The two that hold across every group (H32), in the bell's Notification
+ * settings (0059): Pause all notifications, which overrides every group;
  * Show titles in notifications, off, so the lock screen says only who and
  * where. Each switch shows at once and saves behind it; a refusal puts it
  * back and says why.
@@ -44,7 +44,7 @@ export function GlobalNotificationSwitches() {
       <label className="flex items-center justify-between gap-4">
         <span className="flex flex-col gap-0.5">
           <span className="text-ink text-sm font-medium">Pause all notifications</span>
-          <span className="text-pool-500 text-xs">Nothing arrives from any group while on.</span>
+          <span className="text-xs text-gray-500">Nothing arrives from any group while on.</span>
         </span>
         <Switch
           on={settings?.paused ?? false}
@@ -56,7 +56,7 @@ export function GlobalNotificationSwitches() {
       <label className="flex items-center justify-between gap-4">
         <span className="flex flex-col gap-0.5">
           <span className="text-ink text-sm font-medium">Show titles in notifications</span>
-          <span className="text-pool-500 text-xs">
+          <span className="text-xs text-gray-500">
             Off, your lock screen says only who and where.
           </span>
         </span>
@@ -68,7 +68,7 @@ export function GlobalNotificationSwitches() {
         />
       </label>
       {message ? (
-        <p role="alert" className="text-pool-500 text-xs">
+        <p role="alert" className="text-xs text-gray-500">
           {message}
         </p>
       ) : null}

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { PoolSheet, SheetTitle } from '@/features/pool/sheet';
+import { GroupSheet, SheetTitle } from '@/features/group/sheet';
 import { pushState } from '@/features/notifications/push-client';
 
 import { canPromptInstall, dismissInstall, onOfferInstall } from './install-state';
@@ -33,7 +33,7 @@ export function InstallOffer() {
     setOpen(false);
   };
   return (
-    <PoolSheet label="Get notified" onClose={close}>
+    <GroupSheet label="Get notified" onClose={close}>
       <SheetTitle>Hear when you’re invited</SheetTitle>
       <p className="text-ink mb-5 text-sm">
         Dida can tell you when someone in your groups invites you to add your side, or replies to
@@ -44,10 +44,10 @@ export function InstallOffer() {
         type="button"
         data-install-not-now
         onClick={close}
-        className="text-pool-500 mt-4 self-center text-sm"
+        className="mt-4 self-center text-sm text-gray-500"
       >
         Not now
       </button>
-    </PoolSheet>
+    </GroupSheet>
   );
 }

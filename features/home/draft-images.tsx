@@ -30,7 +30,7 @@ export function DraftImages({
             aria-label={busy ? (progress ?? 'Adding image') : 'Add image'}
             onClick={() => input.current?.click()}
             disabled={busy}
-            className={`${TILE} bg-pool-100 text-pool-500 flex flex-col items-center justify-center gap-0.5 disabled:opacity-60`}
+            className={`${TILE} flex flex-col items-center justify-center gap-0.5 bg-gray-100 text-gray-500 disabled:opacity-60`}
           >
             <ImagePlus aria-hidden size={20} strokeWidth={1.75} />
             {busy ? (
@@ -49,12 +49,12 @@ export function DraftImages({
           />
         </li>
         {paths.map((path) => (
-          <li key={path} className={`${TILE} bg-pool-100`}>
+          <li key={path} className={`${TILE} bg-gray-100`}>
             {previews[path] ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={previews[path]} alt="" className="h-full w-full object-cover" />
             ) : (
-              <span className="text-pool-500 block truncate px-1 pt-5 text-center text-[10px]">
+              <span className="block truncate px-1 pt-5 text-center text-[10px] text-gray-500">
                 {path.split('/').pop()}
               </span>
             )}

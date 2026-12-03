@@ -2,15 +2,15 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import { EmojiInput } from '@/features/lanes/emoji-input';
-import { fallbackLane } from '@/features/pool/audience';
-import { shareLane, shareOff, shareOn } from '@/features/pool/share-draft';
-import { ComposeTop } from '@/features/splash-sheet/compose-top';
-import type { DropHandoff, SheetContext } from '@/features/splash-sheet/splash-composer';
-import { useComposer, type ComposerSnapshot } from '@/features/splash-sheet/use-composer';
+import { EmojiInput } from '@/features/categories/emoji-input';
+import { fallbackCategory } from '@/features/group/audience';
+import { shareCategory, shareOff, shareOn } from '@/features/group/share-draft';
+import { ComposeTop } from '@/features/page-sheet/compose-top';
+import type { DropHandoff, SheetContext } from '@/features/page-sheet/page-composer';
+import { useComposer, type ComposerSnapshot } from '@/features/page-sheet/use-composer';
 import type { IsoDate } from '@/lib/time';
 
-import { DETAIL_TITLE_CLASS } from '@/features/splash/splash-header';
+import { DETAIL_TITLE_CLASS } from '@/features/page/page-header';
 
 import { DraftImages } from './draft-images';
 import { DraftCategoryRow } from './draft-category-row';
@@ -19,7 +19,7 @@ import { DraftShare } from './draft-share';
 import type { StackDraft } from './stack-draft';
 
 /** What the draft card is told of the page being written: wherever it is drawn, the stack or the sheet. */
-export type ComposeDraft = Pick<StackDraft, 'id' | 'pool' | 'snapshot' | 'error' | 'day'>;
+export type ComposeDraft = Pick<StackDraft, 'id' | 'group' | 'snapshot' | 'error' | 'day'>;
 
 /**
  * How long the date chip rests before the draft is seated again (H80): a
@@ -75,7 +75,7 @@ export function DraftCard({
 }) {
   const composer = useComposer({
     context,
-    pool: draft.pool,
+    group: draft.group,
     initial: draft.snapshot,
     day: draft.day ?? null,
   });
@@ -83,8 +83,8 @@ export function DraftCard({
   const [confirming, setConfirming] = useState(false);
   const titleField = useRef<HTMLTextAreaElement>(null);
   const bodyField = useRef<HTMLTextAreaElement>(null);
-  const { categories, pool } = c;
-  const pools = context.pools;
+  const { categories, group } = c;
+  const groups = context.groups;
 
   // Seated again once the date rests: the chip's day, its end, else today.
   const start = composer.annotation?.date ?? context.today;
@@ -159,9 +159,9 @@ export function DraftCard({
           onChange={c.setIcon}
           label="Icon"
           placeholder={
-            (pool
-              ? pool.lanes.find((l) => l.id === c.pick?.poolLaneId)?.icon
-              : categories.find((cat) => cat.id === c.laneId)?.icon) ?? '🙂'
+            (group
+              ? group.categories.find((l) => l.id === c.pick?.groupCategoryId)?.icon
+              : categories.find((cat) => cat.id === c.categoryId)?.icon) ?? '🙂'
           }
           className="w-10 shrink-0 bg-transparent text-center text-3xl/none"
         />
@@ -182,9 +182,9 @@ export function DraftCard({
           className={`writing-field ${DETAIL_TITLE_CLASS} text-main-900 placeholder:text-main-900 min-w-0 flex-1 resize-none overflow-hidden leading-tight outline-none placeholder:opacity-30`}
         />
       </div>
-      <DraftCategoryRow composer={c} pools={pools} />
+      <DraftCategoryRow composer={c} groups={groups} />
       {draft.error ? (
-        <p role="alert" data-draft-error className="text-pool-500 shrink-0 px-5 pt-1 text-sm">
+        <p role="alert" data-draft-error className="shrink-0 px-5 pt-1 text-sm text-gray-500">
           {draft.error}
         </p>
       ) : null}
@@ -198,7 +198,7 @@ export function DraftCard({
           placeholder="Describe this page"
           aria-label="Description"
           data-compose-description-field
-          className="writing-field text-ink placeholder:text-ink border-pool-200 mx-5 mt-2 shrink-0 resize-none border-b pb-3 text-sm/relaxed outline-none placeholder:opacity-30"
+          className="writing-field text-ink placeholder:text-ink mx-5 mt-2 shrink-0 resize-none border-b border-gray-200 pb-3 text-sm/relaxed outline-none placeholder:opacity-30"
         />
       ) : null}
       {/* The body fills what is left and scrolls inside it. Backspace at its
@@ -235,23 +235,25 @@ export function DraftCard({
       >
         <DraftImages paths={c.mediaPaths} media={c.media} />
         {/* Where it is shared, said while it is written (H75): only from Home. */}
-        {pool ? null : (
+        {group ? null : (
           <DraftShare
-            pools={pools}
+            groups={groups}
             shared={c.audience}
-            startLane={(poolId) =>
-              fallbackLane(
-                categories.find((cat) => cat.id === c.laneId)?.name ?? null,
-                pools.find((p) => p.id === poolId)?.lanes ?? [],
+            startCategory={(groupId) =>
+              fallbackCategory(
+                categories.find((cat) => cat.id === c.categoryId)?.name ?? null,
+                groups.find((p) => p.id === groupId)?.categories ?? [],
               )
             }
-            onTurn={(poolId, poolLaneId) =>
+            onTurn={(groupId, groupCategoryId) =>
               c.setShare((was) =>
-                poolLaneId ? shareOn(was, poolId, poolLaneId) : shareOff(was, poolId),
+                groupCategoryId ? shareOn(was, groupId, groupCategoryId) : shareOff(was, groupId),
               )
             }
             // Picked by hand: manual for this draft only, never remembered (H75).
-            onPick={(poolId, poolLaneId) => c.setShare((was) => shareLane(was, poolId, poolLaneId))}
+            onPick={(groupId, groupCategoryId) =>
+              c.setShare((was) => shareCategory(was, groupId, groupCategoryId))
+            }
           />
         )}
         <div className="flex items-center gap-3 pt-1">
@@ -259,7 +261,7 @@ export function DraftCard({
             type="button"
             data-draft-cancel
             onClick={cancel}
-            className="text-pool-500 -ml-2 rounded-full px-2 py-1.5 text-sm font-medium"
+            className="-ml-2 rounded-full px-2 py-1.5 text-sm font-medium text-gray-500"
           >
             Cancel
           </button>
@@ -290,7 +292,7 @@ export function DraftCard({
               data-draft-keep
               autoFocus
               onClick={() => setConfirming(false)}
-              className="border-pool-200 text-ink rounded-full border px-4 py-2 text-sm font-medium"
+              className="text-ink rounded-full border border-gray-200 px-4 py-2 text-sm font-medium"
             >
               Keep writing
             </button>

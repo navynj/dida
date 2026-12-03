@@ -1,12 +1,12 @@
 'use client';
 
-// DORMANT (H20b): no surface reaches this since the Splash pivot. Kept, with
+// DORMANT (H20b): no surface reaches this since the Page pivot. Kept, with
 // its tests, for P3's Swim. Do not wire it back in; do not delete it.
 
 import Link from 'next/link';
 
 import { WaveBundle } from '@/components/ui/waves';
-import type { RippleWithSplash } from '@/lib/queries/ripples';
+import type { NoteWithPage } from '@/lib/queries/notes';
 
 import { ROW_GRID } from './row-grid';
 import { StopControl } from './stop-control';
@@ -24,13 +24,13 @@ import { StopControl } from './stop-control';
  * the padding, the badge size and the band's bleed are guesses to adjust.
  */
 export function NowBand({
-  ripple,
+  note,
   clock,
   elapsedMinutes,
   startedAt,
   openBreakId,
 }: {
-  ripple: RippleWithSplash;
+  note: NoteWithPage;
   clock: string;
   elapsedMinutes: number;
   startedAt: string;
@@ -58,7 +58,7 @@ export function NowBand({
         </span>
 
         <p className="text-sm text-white">
-          {ripple.body}
+          {note.body}
           {openBreakId ? <span className="block text-xs text-white/70">On a break</span> : null}
         </p>
       </Link>
@@ -68,7 +68,7 @@ export function NowBand({
         <span aria-hidden />
         <span>
           <StopControl
-            rippleId={ripple.id}
+            noteId={note.id}
             since={startedAt}
             initialMinutes={elapsedMinutes}
             tone="on-live"

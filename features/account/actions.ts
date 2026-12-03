@@ -7,15 +7,15 @@ import { AVATAR_BUCKET, avatarPath } from '@/lib/avatar-bucket';
 import type { Database } from '@/lib/database.types';
 import { supabaseServiceRoleKey, supabaseUrl } from '@/lib/env';
 import { MEDIA_BUCKET } from '@/lib/media-bucket';
-import { POOL_PHOTO_BUCKET } from '@/lib/pool-photo-bucket';
+import { GROUP_PHOTO_BUCKET } from '@/lib/group-photo-bucket';
 import { signedInRecently } from '@/lib/recent-sign-in';
 import { reportFailure } from '@/lib/report-failure';
 import { listAll, storage } from '@/lib/storage';
 import { createClient } from '@/lib/supabase/server';
 
-/** Each pool I own, and who it goes to; no heir means it is deleted with me. */
-export type OwnedPool = {
-  poolId: string;
+/** Each group I own, and who it goes to; no heir means it is deleted with me. */
+export type OwnedGroup = {
+  groupId: string;
   name: string;
   heirId: string | null;
   heirName: string | null;
@@ -25,12 +25,12 @@ export type DeletionPreview = {
   /** Signed in within ten minutes: the confirm may go ahead (H53). */
   recent: boolean;
   records: number;
-  ripples: number;
+  notes: number;
   replies: number;
   reactions: number;
   photos: number;
-  lanes: number;
-  pools: OwnedPool[];
+  categories: number;
+  groups: OwnedGroup[];
 };
 
 const Preview = z.object({
@@ -68,16 +68,16 @@ export async function previewAccountDeletion(): Promise<
     preview: {
       recent: signedInRecently(claims?.claims),
       records: p.records,
-      ripples: p.notes,
+      notes: p.notes,
       replies: p.replies,
       reactions: p.reactions,
       photos: p.photos,
-      lanes: p.categories,
-      pools: p.groups.map((pool) => ({
-        poolId: pool.group_id,
-        name: pool.name,
-        heirId: pool.heir_id,
-        heirName: pool.heir_name,
+      categories: p.categories,
+      groups: p.groups.map((group) => ({
+        groupId: group.group_id,
+        name: group.name,
+        heirId: group.heir_id,
+        heirName: group.heir_name,
       })),
     },
   };
@@ -86,7 +86,7 @@ export async function previewAccountDeletion(): Promise<
 const Deleted = z.object({
   deleted: z.boolean(),
   counts: z.record(z.string(), z.number()),
-  pool_photos: z.array(z.string()),
+  group_photos: z.array(z.string()),
 });
 
 function serviceClient() {
@@ -97,7 +97,7 @@ function serviceClient() {
 
 /**
  * Deletes my account (H53): the rows in one transaction (delete_my_account,
- * 0065), then my photos, my profile photo and the photos of pools deleted
+ * 0065), then my photos, my profile photo and the photos of groups deleted
  * with me, then the auth user, with the service role. Only after a sign-in
  * within ten minutes and the word typed, both checked here, never trusted
  * from the browser. Each step can run again: a retry after a failure
@@ -137,8 +137,8 @@ export async function deleteMyAccount(
       mine.map((object) => object.path),
     );
     await backend.remove(AVATAR_BUCKET, [avatarPath(uid)]);
-    if (done.data.pool_photos.length > 0) {
-      await backend.remove(POOL_PHOTO_BUCKET, done.data.pool_photos);
+    if (done.data.group_photos.length > 0) {
+      await backend.remove(GROUP_PHOTO_BUCKET, done.data.group_photos);
     }
     const gone = await serviceClient().auth.admin.deleteUser(uid);
     if (gone.error) throw gone.error;

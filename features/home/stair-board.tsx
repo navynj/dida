@@ -31,7 +31,7 @@ import {
   upWords,
 } from './back-title';
 import { CardMenu } from './card-menu';
-import { laneOfCard, type Card, type CardLane } from './grid';
+import { categoryOfCard, type Card, type CardCategory } from './grid';
 import { FLIP_SPRING, type Flip } from './use-flip';
 import { DEFAULT_THEME, themeHex } from '@/lib/theme';
 
@@ -57,7 +57,7 @@ export const COLLAPSED_PX = 44;
 /** Low (the Board view on a phone): a shorter top card and one step, so the board above gets the height (review). */
 export const LOW_CARD_PX = 128;
 const LOW_DOWN = 1;
-/** The low board's box on a phone, which Home and a pool open on. */
+/** The low board's box on a phone, which Home and a group open on. */
 export const LOW_STACK_PX = LOW_CARD_PX + LOW_DOWN * STEP_PX;
 /** The board's box on a phone: the top card and the lower stair; the upper stair rises above it, into the water. */
 export const STACK_PX = CARD_PX + DOWN * STEP_PX;
@@ -246,7 +246,7 @@ export function seat(
  * before by a step, smaller and a shade darker, three at most; the one card
  * read last steps up above it by a shorter step — a bookmark — free to sit
  * over the grid's bottom edge; earlier read cards are reached through their
- * marks. A peeking card shows its lane emoji and title on its visible edge,
+ * marks. A peeking card shows its category emoji and title on its visible edge,
  * one line; the top card shows everything.
  *
  * Flip forward: the top card slides up one step into the upper stair, the
@@ -261,7 +261,7 @@ export function seat(
  * **Sideways on a wide screen** (review): the read card to the left of the
  * top card, toward the water, the unread fanning to the right — as many as
  * fit without crossing the right edge. A peeking card is a book spine, 44px
- * wide: the lane emoji at the top, the title written downward. Click brings
+ * wide: the category emoji at the top, the title written downward. Click brings
  * it to the top with the same motion; the arrow keys flip back and forward
  * when the stack has focus; drag the top card left to flip forward, right
  * to flip back.
@@ -287,7 +287,7 @@ export function StairBoard({
   pinnedIds: ReadonlySet<string>;
   onPin: (card: Card, pinned: boolean) => void;
   onDelete: (card: Card) => void;
-  /** Where the top card opens; Home's way back by default, a lane page's on a lane page. */
+  /** Where the top card opens; Home's way back by default, a category page's on a category page. */
   hrefFor?: (id: string) => string;
   /** On a phone: a shorter card and one step, giving the room above to the Board view. */
   low?: boolean;
@@ -304,7 +304,7 @@ export function StairBoard({
   draft?: { id: string; face: ReactNode } | null;
 }) {
   const { ids, n, next, bringForward } = flip;
-  const byId = new Map(cards.map((card) => [card.splash.id, card]));
+  const byId = new Map(cards.map((card) => [card.page.id, card]));
   const wide = useWide();
   const horizontal = wide && SIDEWAYS;
   const reducedMotion = usePrefersReducedMotion();
@@ -479,18 +479,18 @@ export function StairBoard({
 
   const top = flip.heading ? byId.get(flip.heading) : undefined;
   if (collapsed && !wide && top && !writing) {
-    const lane = laneOfCard(top, categories);
+    const category = categoryOfCard(top, categories);
     return (
       <div ref={box} data-diving-board data-board="stair" className="relative z-10 shrink-0 px-4">
         <div
-          data-stack-collapsed={top.splash.id}
+          data-stack-collapsed={top.page.id}
           // A white card on the ground stays white with ink (0032).
           className="surface surface-edge text-ink flex items-center gap-2 overflow-hidden rounded-[22px] bg-white px-4 text-sm font-semibold"
           style={{ height: COLLAPSED_PX }}
         >
-          {lane?.icon ? <span aria-hidden>{lane.icon}</span> : null}
+          {category?.icon ? <span aria-hidden>{category.icon}</span> : null}
           <span className="min-w-0 truncate">
-            {top.splash.title.trim() || top.splash.ghostTitle || 'Untitled'}
+            {top.page.title.trim() || top.page.ghostTitle || 'Untitled'}
           </span>
         </div>
       </div>
@@ -519,27 +519,27 @@ export function StairBoard({
             const card = byId.get(ids[i]);
             return card ? (
               <Step
-                key={card.splash.id}
+                key={card.page.id}
                 card={card}
                 index={i}
                 flip={flip}
                 stair={stair}
                 cardWidth={cardWidth}
                 cardLeft={cardLeft}
-                lane={laneOfCard(card, categories)}
+                category={categoryOfCard(card, categories)}
                 initials={initials}
                 onPanStart={onPanStart}
                 onPan={onPan}
                 onPanEnd={onPanEnd}
                 guard={guard}
-                pinned={pinnedIds.has(card.splash.id)}
+                pinned={pinnedIds.has(card.page.id)}
                 onPin={(pinned) => onPin(card, pinned)}
                 onDelete={() => onDelete(card)}
-                href={hrefFor?.(card.splash.id)}
+                href={hrefFor?.(card.page.id)}
                 writing={writing}
-                draftFace={card.splash.id === draft?.id ? draft.face : null}
+                draftFace={card.page.id === draft?.id ? draft.face : null}
                 q={q}
-                reseatFrom={fromOf(card.splash.id)}
+                reseatFrom={fromOf(card.page.id)}
               />
             ) : null;
           })}
@@ -557,7 +557,7 @@ function Step({
   stair,
   cardWidth,
   cardLeft,
-  lane,
+  category,
   initials,
   onPanStart,
   onPan,
@@ -578,7 +578,7 @@ function Step({
   stair: Stair;
   cardWidth: MotionValue<number>;
   cardLeft: MotionValue<number>;
-  lane: CardLane | null;
+  category: CardCategory | null;
   initials: string;
   onPanStart: () => void;
   onPan: (event: PointerEvent, info: PanInfo) => void;
@@ -680,7 +680,7 @@ function Step({
   const side = touchesTop ? (from < 0 || to < 0 ? 'up' : 'down') : from < 0 ? 'up' : 'down';
   const edgeSide = moving ? side : stairSide === 'up' ? 'up' : 'down';
   const frosted = frostFill && stairSide === 'up';
-  const title = card.splash.title.trim() || card.splash.ghostTitle || 'Untitled';
+  const title = card.page.title.trim() || card.page.ghostTitle || 'Untitled';
   // A phone's top card reads the title and the post's first lines (H42f).
   const wide = useWide();
   const edge = horizontal
@@ -693,7 +693,7 @@ function Step({
 
   return (
     <motion.div
-      data-stack-card={card.splash.id}
+      data-stack-card={card.page.id}
       data-slot={from}
       data-stair={stairSide}
       data-step={Math.abs(to)}
@@ -744,7 +744,7 @@ function Step({
             ) : (
               <CardFace
                 card={card}
-                lane={lane}
+                category={category}
                 initials={initials}
                 edge="full"
                 href={href}
@@ -769,7 +769,7 @@ function Step({
             {stairSide !== 'top' && !writing ? (
               <button
                 type="button"
-                data-step-card={card.splash.id}
+                data-step-card={card.page.id}
                 aria-label={`Bring ${title} to the top`}
                 // On a phone the lower bands are too thin to aim at (review):
                 // a tap anywhere in the lower stair brings up the next card.
@@ -778,8 +778,8 @@ function Step({
                   bringForward(
                     !horizontal && stairSide === 'down'
                       ? (flip.ids[Math.max(0, flip.ids.indexOf(flip.heading ?? '')) + 1] ??
-                          card.splash.id)
-                      : card.splash.id,
+                          card.page.id)
+                      : card.page.id,
                   )
                 }
                 className={`absolute z-10 cursor-pointer ${
@@ -792,7 +792,7 @@ function Step({
             ) : null}
             <CardFace
               card={card}
-              lane={lane}
+              category={category}
               initials={initials}
               edge={edge}
               ink={edgeSide === 'up' ? 'white' : 'blue'}

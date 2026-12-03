@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { asAdmin, asUser } from './as-user';
 
 /**
- * Notifications, per pool (0052, H32), through PostgREST with real user
+ * Notifications, per group (0052, H32), through PostgREST with real user
  * tokens. Ana makes Crew (Ben, Cal) and then Club (Ben); Dee is in Club
  * only. The triggers write every notification; these read them back as
  * whoever they are for.
@@ -18,11 +18,11 @@ let ben: string;
 let cal: string;
 let dee: string;
 let crew: string;
-let crewLane: string;
+let crewCategory: string;
 let club: string;
-let clubLane: string;
+let clubCategory: string;
 const people: string[] = [];
-const pools: string[] = [];
+const groups: string[] = [];
 
 async function person(name: string): Promise<string> {
   const admin = asAdmin();
@@ -38,7 +38,7 @@ async function person(name: string): Promise<string> {
   return id;
 }
 
-async function openPool(name: string, members: string[]): Promise<[string, string]> {
+async function openGroup(name: string, members: string[]): Promise<[string, string]> {
   const made = await asUser(ana).rpc('create_group', {
     p_name: name,
     p_kind: null as unknown as 'friends',
@@ -47,7 +47,7 @@ async function openPool(name: string, members: string[]): Promise<[string, strin
   });
   if (made.error) throw made.error;
   const id = made.data!;
-  pools.push(id);
+  groups.push(id);
   const token = (await asUser(ana).rpc('create_invite', { p_group: id })).data![0].token;
   for (const who of members) {
     const joined = await asUser(who).rpc('join_group', {
@@ -57,10 +57,10 @@ async function openPool(name: string, members: string[]): Promise<[string, strin
     });
     if (joined.error) throw joined.error;
   }
-  const poolLane = (
+  const groupCategory = (
     await asUser(ana).from('group_categories').select('id').eq('group_id', id).single()
   ).data!.id;
-  return [id, poolLane];
+  return [id, groupCategory];
 }
 
 type Row = {
@@ -78,34 +78,34 @@ type Row = {
 };
 
 /** What this person has, as they read it. */
-async function inbox(who: string, splash?: string): Promise<Row[]> {
+async function inbox(who: string, page?: string): Promise<Row[]> {
   let query = asUser(who).from('notifications').select('*').order('created_at');
-  if (splash) query = query.eq('page_id', splash);
+  if (page) query = query.eq('page_id', page);
   const { data, error } = await query;
   if (error) throw error;
   return data as Row[];
 }
 
-async function setMine(who: string, pool: string, type: Type, value: string | null) {
+async function setMine(who: string, group: string, type: Type, value: string | null) {
   const client = asUser(who);
   const done =
     value === null
       ? await client
           .from('member_notification_prefs')
           .delete()
-          .match({ group_id: pool, user_id: who, type })
+          .match({ group_id: group, user_id: who, type })
       : await client
           .from('member_notification_prefs')
-          .upsert({ group_id: pool, user_id: who, type, value });
+          .upsert({ group_id: group, user_id: who, type, value });
   if (done.error) throw done.error;
 }
 
-async function setDefault(pool: string, type: Type, value: string | null) {
+async function setDefault(group: string, type: Type, value: string | null) {
   const client = asUser(ana);
   const done =
     value === null
-      ? await client.from('group_notification_defaults').delete().match({ group_id: pool, type })
-      : await client.from('group_notification_defaults').upsert({ group_id: pool, type, value });
+      ? await client.from('group_notification_defaults').delete().match({ group_id: group, type })
+      : await client.from('group_notification_defaults').upsert({ group_id: group, type, value });
   if (done.error) throw done.error;
 }
 
@@ -116,10 +116,10 @@ async function setPaused(who: string, paused: boolean) {
   if (done.error) throw done.error;
 }
 
-async function ripple(who: string, splash: string, pool: string | null = null): Promise<string> {
+async function note(who: string, page: string, group: string | null = null): Promise<string> {
   const made = await asUser(who)
     .from('notes')
-    .insert({ author_id: who, body: 'words', page_id: splash, thread_group_id: pool })
+    .insert({ author_id: who, body: 'words', page_id: page, thread_group_id: group })
     .select('id')
     .single();
   if (made.error) throw made.error;
@@ -132,13 +132,13 @@ async function reply(who: string, rid: string): Promise<string> {
   return made.data!;
 }
 
-async function poolRecord(pool: string, poolLane: string): Promise<string> {
+async function groupRecord(group: string, groupCategory: string): Promise<string> {
   const id = crypto.randomUUID();
   const made = await asUser(ana).rpc('create_own_group_page', {
     p_id: id,
-    p_group: pool,
-    p_group_category: poolLane,
-    p_title: 'A pool record',
+    p_group: group,
+    p_group_category: groupCategory,
+    p_title: 'A group record',
   });
   if (made.error) throw made.error;
   return id;
@@ -149,7 +149,7 @@ async function together(invite_all: boolean, invitees: string[]): Promise<string
   const made = await asUser(ana).rpc('create_together_page', {
     p_id: id,
     p_group: crew,
-    p_group_category: crewLane,
+    p_group_category: crewCategory,
     p_title: 'Tofino',
     p_icon: '',
     p_declared_start: null as unknown as string,
@@ -168,14 +168,14 @@ beforeAll(async () => {
   ben = await person('Ben');
   cal = await person('Cal');
   dee = await person('Dee');
-  [crew, crewLane] = await openPool('Crew', [ben, cal]);
-  [club, clubLane] = await openPool('Club', [ben, dee]);
+  [crew, crewCategory] = await openGroup('Crew', [ben, cal]);
+  [club, clubCategory] = await openGroup('Club', [ben, dee]);
 });
 
 afterAll(async () => {
   const admin = asAdmin();
   await admin.from('notes').delete().in('author_id', people);
-  for (const id of pools) await admin.from('groups').delete().eq('id', id);
+  for (const id of groups) await admin.from('groups').delete().eq('id', id);
   for (const id of people) {
     await admin.from('pages').delete().eq('owner_id', id);
     await admin.auth.admin.deleteUser(id);
@@ -190,25 +190,25 @@ describe('the effective value', () => {
   };
   const APP: Record<Type, string> = { new_post: 'invited', reply: 'on', reaction: 'off' };
 
-  it('is paused ? off : mine ?? the pool default ?? the app default, in every combination', async () => {
+  it('is paused ? off : mine ?? the group default ?? the app default, in every combination', async () => {
     for (const type of Object.keys(VALUES) as Type[]) {
       for (const paused of [false, true]) {
         await setPaused(ben, paused);
         for (const mine of [null, ...VALUES[type]]) {
           await setMine(ben, crew, type, mine);
-          for (const pool of [null, ...VALUES[type]]) {
-            await setDefault(crew, type, pool);
+          for (const group of [null, ...VALUES[type]]) {
+            await setDefault(crew, type, group);
             const { data, error } = await asUser(ben).rpc('my_notification_value', {
               p_group: crew,
               p_type: type,
             });
             expect(error).toBeNull();
-            const expected = paused ? 'off' : (mine ?? pool ?? APP[type]);
-            expect({ type, paused, mine, pool, value: data }).toEqual({
+            const expected = paused ? 'off' : (mine ?? group ?? APP[type]);
+            expect({ type, paused, mine, group, value: data }).toEqual({
               type,
               paused,
               mine,
-              pool,
+              group,
               value: expected,
             });
           }
@@ -220,7 +220,7 @@ describe('the effective value', () => {
     await setPaused(ben, false);
   });
 
-  it('keeps a value I set when the pool default changes later', async () => {
+  it('keeps a value I set when the group default changes later', async () => {
     await setMine(ben, crew, 'reply', 'off');
     await setDefault(crew, 'reply', 'on');
     expect(
@@ -232,7 +232,7 @@ describe('the effective value', () => {
 });
 
 describe('who decides', () => {
-  it('lets only the pool’s creator set its defaults', async () => {
+  it('lets only the group’s creator set its defaults', async () => {
     const theirs = await asUser(ben)
       .from('group_notification_defaults')
       .insert({ group_id: crew, type: 'reply', value: 'off' });
@@ -242,7 +242,7 @@ describe('who decides', () => {
       .insert({ group_id: crew, type: 'reply', value: 'off' });
     expect(outsider.error).not.toBeNull();
     await setDefault(crew, 'reply', 'off');
-    // A member reads them, so the screen can say what "Use pool default" means.
+    // A member reads them, so the screen can say what "Use group default" means.
     const read = await asUser(ben)
       .from('group_notification_defaults')
       .select('value')
@@ -260,7 +260,7 @@ describe('who decides', () => {
     await setDefault(crew, 'reply', null);
   });
 
-  it('lets only the member set their own, and only in a pool they are in', async () => {
+  it('lets only the member set their own, and only in a group they are in', async () => {
     const forBen = await asUser(ana)
       .from('member_notification_prefs')
       .insert({ group_id: crew, user_id: ben, type: 'reply', value: 'off' });
@@ -295,7 +295,7 @@ describe('new posts', () => {
   });
 
   it('notifies All on any record, and Only when invited on none that is not an invite', async () => {
-    const record = await poolRecord(crew, crewLane);
+    const record = await groupRecord(crew, crewCategory);
     expect((await inbox(ben, record)).map((n) => [n.type, n.invited, n.actor_id])).toEqual([
       ['new_post', false, ana],
     ]);
@@ -343,22 +343,22 @@ describe('new posts', () => {
     await setPaused(ben, false);
   });
 
-  it('notifies a Home record shared into the pool', async () => {
+  it('notifies a Home record shared into the group', async () => {
     const id = crypto.randomUUID();
-    const lane = (
+    const category = (
       await asAdmin().from('my_categories').select('id').eq('user_id', ana).limit(1).single()
     ).data!.id;
     expect(
       (
         await asUser(ana)
           .from('pages')
-          .insert({ id, owner_id: ana, title: 'Home', declared_category_id: lane })
+          .insert({ id, owner_id: ana, title: 'Home', declared_category_id: category })
       ).error,
     ).toBeNull();
     expect(await inbox(ben, id)).toEqual([]);
     const placed = await asUser(ana)
       .from('page_placements')
-      .insert({ page_id: id, group_id: crew, group_category_id: crewLane });
+      .insert({ page_id: id, group_id: crew, group_category_id: crewCategory });
     expect(placed.error).toBeNull();
     expect((await inbox(ben, id)).map((n) => [n.type, n.group_id])).toEqual([['new_post', crew]]);
     // Switched off, its unread notification goes with it.
@@ -375,8 +375,8 @@ describe('replies', () => {
   let rid: string;
 
   beforeAll(async () => {
-    record = await poolRecord(crew, crewLane);
-    rid = await ripple(ana, record);
+    record = await groupRecord(crew, crewCategory);
+    rid = await note(ana, record);
   });
 
   it('notifies only the thread’s people, never the one replying', async () => {
@@ -387,13 +387,13 @@ describe('replies', () => {
     expect((await inbox(cal, record)).filter((n) => n.type === 'reply')).toEqual([]);
     expect((await inbox(ben, record)).filter((n) => n.type === 'reply')).toEqual([]);
 
-    // Cal joins the thread: Ana (the ripple's) and Ben (replied before) hear.
+    // Cal joins the thread: Ana (the note's) and Ben (replied before) hear.
     const second = await reply(cal, rid);
     expect((await inbox(ana, record)).filter((n) => n.reply_id === second)).toHaveLength(1);
     expect((await inbox(ben, record)).filter((n) => n.reply_id === second)).toHaveLength(1);
     expect((await inbox(cal, record)).filter((n) => n.type === 'reply')).toEqual([]);
 
-    // Ana replying on her own ripple, in its pool, notifies the others, never herself.
+    // Ana replying on her own note, in its group, notifies the others, never herself.
     const thirdId = crypto.randomUUID();
     const third = await asUser(ana).rpc('add_reply', {
       p_note: rid,
@@ -405,7 +405,7 @@ describe('replies', () => {
     expect((await inbox(ana, record)).filter((n) => n.reply_id === thirdId)).toEqual([]);
     expect((await inbox(ben, record)).filter((n) => n.reply_id === thirdId)).toHaveLength(1);
 
-    // From no pool it is hers alone (H77): it tells no one.
+    // From no group it is hers alone (H77): it tells no one.
     const mine = await reply(ana, rid);
     for (const who of [ana, ben, cal])
       expect((await inbox(who, record)).filter((n) => n.reply_id === mine)).toEqual([]);
@@ -413,8 +413,8 @@ describe('replies', () => {
 
   it('reaches everyone who wrote a side of a joint record', async () => {
     const joint = await together(true, []);
-    const anas = await ripple(ana, joint);
-    await ripple(ben, joint);
+    const anas = await note(ana, joint);
+    await note(ben, joint);
     const said = await reply(cal, anas);
     expect((await inbox(ana, joint)).filter((n) => n.reply_id === said)).toHaveLength(1);
     expect((await inbox(ben, joint)).filter((n) => n.reply_id === said)).toHaveLength(1);
@@ -429,31 +429,31 @@ describe('replies', () => {
     expect((await inbox(ana, record)).filter((n) => n.reply_id === said)).toEqual([]);
   });
 
-  it('picks one pool for a record shared into several: the one the recipient joined first', async () => {
+  it('picks one group for a record shared into several: the one the recipient joined first', async () => {
     const id = crypto.randomUUID();
-    const lane = (
+    const category = (
       await asAdmin().from('my_categories').select('id').eq('user_id', ana).limit(1).single()
     ).data!.id;
     await asUser(ana)
       .from('pages')
-      .insert({ id, owner_id: ana, title: 'Both', declared_category_id: lane });
-    for (const [pool, poolLane] of [
-      [club, clubLane],
-      [crew, crewLane],
+      .insert({ id, owner_id: ana, title: 'Both', declared_category_id: category });
+    for (const [group, groupCategory] of [
+      [club, clubCategory],
+      [crew, crewCategory],
     ]) {
       const placed = await asUser(ana)
         .from('page_placements')
-        .insert({ page_id: id, group_id: pool, group_category_id: poolLane });
+        .insert({ page_id: id, group_id: group, group_category_id: groupCategory });
       expect(placed.error).toBeNull();
     }
-    const mine = await ripple(ana, id);
+    const mine = await note(ana, id);
     const said = await reply(ben, mine);
     // Ana made Crew before Club, so she joined it first.
     expect(
       (await inbox(ana, id)).filter((n) => n.reply_id === said).map((n) => n.group_id),
     ).toEqual([crew]);
 
-    // Only that pool's settings count: off in Crew is off, though Club is on.
+    // Only that group's settings count: off in Crew is off, though Club is on.
     await setMine(ana, crew, 'reply', 'off');
     const again = await reply(ben, mine);
     expect((await inbox(ana, id)).filter((n) => n.reply_id === again)).toEqual([]);
@@ -466,21 +466,21 @@ describe('replies', () => {
     ).toEqual([club]);
   });
 
-  it('uses a member’s ripple’s thread pool', async () => {
+  it('uses a member’s note’s thread group', async () => {
     const id = crypto.randomUUID();
-    const lane = (
+    const category = (
       await asAdmin().from('my_categories').select('id').eq('user_id', ana).limit(1).single()
     ).data!.id;
     await asUser(ana)
       .from('pages')
-      .insert({ id, owner_id: ana, title: 'Threads', declared_category_id: lane });
-    for (const [pool, poolLane] of [
-      [crew, crewLane],
-      [club, clubLane],
+      .insert({ id, owner_id: ana, title: 'Threads', declared_category_id: category });
+    for (const [group, groupCategory] of [
+      [crew, crewCategory],
+      [club, clubCategory],
     ]) {
       await asUser(ana)
         .from('page_placements')
-        .insert({ page_id: id, group_id: pool, group_category_id: poolLane });
+        .insert({ page_id: id, group_id: group, group_category_id: groupCategory });
     }
     await asUser(ana).rpc('set_placement_together', {
       p_page: id,
@@ -488,7 +488,7 @@ describe('replies', () => {
       p_users: [ben],
       p_everyone: false,
     });
-    const bens = await ripple(ben, id, club);
+    const bens = await note(ben, id, club);
     const said = await reply(ana, bens);
     expect(
       (await inbox(ben, id)).filter((n) => n.reply_id === said).map((n) => n.group_id),
@@ -497,10 +497,10 @@ describe('replies', () => {
 });
 
 describe('reactions', () => {
-  it('notifies the ripple’s author once an hour per pool, folding the rest in', async () => {
+  it('notifies the note’s author once an hour per group, folding the rest in', async () => {
     await setMine(ana, crew, 'reaction', 'on');
-    const record = await poolRecord(crew, crewLane);
-    const rid = await ripple(ana, record);
+    const record = await groupRecord(crew, crewCategory);
+    const rid = await note(ana, record);
     for (const [who, emoji] of [
       [ben, '❤️'],
       [ben, '😂'],
@@ -518,14 +518,14 @@ describe('reactions', () => {
     expect(reactions[0].count).toBe(3);
     expect(reactions[0].actor_id).toBe(cal);
 
-    // My own reaction on my ripple is no notification.
+    // My own reaction on my note is no notification.
     await asUser(ana).from('note_reactions').insert({ note_id: rid, user_id: ana, emoji: '👏' });
     expect((await inbox(ana)).filter((n) => n.type === 'reaction')[0].count).toBe(3);
   });
 
   it('stays off by the app default', async () => {
     const joint = await together(true, []);
-    const rid = await ripple(cal, joint);
+    const rid = await note(cal, joint);
     await asUser(ben).from('note_reactions').insert({ note_id: rid, user_id: ben, emoji: '❤️' });
     expect((await inbox(cal)).filter((n) => n.type === 'reaction')).toEqual([]);
   });
@@ -581,7 +581,7 @@ describe('reading', () => {
     ).not.toBeNull();
   });
 
-  it('takes a leaver’s notifications in that pool away', async () => {
+  it('takes a leaver’s notifications in that group away', async () => {
     expect((await inbox(cal)).some((n) => n.group_id === crew)).toBe(true);
     expect(
       (await asUser(cal).rpc('leave_group', { p_group: crew, p_keep: true })).error,

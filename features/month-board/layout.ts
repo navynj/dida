@@ -1,5 +1,5 @@
 import type { Card } from '@/features/home/grid';
-import { monthKey } from '@/features/splash/summary';
+import { monthKey } from '@/features/page/summary';
 import type { IsoDate } from '@/lib/time';
 
 import { videoAspect, type YouTubeVideo } from '@/lib/youtube';
@@ -13,19 +13,19 @@ export { seedOf };
 
 /**
  * The calendar's geometry (Calendar view), in logical pixels, laid out at
- * its room's own width and never scaled or panned (review): seven lanes
+ * its room's own width and never scaled or panned (review): seven categories
  * always fit.
  *
  * Composed and lively, always readable (review, the mockup's Sat 3): every
  * item is one of three recipes —
  * - A, inside icon, shifted label (Hoppers): the icon small before the
- *   words; the label starts 35–45% into its lane and keeps the lane's
- *   width, overhanging into the next — only where that lane is empty at
+ *   words; the label starts 35–45% into its category and keeps the category's
+ *   width, overhanging into the next — only where that category is empty at
  *   its height, else it starts at 15% and ends at the line;
- * - B, outside sticker, flush label (Lynn Canyon): the label the lane
+ * - B, outside sticker, flush label (Lynn Canyon): the label the category
  *   wide from its line, a large sticker centred on its top-left corner;
  * - C, photo (Beef Short Rib), whenever there are photos: a card 55–70% of
- *   the lane, left or right, tucked 10px up into the item above's bottom
+ *   the category, left or right, tucked 10px up into the item above's bottom
  *   padding, the caption centred under it.
  * A or B by the id, never the same twice in a row within a day, and a day
  * of two or more items has a B. Items stack in time order with no gap; the
@@ -63,13 +63,13 @@ export type Recipe = 'A' | 'B' | 'C';
 export type StickerSize = 'small' | 'medium' | 'big';
 /** Where B's sticker sits: on the label's top-left corner (a filled label), or left of its first line. */
 export type StickerAt = 'corner' | 'left';
-/** On a phone a label may run across this many empty lanes to its right (review). */
+/** On a phone a label may run across this many empty categories to its right (review). */
 const PHONE_SPAN_MAX = 2;
-/** A's start, as a share of the lane: overhanging, or its fallback, ending at the line. */
+/** A's start, as a share of the category: overhanging, or its fallback, ending at the line. */
 const A_START_MIN = 0.35;
 const A_START_MAX = 0.45;
 const A_FALLBACK = 0.15;
-/** C's card, as a share of the lane, and how far it tucks up into the item above. */
+/** C's card, as a share of the category, and how far it tucks up into the item above. */
 const C_MIN = 0.55;
 const C_MAX = 0.7;
 export const C_TUCK_PX = 10;
@@ -99,7 +99,7 @@ const SLOT_TILT_MIN = 3;
 const SLOT_TILT_MAX = 6;
 /** The words' width, estimated generously (0.62em a character at 10px). */
 const SLOT_WORDS = { wide: 'Add your side', narrow: 'Add' } as const;
-/** A range band's height, the gap between bands, and the lanes bands pack into. */
+/** A range band's height, the gap between bands, and the categories bands pack into. */
 export const TAPE_PX = 24;
 const TAPE_GAP_PX = 2;
 
@@ -126,10 +126,10 @@ export const LABEL_STYLES = ['white', 'ink', 'outline', 'glass', 'none'] as cons
 /** The sizes that follow the board's width. */
 export type BoardMetrics = {
   width: number;
-  /** How many columns: a week's seven days, or the Lane view's lanes. */
+  /** How many columns: a week's seven days, or the Category view's categories. */
   columns: number;
   column: number;
-  /** A phone's lanes (under 80px): side padding halved, so words keep some room. */
+  /** A phone's categories (under 80px): side padding halved, so words keep some room. */
   narrow: boolean;
   /**
    * A month row's least height: a week with no records keeps its day
@@ -145,7 +145,7 @@ export type BoardMetrics = {
    * A label's padding (review): even — a filled label 6 above and below, 8
    * at each side (6 on a phone); one with no fill — no visible box — 4
    * above and below, so its padding makes no gaps. A sticker from
-   * the next lane overhangs the line by at most the right padding, onto
+   * the next category overhangs the line by at most the right padding, onto
    * padding only.
    */
   pad: {
@@ -192,7 +192,7 @@ export function boardMetrics(width: number, columns: number = COLUMNS): BoardMet
 /** A day of the board: its place, whether it is the month's own (every day of a week is), and how many records it holds. */
 export type BoardCell = {
   day: IsoDate;
-  /** What the cell holds: its day on the Calendar; its day and lane in the Lane view. */
+  /** What the cell holds: its day on the Calendar; its day and category in the Category view. */
   key: string;
   inMonth: boolean;
   col: number;
@@ -222,9 +222,9 @@ export type BoardPiece = {
   muted: boolean;
   /** Its words' type: the board's, or the size a person set (review). */
   type: { size: number; line: number; lines: number };
-  /** The label runs past the lane's right line, into empty bands of the lanes beside it. */
+  /** The label runs past the category's right line, into empty bands of the categories beside it. */
   overhang: boolean;
-  /** How many whole lanes past its own the label reaches (a phone's labels, up to two). */
+  /** How many whole categories past its own the label reaches (a phone's labels, up to two). */
   span: number;
   /** B's sticker: its size, and where it sits. */
   stickerSize: StickerSize | null;
@@ -243,8 +243,8 @@ export type BoardPiece = {
   photoBox: Box | null;
   stickerBox: Box | null;
   /**
-   * An open joint splash's slot (review): a dashed note stuck on the
-   * label's bottom-right corner — or bottom-left, where the next lane is
+   * An open joint page's slot (review): a dashed note stuck on the
+   * label's bottom-right corner — or bottom-left, where the next category is
    * taken — overlapping the label by its bottom padding, tilted on the
    * corner it hangs from so it never rises into the words. `slotBox` is
    * its box before the tilt, `slotBounds` all it covers after.
@@ -271,10 +271,10 @@ export type BoardPiece = {
 /** One photo card of a fan, placed within its piece's photo area (whose bottom it sits on). */
 export type PhotoCard = {
   path: string;
-  rippleId: string;
-  /** A YouTube video its ripple links to (part 5): drawn as its thumbnail, in its own shape. */
+  noteId: string;
+  /** A YouTube video its note links to (part 5): drawn as its thumbnail, in its own shape. */
   video?: YouTubeVideo;
-  /** Its width as laid out: the recipe's, or a share of the lane set by hand (review). */
+  /** Its width as laid out: the recipe's, or a share of the category set by hand (review). */
   size: number;
   /** Its box before its tilt, within the photo area: its own ratio, never cropped (photo-spread.ts). */
   x: number;
@@ -331,12 +331,12 @@ export function isOpenJoint(card: Card): boolean {
 }
 
 export function captionOf(card: Card): string {
-  return card.splash.title.trim() || card.splash.ghostTitle || 'Untitled';
+  return card.page.title.trim() || card.page.ghostTitle || 'Untitled';
 }
 
 /** A ranged post's days, when it spans more than one. */
 function spanOf(card: Card): { start: IsoDate; end: IsoDate } | null {
-  const range = card.splash.range;
+  const range = card.page.range;
   return range && range.start < range.end ? range : null;
 }
 
@@ -436,7 +436,7 @@ export function onBoard(piece: Pick<BoardPiece, 'x' | 'y'>, box: Box): Box {
 
 /** True when two boxes share any area (touching edges do not). */
 /**
- * Boxes that meet within this much only touch: lane edges are fractions of
+ * Boxes that meet within this much only touch: category edges are fractions of
  * the board's width, and a box measured back from one can land a float past it.
  */
 const TOUCH_PX = 1e-6;
@@ -510,7 +510,7 @@ function planDay(cards: Card[]): Plan[] {
       recipes.push(inline ? 'A' : 'B');
       return;
     }
-    const drawn: Recipe = draw(card.splash.id, 'recipe', 2) === 0 ? 'A' : 'B';
+    const drawn: Recipe = draw(card.page.id, 'recipe', 2) === 0 ? 'A' : 'B';
     const above = recipes[at - 1];
     recipes.push(drawn === above ? (drawn === 'A' ? 'B' : 'A') : drawn);
   });
@@ -528,14 +528,14 @@ function planDay(cards: Card[]): Plan[] {
     // My side on someone's record (review): pale, as a period band. Any
     // other record, shared or not, takes Auto's hashed style (H79), never
     // the one just above it; a style set by hand (0058) is drawn as set.
-    const label: LabelStyle = set ?? (card.side ? 'pale' : autoLabel(card.splash.id, above));
+    const label: LabelStyle = set ?? (card.side ? 'pale' : autoLabel(card.page.id, above));
     above = label;
     let size: StickerSize | null = null;
     if (recipes[at] === 'B') {
       const sizes = (['small', 'medium', 'big'] as const).filter(
         (s) => s !== lastSize && (s !== 'big' || (!bigUsed && cards.length >= 2)),
       );
-      size = sizes[draw(card.splash.id, 'size', sizes.length)];
+      size = sizes[draw(card.page.id, 'size', sizes.length)];
       if (size === 'big') bigUsed = true;
       lastSize = size;
     }
@@ -578,15 +578,15 @@ export function measureKey(id: string, textW: number, indent: number, size = 10)
 type Context = {
   col: number;
   m: BoardMetrics;
-  /** The item above in the lane, when there is one. */
+  /** The item above in the category, when there is one. */
   above: BoardPiece | undefined;
-  /** True when the lanes to the right are empty over this band (relative to the lane's left line and the piece's top). */
+  /** True when the categories to the right are empty over this band (relative to the category's left line and the piece's top). */
   room: (band: Box) => boolean;
   measured: Measured;
   /**
-   * How many lanes just to its left hold nothing at all in this row: a label
-   * that cannot reach right may reach into them (review: the last lane).
-   * They are laid out after it, so only lanes that stay empty are safe.
+   * How many categories just to its left hold nothing at all in this row: a label
+   * that cannot reach right may reach into them (review: the last category).
+   * They are laid out after it, so only categories that stay empty are safe.
    */
   emptyLeft: number;
 };
@@ -598,7 +598,7 @@ type Context = {
  */
 function linesIn(card: Card, textW: number, indent: number, icon: boolean, ctx: Context): number {
   const { m } = ctx;
-  const known = ctx.measured[measureKey(card.splash.id, textW, indent, m.caption.size)];
+  const known = ctx.measured[measureKey(card.page.id, textW, indent, m.caption.size)];
   if (known) return Math.min(m.caption.lines, Math.max(1, known));
   const charW = m.caption.size * CHAR_EM;
   const chars = Math.max(2, Math.floor(textW / charW));
@@ -639,21 +639,21 @@ function padY(label: LabelStyle, m: BoardMetrics): { top: number; bottom: number
 }
 
 /**
- * Where a lane's right line is, from its own left line: the next lane's x
+ * Where a category's right line is, from its own left line: the next category's x
  * less this one's, as the board places them — so a label measured back from
- * it ends exactly on that line, never a float past it into the next lane.
+ * it ends exactly on that line, never a float past it into the next category.
  */
-function laneEnd(ctx: Context): number {
+function categoryEnd(ctx: Context): number {
   return (ctx.col + 1) * ctx.m.column - ctx.col * ctx.m.column;
 }
 
 /**
- * A label's width, on a phone reaching across up to two empty lanes to its
+ * A label's width, on a phone reaching across up to two empty categories to its
  * right so short words read in a line or two, not fragments (review): the
- * widest the lanes allow, from two lanes down to none. With no room to the
- * right — the last lane, or the next one taken — it reaches left instead,
- * by the same rule, into lanes with nothing in this row (`lead` lanes): never
- * over another lane's items (review).
+ * widest the categories allow, from two categories down to none. With no room to the
+ * right — the last category, or the next one taken — it reaches left instead,
+ * by the same rule, into categories with nothing in this row (`lead` categories): never
+ * over another category's items (review).
  */
 function spanLabel(
   x: number,
@@ -680,8 +680,8 @@ function spanLabel(
 }
 
 /**
- * A label's width set by hand, as a share of the lane (0027): drawn as set,
- * across the lanes to its right if it is wider than its own — the person's
+ * A label's width set by hand, as a share of the category (0027): drawn as set,
+ * across the categories to its right if it is wider than its own — the person's
  * choice, so no room is asked for; else null, the recipe's width.
  */
 function handWidth(
@@ -738,8 +738,8 @@ function tilted(box: Box, deg: number, pivot: 'left' | 'right'): Box {
 
 /**
  * The open slot (review), stuck on the label's bottom-right corner with
- * two fifths of it past the label, where the lanes to the right are empty
- * there; else on the bottom-left corner, inside the lane. It rides up onto
+ * two fifths of it past the label, where the categories to the right are empty
+ * there; else on the bottom-left corner, inside the category. It rides up onto
  * the label by the label's bottom padding (review) — over its edge, never
  * its words — and tilts 3–6° about the corner it hangs from, downward, so
  * it rises no further. The piece grows to hold what hangs below.
@@ -752,7 +752,7 @@ function withSlot(shape: Shape, card: Card, ctx: Context): Shape {
   const label = shape.labelBox;
   // Up onto the label (review), by all of its bottom padding: over its edge, never its words.
   const y = label.y + label.h - shape.pad.bottom;
-  const tilt = SLOT_TILT_MIN + unit(card.splash.id, 'slot') * (SLOT_TILT_MAX - SLOT_TILT_MIN);
+  const tilt = SLOT_TILT_MIN + unit(card.page.id, 'slot') * (SLOT_TILT_MAX - SLOT_TILT_MIN);
   const right: Box = { x: label.x + label.w - Math.round(w * 0.6), y, w, h: SLOT_PX };
   const rightBounds = tilted(right, tilt, 'left');
   const past = rightBounds.x + rightBounds.w - m.column;
@@ -776,9 +776,9 @@ function withSlot(shape: Shape, card: Card, ctx: Context): Shape {
 
 /**
  * A (Hoppers): the icon inline, at the words' height. On a desktop the
- * label starts 35–45% into its lane at the lane's width, overhanging the
- * next where that lane is empty at its height, else from 15% to the line;
- * on a phone it starts at the line and reaches across empty lanes.
+ * label starts 35–45% into its category at the category's width, overhanging the
+ * next where that category is empty at its height, else from 15% to the line;
+ * on a phone it starts at the line and reaches across empty categories.
  */
 function shapeA(card: Card, plan: Plan, ctx: Context): Shape {
   const { m, col } = ctx;
@@ -810,14 +810,14 @@ function shapeA(card: Card, plan: Plan, ctx: Context): Shape {
   if (m.narrow) {
     const set = hand(0);
     const fit = set ? { ...set, lead: 0 } : spanLabel(0, pad, fitFor, ctx);
-    // Reaching left, the label starts that many lanes back from its own.
+    // Reaching left, the label starts that many categories back from its own.
     const x = fit.lead > 0 ? -fit.lead * m.column : 0;
-    const w = fit.lead > 0 ? laneEnd(ctx) - x : fit.w;
+    const w = fit.lead > 0 ? categoryEnd(ctx) - x : fit.w;
     return shape({ x, y: 0, w, h: fit.h }, fit.lines, fit.span > 0, fit.span);
   }
   if (col < m.columns - 1) {
     const x = Math.round(
-      m.column * (A_START_MIN + unit(card.splash.id, 'shift') * (A_START_MAX - A_START_MIN)),
+      m.column * (A_START_MIN + unit(card.page.id, 'shift') * (A_START_MAX - A_START_MIN)),
     );
     const fit = fitFor(m.column);
     if (ctx.room({ x: m.column, y: 0, w: x, h: fit.h })) {
@@ -834,12 +834,12 @@ function shapeA(card: Card, plan: Plan, ctx: Context): Shape {
 }
 
 /**
- * B (Lynn Canyon): the label from its lane's line and a large sticker — on
+ * B (Lynn Canyon): the label from its category's line and a large sticker — on
  * a filled label centred on its top-left corner, the first line indented
  * past its inner half; with no fill, left of the first line, centred on
  * it, the words starting after it. The sticker overhangs the line by at
- * most the lane before's right padding, so a bigger one starts its label
- * further in; in the first lane it stays on the board. Where it would
+ * most the category before's right padding, so a bigger one starts its label
+ * further in; in the first category it stays on the board. Where it would
  * touch the words above, it moves left of the line, then steps down a
  * size; the label grows to hold a sticker hanging below its first line.
  */
@@ -880,13 +880,13 @@ function shapeB(card: Card, plan: Plan, ctx: Context): Shape {
       const fit = set ? { ...set, lead: 0 } : spanLabel(x, pad0, (w) => fitFor(w), ctx);
       const bottom = fitFor(fit.w).bottom;
       const pad = { ...pad0, bottom };
-      // Reaching left, the label and its sticker start that many lanes back.
+      // Reaching left, the label and its sticker start that many categories back.
       const back = fit.lead * m.column;
       const startX = x - back;
       const labelBox = {
         x: startX,
         y: 0,
-        w: fit.lead > 0 ? laneEnd(ctx) - startX : fit.w,
+        w: fit.lead > 0 ? categoryEnd(ctx) - startX : fit.w,
         h: fit.h,
       };
       stickerBox.x -= back;
@@ -924,19 +924,19 @@ function shapeB(card: Card, plan: Plan, ctx: Context): Shape {
 }
 
 /**
- * C (Beef Short Rib): up to three photo cards 55–70% of the lane wide, each
+ * C (Beef Short Rib): up to three photo cards 55–70% of the category wide, each
  * its own ratio tall (never cropped), left or
  * right, the caption directly under with its icon inline — centred under
- * the card, or on a phone reaching across empty lanes; tucked up into the
+ * the card, or on a phone reaching across empty categories; tucked up into the
  * item above's bottom padding, as far as that padding goes (10px at most).
  */
 function shapeC(card: Card, plan: Plan, ctx: Context): Shape {
   const { m, above } = ctx;
-  const id = card.splash.id;
+  const id = card.page.id;
   const photos = card.photos!;
   const auto = Math.round(m.column * (C_MIN + unit(id, 'photo') * (C_MAX - C_MIN)));
   const shown = photos.slice(0, PHOTOS_SHOWN);
-  // A photo's size set by hand, as a share of the lane (review); else the recipe's.
+  // A photo's size set by hand, as a share of the category (review); else the recipe's.
   const sizeOf = (path: string): number => {
     const set = card.layout?.photos?.[path]?.size;
     return set ? Math.round(m.column * set) : auto;
@@ -945,7 +945,7 @@ function shapeC(card: Card, plan: Plan, ctx: Context): Shape {
   // recipe's own size (review, 2026-10-27). A size set by hand grows it right
   // and down from that corner, so a resize never pulls the photo, or the
   // caption that starts at its left edge, to the left.
-  // A pile (photo-spread.ts) grows right from the lane's left line.
+  // A pile (photo-spread.ts) grows right from the category's left line.
   const x = shown.length > 1 || draw(id, 'align', 2) === 0 ? 0 : Math.floor(m.column - auto);
   // The first uploaded first, on top (0055); a following photo's size only when set by hand.
   const pile = (scale: number) =>
@@ -965,8 +965,8 @@ function shapeC(card: Card, plan: Plan, ctx: Context): Shape {
       (salt) => unit(id, salt),
     );
   let spread = pile(1);
-  // Past the lane, it overhangs into empty lanes as a label does; with none
-  // empty, the whole pile shrinks to the lane, in the same proportions. A
+  // Past the category, it overhangs into empty categories as a label does; with none
+  // empty, the whole pile shrinks to the category, in the same proportions. A
   // size set by hand is kept whatever is beside it (review): the layers
   // decide what is on top, and a drag that stopped growing read as broken.
   const handSized = shown.some((p) => card.layout?.photos?.[p.path]?.size);
@@ -996,7 +996,7 @@ function shapeC(card: Card, plan: Plan, ctx: Context): Shape {
   const size = spread.cards[0].w;
   const side = Math.min(m.pad.side, Math.floor(size / 8));
   const v = padY(plan.label, m);
-  // Against the line, the caption keeps the right padding the next lane's sticker hangs on.
+  // Against the line, the caption keeps the right padding the next category's sticker hangs on.
   const right = x + size >= m.column - 1 ? m.pad.right : side;
   const pad = { ...v, right, left: side };
   const fitFor = (w: number) => {
@@ -1053,9 +1053,9 @@ function withoutCaption(shape: Shape): Shape {
 }
 
 /**
- * A phone's month (review): seven lanes too narrow for words, so a post is
- * its icon as a sticker, centred in its lane, or its first photo as a
- * thumbnail the lane wide, never cropped; no label, no faces, no slot. The
+ * A phone's month (review): seven categories too narrow for words, so a post is
+ * its icon as a sticker, centred in its category, or its first photo as a
+ * thumbnail the category wide, never cropped; no label, no faces, no slot. The
  * label's box is kept, empty, where a wave hangs: under the sticker or
  * the photo. Stacked in time order, a breath apart.
  */
@@ -1077,7 +1077,7 @@ function shapeCompact(card: Card, ctx: Context): Shape {
     captionLines: 0,
   };
   const photo = card.photos?.[0];
-  // Its icon hidden and no photo (0055): the label, one line clipped, the lane wide.
+  // Its icon hidden and no photo (0055): the label, one line clipped, the category wide.
   if (!photo && iconHidden(card.layout)) {
     const pad = { top: 2, right: 2, bottom: 2, left: 2 };
     const labelBox = { x: 0, y: 0, w: m.column, h: m.caption.line + pad.top + pad.bottom };
@@ -1130,24 +1130,24 @@ function shapeCompact(card: Card, ctx: Context): Shape {
 }
 
 /**
- * The board: lanes of days in rows, each post on its day, ranged posts as
+ * The board: categories of days in rows, each post on its day, ranged posts as
  * bands along the top of each row they cross. A row is laid out right to
- * left, so an A label decides its overhang against a next lane already
- * final; a row is as tall as its tallest lane.
+ * left, so an A label decides its overhang against a next category already
+ * final; a row is as tall as its tallest category.
  */
 function layoutBoard(
   cards: Card[],
   rows: CellSpec[][],
   scope: { first: IsoDate; last: IsoDate },
   m: BoardMetrics,
-  span: 'week' | 'month' | 'lane',
+  span: 'week' | 'month' | 'category',
   measured: Measured,
   {
     cellOf = (card) => card.day,
     bands = true,
     compact = false,
   }: {
-    /** The cell a card sits in: its day on the Calendar; its day and lane in the Lane view. */
+    /** The cell a card sits in: its day on the Calendar; its day and category in the Category view. */
     cellOf?: (card: Card) => string | null;
     /** Ranged posts as bands across their days (the Calendar); else one piece on its day. */
     bands?: boolean;
@@ -1178,28 +1178,27 @@ function layoutBoard(
     else byDay.set(key, [card]);
   }
   // A cell's posts in the order they were made: never by their latest
-  // ripple, which would move a post — and every hand-set offset on it — each
-  // time someone adds to it (review: a ripple added broke a set layout).
+  // note, which would move a post — and every hand-set offset on it — each
+  // time someone adds to it (review: a note added broke a set layout).
   for (const list of byDay.values()) {
     list.sort(
       (a, b) =>
-        a.splash.createdAt.localeCompare(b.splash.createdAt) ||
-        a.splash.id.localeCompare(b.splash.id),
+        a.page.createdAt.localeCompare(b.page.createdAt) || a.page.id.localeCompare(b.page.id),
     );
   }
   ranged.sort(
     (a, b) =>
-      a.splash.range!.start.localeCompare(b.splash.range!.start) ||
-      b.splash.range!.end.localeCompare(a.splash.range!.end) ||
-      a.splash.id.localeCompare(b.splash.id),
+      a.page.range!.start.localeCompare(b.page.range!.start) ||
+      b.page.range!.end.localeCompare(a.page.range!.end) ||
+      a.page.id.localeCompare(b.page.id),
   );
 
   const pieces: BoardPiece[] = [];
   const tapes: BoardTape[] = [];
   const weeks: BoardWeek[] = [];
-  // A week's lanes carry their day in the header; a month's cells number themselves.
+  // A week's categories carry their day in the header; a month's cells number themselves.
   const numberBand = span === 'month' ? DAY_NUMBER_PX : 0;
-  // The Lane view's headers and date rail are its own: its rows start at the top.
+  // The Category view's headers and date rail are its own: its rows start at the top.
   let y = span === 'month' ? MONTH_HEADER_PX : span === 'week' ? HEADER_PX : 0;
   rows.forEach((specs, index) => {
     const cells: BoardCell[] = specs.map((spec, col) => ({
@@ -1210,30 +1209,30 @@ function layoutBoard(
       x: col * m.column,
     }));
 
-    // Bands: the range's days within this row and this scope, packed into lanes.
+    // Bands: the range's days within this row and this scope, packed into categories.
     const ends: number[] = [];
     const rowTapes: Omit<BoardTape, 'y'>[] = [];
-    const lanes: number[] = [];
-    // Each band lane as tall as its tallest band.
-    const laneH: number[] = [];
+    const categories: number[] = [];
+    // Each band category as tall as its tallest band.
+    const categoryH: number[] = [];
     for (const card of ranged) {
       const range = spanOf(card)!;
       const cols = cells.filter((c) => c.day >= range.start && c.day <= range.end);
       if (cols.length === 0) continue;
       const startCol = cols[0].col;
       const endCol = cols[cols.length - 1].col;
-      let lane = ends.findIndex((end) => end < startCol);
-      if (lane === -1) {
-        lane = ends.length;
+      let category = ends.findIndex((end) => end < startCol);
+      if (category === -1) {
+        category = ends.length;
         ends.push(endCol);
-      } else ends[lane] = endCol;
-      lanes.push(lane);
+      } else ends[category] = endCol;
+      categories.push(category);
       const size = metricsFor(m, card.layout?.label?.fontSize).caption.size;
       const h = Math.max(TAPE_PX, size + TAPE_PX - BASE_PX.wide);
-      laneH[lane] = Math.max(laneH[lane] ?? 0, h);
+      categoryH[category] = Math.max(categoryH[category] ?? 0, h);
       rowTapes.push({
-        key: `${card.splash.id}:${index}`,
-        id: card.splash.id,
+        key: `${card.page.id}:${index}`,
+        id: card.page.id,
         card,
         week: index,
         startCol,
@@ -1241,7 +1240,7 @@ function layoutBoard(
         startsHere: cols[0].day === range.start,
         endsHere: cols[cols.length - 1].day === range.end,
         muted: cols.every((c) => !c.inMonth),
-        // The full width of its lanes, edge to edge.
+        // The full width of its categories, edge to edge.
         x: startCol * m.column,
         w: (endCol - startCol + 1) * m.column,
         h,
@@ -1250,24 +1249,24 @@ function layoutBoard(
       });
     }
     // Under the bands, room for a first sticker to hang into without touching their words.
-    const laneTop = laneH.map((_, l) =>
-      laneH.slice(0, l).reduce((sum, h) => sum + h + TAPE_GAP_PX, 0),
+    const categoryTop = categoryH.map((_, l) =>
+      categoryH.slice(0, l).reduce((sum, h) => sum + h + TAPE_GAP_PX, 0),
     );
     const tapeBlock =
       ends.length > 0
-        ? laneTop[laneH.length - 1] +
-          laneH[laneH.length - 1] +
+        ? categoryTop[categoryH.length - 1] +
+          categoryH[categoryH.length - 1] +
           TAPE_GAP_PX +
           Math.ceil(m.stickers.big / 2)
         : 0;
     rowTapes.forEach((tape, at) => {
-      tapes.push({ ...tape, y: y + numberBand + laneTop[lanes[at]] });
+      tapes.push({ ...tape, y: y + numberBand + categoryTop[categories[at]] });
     });
 
-    // Pieces: right to left, so each lane decides its reach against lanes
-    // already final; each lane stacked in time order with no gap.
+    // Pieces: right to left, so each category decides its reach against categories
+    // already final; each category stacked in time order with no gap.
     const byCol = new Map<number, BoardPiece[]>();
-    // Lanes with nothing of their own in this row: a label may reach left into them.
+    // Categories with nothing of their own in this row: a label may reach left into them.
     const holds = cells.map((c) => (byDay.get(c.key)?.length ?? 0) > 0);
     const emptyLeftOf = (col: number): number => {
       let n = 0;
@@ -1278,7 +1277,7 @@ function layoutBoard(
     for (const cell of [...cells].reverse()) {
       const list = byDay.get(cell.key) ?? [];
       const right = [...byCol.entries()].filter(([c]) => c > cell.col).flatMap(([, ps]) => ps);
-      // The lanes to the right are empty at a band when nothing of theirs — label, photo, sticker, slot — is there.
+      // The categories to the right are empty at a band when nothing of theirs — label, photo, sticker, slot — is there.
       const room =
         (top: number) =>
         (band: Box): boolean => {
@@ -1287,7 +1286,7 @@ function layoutBoard(
         };
       let top = y + numberBand + tapeBlock;
       const plans = planDay(list);
-      const lane: BoardPiece[] = [];
+      const category: BoardPiece[] = [];
       list.forEach((card, at) => {
         const plan = plans[at];
         // Its own type, when a person set one for its label (review).
@@ -1296,7 +1295,7 @@ function layoutBoard(
           const ctx: Context = {
             col: cell.col,
             m: pm,
-            above: lane[at - 1],
+            above: category[at - 1],
             room: room(y0),
             measured,
             emptyLeft: emptyLeftOf(cell.col),
@@ -1316,7 +1315,7 @@ function layoutBoard(
               : shapeB(card, plan, ctx);
         };
         let drawn = shapeAt(top);
-        // The lane's first item keeps its sticker in its row, off the header and
+        // The category's first item keeps its sticker in its row, off the header and
         // the day's number: it starts as far down as the sticker hangs up, unless
         // the bands above already left that room — and is shaped again there.
         const hang =
@@ -1327,15 +1326,15 @@ function layoutBoard(
         const ctx: Context = {
           col: cell.col,
           m: pm,
-          above: lane[at - 1],
+          above: category[at - 1],
           room: room(top + hang - drawn.tuck),
           measured,
           emptyLeft: emptyLeftOf(cell.col),
         };
         const shape = withSlot(drawn, card, ctx);
         const pieceY = top + hang - shape.tuck;
-        lane.push({
-          id: card.splash.id,
+        category.push({
+          id: card.page.id,
           card,
           day: cell.day,
           week: index,
@@ -1349,7 +1348,7 @@ function layoutBoard(
         });
         top = pieceY + shape.h;
       });
-      byCol.set(cell.col, lane);
+      byCol.set(cell.col, category);
       tallest = Math.max(tallest, top - y, numberBand + tapeBlock);
     }
     for (const cell of cells) pieces.push(...(byCol.get(cell.col) ?? []));
@@ -1447,7 +1446,7 @@ export function layoutMonthBoard(
 }
 
 /**
- * One week (the default): seven full-height lanes headed by weekday and
+ * One week (the default): seven full-height categories headed by weekday and
  * number, the week's range as the title. On a phone (`half`), four of
  * them from `day` — a half's first day (halfOf, stepHalf) — each a quarter
  * of the width, so pieces get room; hand-set offsets are in column widths
@@ -1499,28 +1498,28 @@ export function layoutWeekBoard(
   };
 }
 
-/** The Lane view drawn with the board's pieces (0045): rows of days, columns of lanes. */
-export type LaneBoardLayout = Pick<BoardLayout, 'weeks' | 'pieces' | 'height'> & {
+/** The Category view drawn with the board's pieces (0045): rows of days, columns of categories. */
+export type CategoryBoardLayout = Pick<BoardLayout, 'weeks' | 'pieces' | 'height'> & {
   metrics: BoardMetrics;
   /** Each row's key, by the row's index (`weeks[i]`). */
   rowKeys: string[];
 };
 
-/** A Lane view row: a day, or part of one (between two full-width bands). */
-export type LaneRow = { key: string; day: IsoDate };
+/** A Category view row: a day, or part of one (between two full-width bands). */
+export type CategoryRow = { key: string; day: IsoDate };
 
 /**
- * The Lane view (0045, Yoonji, in the session): the Calendar's pieces and
- * recipes, a column per lane and a row per day that has posts, newest first,
- * each row as tall as its tallest lane. A ranged post is one piece on its
- * day in its column, never a band. `columnOf` places a card: its lane, or
- * its pool's column on Home; a card with none is not drawn. A row may be
+ * The Category view (0045, Yoonji, in the session): the Calendar's pieces and
+ * recipes, a column per category and a row per day that has posts, newest first,
+ * each row as tall as its tallest category. A ranged post is one piece on its
+ * day in its column, never a band. `columnOf` places a card: its category, or
+ * its group's column on Home; a card with none is not drawn. A row may be
  * part of a day — Members sets full-width bands between — and `rowOf` then
  * says which row a card is in (its day, unless said).
  */
-export function layoutLaneBoard(
+export function layoutCategoryBoard(
   cards: Card[],
-  rows: (IsoDate | LaneRow)[],
+  rows: (IsoDate | CategoryRow)[],
   columns: string[],
   {
     width,
@@ -1533,14 +1532,14 @@ export function layoutLaneBoard(
     columnOf: (card: Card) => string | null;
     rowOf?: (card: Card) => string | null;
   },
-): LaneBoardLayout {
+): CategoryBoardLayout {
   const m = boardMetrics(width, Math.max(1, columns.length));
   const specs = rows.map((r) => (typeof r === 'string' ? { key: r, day: r } : r));
   if (specs.length === 0 || columns.length === 0) {
     return { metrics: m, weeks: [], pieces: [], height: 0, rowKeys: [] };
   }
   const grid = specs.map((row) =>
-    columns.map((column) => ({ key: laneCell(row.key, column), day: row.day })),
+    columns.map((column) => ({ key: categoryCell(row.key, column), day: row.day })),
   );
   const sorted = specs.map((r) => r.day).sort();
   const laid = layoutBoard(
@@ -1548,14 +1547,14 @@ export function layoutLaneBoard(
     grid,
     { first: sorted[0], last: sorted[sorted.length - 1] },
     m,
-    'lane',
+    'category',
     measured,
     {
       bands: false,
       cellOf: (card) => {
         const column = columnOf(card);
         const row = rowOf(card);
-        return column === null || row === null ? null : laneCell(row, column);
+        return column === null || row === null ? null : categoryCell(row, column);
       },
     },
   );
@@ -1568,7 +1567,7 @@ export function layoutLaneBoard(
   };
 }
 
-/** A Lane view cell's key: its row (a day, or part of one) and its column. */
-export function laneCell(row: string, column: string): string {
+/** A Category view cell's key: its row (a day, or part of one) and its column. */
+export function categoryCell(row: string, column: string): string {
   return `${row}|${column}`;
 }

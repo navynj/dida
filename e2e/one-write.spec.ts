@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 
 import type { Database } from '@/lib/database.types';
-import { splashPath } from '@/lib/routes';
+import { pagePath } from '@/lib/routes';
 
 config({ path: '.env.local', quiet: true });
 
@@ -21,7 +21,7 @@ const admin = createClient<Database>(
 );
 
 let user = '';
-let splash = '';
+let pageId = '';
 let cookie = '';
 
 test.beforeAll(async () => {
@@ -32,24 +32,24 @@ test.beforeAll(async () => {
   await admin
     .from('profiles')
     .insert({ id: user, display_name: 'Writer', timezone: 'America/Vancouver' });
-  const lane = await admin
+  const category = await admin
     .from('my_categories')
     .insert({ user_id: user, name: 'Walks', icon: '🚶' })
     .select('id')
     .single();
-  if (lane.error) throw lane.error;
+  if (category.error) throw category.error;
   const post = await admin
     .from('pages')
     .insert({
       owner_id: user,
       created_by: user,
       title: 'A walk',
-      declared_category_id: lane.data.id,
+      declared_category_id: category.data.id,
     })
     .select('id')
     .single();
   if (post.error) throw post.error;
-  splash = post.data.id;
+  pageId = post.data.id;
 
   const link = await admin.auth.admin.generateLink({ type: 'magiclink', email });
   if (link.error) throw link.error;
@@ -67,7 +67,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  if (splash) await admin.from('pages').delete().eq('id', splash);
+  if (pageId) await admin.from('pages').delete().eq('id', pageId);
   if (user) await admin.auth.admin.deleteUser(user);
 });
 
@@ -82,10 +82,10 @@ test('pinning a post asks the server once: the action, no second render', async 
 }) => {
   test.setTimeout(120_000);
   await signIn(page, baseURL!);
-  await page.goto(splashPath(splash));
+  await page.goto(pagePath(pageId));
   // The post's own header, in its sheet over Home (Home's top card has a
   // menu of its own, under the sheet).
-  const header = page.locator('[data-splash-sheet] [data-splash-header]');
+  const header = page.locator('[data-page-sheet] [data-page-header]');
   const more = header.locator('[aria-label="More"]');
   await expect(more).toBeVisible({ timeout: 60_000 });
   await page.waitForLoadState('networkidle');
@@ -95,7 +95,7 @@ test('pinning a post asks the server once: the action, no second render', async 
   const asked: string[] = [];
   page.on('request', (request) => {
     const headers = request.headers();
-    if (new URL(request.url()).pathname !== splashPath(splash)) return;
+    if (new URL(request.url()).pathname !== pagePath(pageId)) return;
     if (headers['next-action']) asked.push('action');
     else if (headers.rsc && !headers['next-router-prefetch']) asked.push('render');
   });
@@ -110,7 +110,7 @@ test('pinning a post asks the server once: the action, no second render', async 
   await page.waitForTimeout(1_500);
 
   expect(asked).toEqual(['action']);
-  const { data } = await admin.from('pages').select('pinned_at').eq('id', splash).single();
+  const { data } = await admin.from('pages').select('pinned_at').eq('id', pageId).single();
   expect(data?.pinned_at).not.toBeNull();
   // The page shows it, from the action's own answer.
   await more.click();

@@ -10,7 +10,7 @@
 // production's commit does not have. Its header may carry:
 //
 //   -- compat-expected-failures:
-//   --   "a pool layout > refuses values outside the ranges, …": 0050 widens label.width to 4 on purpose
+//   --   "a group layout > refuses values outside the ranges, …": 0050 widens label.width to 4 on purpose
 //
 // one line per test: its full name in quotes (describe titles and the test's
 // own, joined by " > ", exactly as vitest names them), a colon, and why.

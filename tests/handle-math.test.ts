@@ -20,7 +20,7 @@ import {
 } from '@/features/month-board/handle-math';
 
 describe('handles, in layout units (review, direct manipulation)', () => {
-  it('moves by the pixels travelled: X a share of the lane, Y in line heights, from where it was', () => {
+  it('moves by the pixels travelled: X a share of the category, Y in line heights, from where it was', () => {
     expect(moved({}, 70, 26, 140, 13)).toEqual({ x: 0.5, y: 2 });
     expect(moved({ x: 0.25, y: -1 }, -35, 13, 140, 13)).toEqual({ x: 0, y: 0 });
   });
@@ -41,7 +41,7 @@ describe('handles, in layout units (review, direct manipulation)', () => {
     expect(turned(0, 170, -170)).toBe(20);
   });
 
-  it('sizes a sticker in the board’s line heights and a photo as a share of the lane, within range', () => {
+  it('sizes a sticker in the board’s line heights and a photo as a share of the category, within range', () => {
     expect(resized('icon', 26, 2, 13)).toBe(4);
     expect(resized('icon', 26, 10, 13)).toBe(8);
     expect(resized('photo', 70, 1.5, 140)).toBe(0.75);

@@ -1,0 +1,197 @@
+import { redirect } from 'next/navigation';
+
+import { initialsOf } from '@/features/home/grid';
+import { FreshOnArrival } from '@/features/home/fresh-on-arrival';
+import { PageGone } from '@/features/page/page-gone';
+import { PageView } from '@/features/page/page-view';
+import { declaredRange, orderBlocks } from '@/features/page/block-day';
+import { summarizeOrphan, summarizePage } from '@/features/page/summary';
+import { signOwnMedia, signNoteMedia } from '@/lib/media';
+import { mediaMetaOf } from '@/lib/ripple-media';
+import { getMyCategories, getMyProfile } from '@/lib/queries/profile';
+import { audienceFor } from '@/features/group/audience-for';
+import {
+  getHandedNotes,
+  getMyHandedThreads,
+  getMyOriginTags,
+  getMyFilings,
+  getMyPlacements,
+  getPlacementPicks,
+  getMyGroupNames,
+} from '@/lib/queries/groups';
+import { getNoteResponses } from '@/lib/queries/responses';
+import { getMyPages } from '@/lib/queries/pages';
+import { WITH_PAGE, type NoteWithPage } from '@/lib/queries/notes';
+import { getMyTrail } from '@/lib/queries/trail';
+import { createClient } from '@/lib/supabase/server';
+import { todayIn } from '@/lib/time';
+
+/**
+ * A post's detail, read for the page sheet (SPEC 5, H21c; review): RLS
+ * decides whether the post exists for this viewer at all. A pageless block
+ * opens here too, as an untitled post of one.
+ */
+export async function HomePage({ id }: { id: string }) {
+  const supabase = await createClient();
+  const profile = await getMyProfile(supabase);
+  if (!profile) redirect('/sign-in');
+
+  const now = new Date();
+  const today = todayIn(profile.timezone);
+
+  const [notes, categories, boards, groups, placements, filings, tags] = await Promise.all([
+    getMyTrail(supabase, profile.id),
+    getMyCategories(supabase),
+    getMyPages(supabase, profile.id),
+    getMyGroupNames(supabase, profile.id),
+    getMyPlacements(supabase, profile.id),
+    getMyFilings(supabase),
+    getMyOriginTags(supabase, profile.id),
+  ]);
+
+  const board = boards.find((b) => b.id === id) ?? null;
+  const picks = board ? await getPlacementPicks(supabase, board.id) : {};
+  // A block whose post I cannot read (a joint page of a group I left) reads
+  // alone, by its own id, as Home shows it (summarizeAll).
+  const lone = board
+    ? null
+    : (notes.find((r) => r.id === id && !boards.some((b) => b.id === r.page_id)) ?? null);
+  // Gone (a delete from this very sheet re-reads here as it closes): said,
+  // never a 404 (review).
+  if (!board && !lone) return <PageGone />;
+
+  // Members' sides on my record, as RLS lets me read them (0035): Home shows
+  // a record with exactly the notes I can read.
+  const { data: theirs } = board
+    ? await supabase
+        .from('notes')
+        .select(WITH_PAGE)
+        .eq('page_id', id)
+        .neq('author_id', profile.id)
+        .is('parent_note_id', null)
+        .returns<NoteWithPage[]>()
+    : { data: [] as NoteWithPage[] };
+  // A thread handed to a group I left with remove (0061): still on my
+  // record, under that group, as it stood when I left.
+  const handedThreads = board ? await getMyHandedThreads(supabase, [board.id]) : [];
+  const handed = await getHandedNotes(supabase, handedThreads);
+  const others = [...(theirs ?? []), ...handed];
+  const { data: names } = others.length
+    ? await supabase
+        .from('profiles')
+        .select('id, display_name')
+        .in('id', [...new Set(others.flatMap((r) => (r.author_id ? [r.author_id] : [])))])
+    : { data: [] as { id: string; display_name: string }[] };
+
+  // The one order (H42g): by day inside a range, else as written; a frozen date places nothing.
+  const blocks = orderBlocks(
+    board ? [...notes.filter((r) => r.page_id === id), ...others] : [lone!],
+    board ? declaredRange(board) : null,
+  );
+  const summary = board
+    ? summarizePage(board, blocks, profile.timezone, now)
+    : summarizeOrphan(lone!, profile.timezone, now);
+
+  // Someone besides me sees it: shared to a group, or a group's own (H25).
+  const respondable =
+    !!board &&
+    (board.own_group_id !== null || placements.some((p) => p.pageId === board.id && p.shared));
+  const responses = await getNoteResponses(
+    supabase,
+    blocks.map((r) => r.id),
+  );
+
+  const { data: lockRows } = await supabase
+    .from('note_audience')
+    .select('note_id')
+    .eq('target_type', 'lock')
+    .in(
+      'note_id',
+      blocks.length ? blocks.map((r) => r.id) : ['00000000-0000-0000-0000-000000000000'],
+    );
+
+  // A photo that could not be signed is a placeholder, never a failed page.
+  // Mine by path; someone else's through the note, where the check lives.
+  // The page draws each photo's display copy (2026-10-28).
+  const signed = await signOwnMedia(
+    blocks.flatMap((r) => r.media),
+    Object.assign({}, ...blocks.map((r) => mediaMetaOf(r.media_meta))),
+    'display',
+  );
+  const theirPhotos = await Promise.all(
+    others
+      .filter((r) => r.media.length > 0)
+      .map(async (r) => {
+        const theirs = await signNoteMedia(r.id, 'display');
+        return [r.id, r.media.map((path) => theirs[path] ?? null)];
+      }),
+  );
+  const photos = {
+    ...Object.fromEntries(
+      blocks
+        .filter((r) => r.media.length > 0 && r.author_id === profile.id)
+        .map((r) => [r.id, r.media.map((path) => signed[path] ?? null)]),
+    ),
+    ...Object.fromEntries(theirPhotos),
+  };
+
+  // A tab per group once anyone has written a side (0035): the groups it is
+  // shared to, and one switched off that still holds a side, muted.
+  const placed = [
+    ...(board ? placements.filter((p) => p.pageId === board.id) : []),
+    // A group I left with remove, its thread handed over (0061).
+    ...handedThreads
+      .filter((h) => !placements.some((p) => p.pageId === h.pageId && p.groupId === h.groupId))
+      .map((h) => ({ pageId: h.pageId, groupId: h.groupId, groupCategoryId: '', shared: false })),
+  ];
+  // Every place it could get a tab: the page keeps those with a response,
+  // live, and shows the row from two (H33, H75 revised; thread-tabs).
+  const responded = (pid: string): boolean =>
+    responses.replies.some((r) => r.thread_group_id === pid) ||
+    responses.reactions.some((r) => r.thread_group_id === pid);
+  const threads = placed
+    .filter(
+      (p) =>
+        p.shared || others.some((r) => r.thread_group_id === p.groupId) || responded(p.groupId),
+    )
+    .map((p) => ({
+      groupId: p.groupId,
+      label: groups.find((x) => x.id === p.groupId)?.name ?? 'A group you left',
+      off: !p.shared,
+    }));
+
+  return (
+    <>
+      {/* A server render runs once per request: the stamp is when this copy was read. */}
+      {/* eslint-disable-next-line react-hooks/purity */}
+      <FreshOnArrival renderedAt={Date.now()} />
+      <PageView
+        page={summary}
+        blocks={blocks}
+        photos={photos}
+        lockedIds={(lockRows ?? []).map((row) => row.note_id)}
+        categories={categories}
+        timeZone={profile.timezone}
+        today={today}
+        initials={initialsOf(profile.display_name)}
+        responses={responses}
+        respondable={respondable}
+        threads={threads}
+        initialsOf={Object.fromEntries(
+          (names ?? []).map((n) => [n.id, initialsOf(n.display_name)]),
+        )}
+        groupTags={board ? (tags.get(board.id) ?? []) : []}
+        audience={audienceFor({
+          board,
+          summary,
+          me: profile.id,
+          categories,
+          filed: filings[id] ?? null,
+          groups,
+          placements,
+          picks,
+        })}
+      />
+    </>
+  );
+}

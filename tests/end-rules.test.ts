@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { resolveEnd, strayMessage } from '@/features/ripple-sheet/end-rules';
+import { resolveEnd, strayMessage } from '@/features/note-sheet/end-rules';
 
 const START = '2027-07-08T16:00:00.000Z';
 const END = '2027-07-08T18:00:00.000Z';

@@ -15,8 +15,8 @@ import { ChevronLeft, ChevronRight, Move, Share } from 'lucide-react';
 import { AXIS_LOCK_PX } from '@/components/ui/use-axis-lock';
 import { usePrefersReducedMotion } from '@/components/ui/waves/use-reduced-motion';
 import type { Card, GridColumn } from '@/features/home/grid';
-import type { Ring } from '@/features/home/lane-grid';
-import { monthKey } from '@/features/splash/summary';
+import type { Ring } from '@/features/home/category-grid';
+import { monthKey } from '@/features/page/summary';
 import type { SignedMedia } from '@/lib/media';
 import type { IsoDate } from '@/lib/time';
 import type { ShareView } from '@/features/share-image/range';
@@ -61,16 +61,16 @@ export function BoardFrame({ children }: { children: ReactNode }) {
 }
 
 /**
- * The Calendar view (review, the mockup): a week, or a month, of splashes
- * on the water. Seven days as lanes roped in white; each post on its day a
- * label the lane wide (photos above it, or its icon as a sticker at a
+ * The Calendar view (review, the mockup): a week, or a month, of pages
+ * on the water. Seven days as categories roped in white; each post on its day a
+ * label the category wide (photos above it, or its icon as a sticker at a
  * corner), stacked flush in time order; a ranged post a band along the top
- * of each row it crosses. The week (the default) heads each lane with its
+ * of each row it crosses. The week (the default) heads each category with its
  * weekday, its number and its waves, and is titled by its range, the
  * arrows and a sideways swipe turning it — on a phone, half a week at a
  * time (Sun–Wed, Wed–Sat), its pieces a quarter of the width; the month,
  * rows that grow to
- * their tallest lane, a day's number opening its week. Week or Month is
+ * their tallest category, a day's number opening its week. Week or Month is
  * remembered per device and per board. Laid out at the room's own width, scrolling
  * down, never sideways. A tap brings the post's card to the top of the
  * stack; the post the stack heads to bobs on its water, the board turning
@@ -84,7 +84,7 @@ export function MonthBoard({
   ring = null,
   dropped = null,
   onPick,
-  lanes,
+  categories,
   onDrawn,
   editing = null,
   fixturePhotos,
@@ -105,9 +105,9 @@ export function MonthBoard({
   dropped?: string | null;
   /** Brings a post's card to the top of the stack. */
   onPick: (id: string) => void;
-  /** What a post's icon falls back to: its lane's emoji. */
-  lanes: Pick<GridColumn, 'id' | 'icon' | 'name'>[];
-  /** The recipe each piece is drawn with, by splash, whenever it changes: the Layout panel shows it. */
+  /** What a post's icon falls back to: its category's emoji. */
+  categories: Pick<GridColumn, 'id' | 'icon' | 'name'>[];
+  /** The recipe each piece is drawn with, by page, whenever it changes: the Layout panel shows it. */
   onDrawn?: (recipes: Record<string, Recipe>) => void;
   /** Direct manipulation (review): taps go through it, and the piece on top may be active. */
   editing?: BoardEditing | null;
@@ -119,7 +119,7 @@ export function MonthBoard({
   editMode?: boolean;
   /** A phone's edit mode (review): the glyph beside Share turns it on and off. */
   onEditMode?: () => void;
-  /** Whose Week | Month is remembered: a pool's id, or none for Home's. */
+  /** Whose Week | Month is remembered: a group's id, or none for Home's. */
   spanScope?: string | null;
   /** A tap on a day's empty water: a new page on that day (H84). */
   onCompose?: (day: IsoDate) => void;
@@ -339,8 +339,8 @@ export function MonthBoard({
   const [wanted, setWanted] = useState<{ seq: number; month: string } | null>(null);
   if (seq !== seenSeq) {
     setSeenSeq(seq);
-    const card = ring ? cards.find((c) => c.splash.id === ring.id) : undefined;
-    if (card && !onBoard(card.splash.id)) {
+    const card = ring ? cards.find((c) => c.page.id === ring.id) : undefined;
+    if (card && !onBoard(card.page.id)) {
       if (span === 'week') setWeek(halfOf(card.day));
       else setWanted({ seq: ring!.seq, month: monthKey(card.day) });
     }
@@ -362,7 +362,7 @@ export function MonthBoard({
   }, [seq, layout.key]);
 
   const router = useRouter();
-  // "Add your side": the splash's own sheet, opened with the next block's editor up.
+  // "Add your side": the page's own sheet, opened with the next block's editor up.
   const onWrite = useCallback(
     (card: Card): void => {
       if (card.href) router.push(`${card.href}?write=1`, { scroll: false });
@@ -396,7 +396,7 @@ export function MonthBoard({
     if (Math.abs(dx) >= SWIPE_PX) turn(dx < 0 ? 1 : -1);
   };
 
-  /** The day under a point on the board: its row, then its lane. */
+  /** The day under a point on the board: its row, then its category. */
   const dayAt = (clientX: number, clientY: number): IsoDate | null => {
     const box = canvas.current?.getBoundingClientRect();
     if (!box) return null;
@@ -413,7 +413,7 @@ export function MonthBoard({
   const lastRow = layout.weeks[layout.weeks.length - 1];
   const gridBottom = lastRow ? lastRow.y + lastRow.h : layout.height;
   // The post being read, always: with reduced motion the piece shows it still (review).
-  const ripple = (id: string): number | null => (ring && ring.id === id ? ring.seq : null);
+  const note = (id: string): number | null => (ring && ring.id === id ? ring.seq : null);
   const plunge = (id: string): boolean => dropped === id && !reducedMotion;
 
   return (
@@ -423,7 +423,7 @@ export function MonthBoard({
       className="flex min-h-0 flex-1 flex-col"
     >
       {/* The head: the page's title between its arrows, Week | Month at the right. Small:
-          under a pool's name, never over it (review). */}
+          under a group's name, never over it (review). */}
       <div className="flex shrink-0 items-center gap-1 pb-2 text-white">
         <button
           type="button"
@@ -633,7 +633,7 @@ export function MonthBoard({
               </div>
             ))}
 
-            {/* The lane lines, once for the whole grid, from the header to its bottom edge:
+            {/* The category lines, once for the whole grid, from the header to its bottom edge:
               over the rows' water, under every item, so an overhang lies across them. */}
             {Array.from({ length: metrics.columns - 1 }, (_, at) => (
               <span
@@ -676,10 +676,10 @@ export function MonthBoard({
                       <BoardTapeView
                         key={tape.key}
                         tape={tape}
-                        lanes={lanes}
+                        categories={categories}
                         metrics={metrics}
                         onPick={onPick}
-                        ripple={ripple(tape.id)}
+                        note={note(tape.id)}
                         editing={editing}
                       />
                     ))}
@@ -690,11 +690,11 @@ export function MonthBoard({
                         key={piece.id}
                         piece={piece}
                         photos={photos}
-                        lanes={lanes}
+                        categories={categories}
                         metrics={metrics}
                         onPick={onPick}
                         onWrite={onWrite}
-                        ripple={ripple(piece.id)}
+                        note={note(piece.id)}
                         plunge={plunge(piece.id)}
                         editing={editing}
                         order={stacking.order.get(piece.id) ?? 0}

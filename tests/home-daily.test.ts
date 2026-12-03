@@ -1,21 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
 import { ROW_SURFACE } from '@/features/home-daily/depth';
-import { splitByRegion, type RippleWithSplash } from '@/lib/queries/ripples';
+import { splitByRegion, type NoteWithPage } from '@/lib/queries/notes';
 import {
   elapsedMinutes,
   minutesIntoDay,
-  rippleDurationMinutes,
-  rippleKind,
-  rippleState,
+  noteDurationMinutes,
+  noteKind,
+  noteState,
   wallClockToInstant,
-} from '@/lib/ripple-kind';
+} from '@/lib/note-kind';
 import { written } from './written-on';
 
 const VANCOUVER = 'America/Vancouver';
 const SEOUL = 'Asia/Seoul';
 
-function ripple(over: Partial<RippleWithSplash> = {}): RippleWithSplash {
+function note(over: Partial<NoteWithPage> = {}): NoteWithPage {
   return written({
     id: 'r1',
     author_id: 'a1',
@@ -67,57 +67,55 @@ describe('author-local placement', () => {
 
 describe('kind, read off the two nullable columns', () => {
   it('is date-only when there is no time', () => {
-    expect(rippleKind(ripple({ occurred_time: null, ended_at: null }), VANCOUVER)).toBe(
-      'date-only',
-    );
+    expect(noteKind(note({ occurred_time: null, ended_at: null }), VANCOUVER)).toBe('date-only');
   });
 
   it('is a drop when the end equals the start', () => {
     const at = wallClockToInstant('2026-09-19', '12:15', VANCOUVER).toISOString();
-    expect(rippleKind(ripple({ occurred_time: '12:15:00', ended_at: at }), VANCOUVER)).toBe('drop');
+    expect(noteKind(note({ occurred_time: '12:15:00', ended_at: at }), VANCOUVER)).toBe('drop');
   });
 
   it('is timed while running, and timed once stopped', () => {
-    expect(rippleKind(ripple({ ended_at: null }), VANCOUVER)).toBe('timed');
+    expect(noteKind(note({ ended_at: null }), VANCOUVER)).toBe('timed');
 
     const end = wallClockToInstant('2026-09-19', '10:30', VANCOUVER).toISOString();
-    expect(rippleKind(ripple({ ended_at: end }), VANCOUVER)).toBe('timed');
+    expect(noteKind(note({ ended_at: end }), VANCOUVER)).toBe('timed');
   });
 
   it('measures a duration across the author zone, not the server zone', () => {
     const end = wallClockToInstant('2026-09-19', '10:30', VANCOUVER).toISOString();
-    expect(rippleDurationMinutes(ripple({ ended_at: end }), VANCOUVER)).toBe(90);
+    expect(noteDurationMinutes(note({ ended_at: end }), VANCOUVER)).toBe(90);
   });
 
   it('measures a running timer from its start to now', () => {
     const start = wallClockToInstant('2026-09-19', '09:00', VANCOUVER);
     const now = new Date(start.getTime() + 45 * 60_000);
-    expect(elapsedMinutes(ripple(), VANCOUVER, now)).toBe(45);
+    expect(elapsedMinutes(note(), VANCOUVER, now)).toBe(45);
   });
 });
 
 describe('vitality', () => {
   it('is planned because it was committed as one, not because of the clock', () => {
     // A plan whose hour has passed is still a plan until it is checked.
-    expect(rippleState(ripple({ planned: true, ended_at: null }))).toBe('planned');
+    expect(noteState(note({ planned: true, ended_at: null }))).toBe('planned');
   });
 
   it('is active while a timer runs', () => {
-    expect(rippleState(ripple({ ended_at: null }))).toBe('active');
+    expect(noteState(note({ ended_at: null }))).toBe('active');
   });
 
   it('is done for a finished record and for a date-only one', () => {
-    expect(rippleState(ripple({ ended_at: '2026-09-19T17:30:00.000Z' }))).toBe('done');
-    expect(rippleState(ripple({ occurred_time: null, ended_at: null }))).toBe('done');
+    expect(noteState(note({ ended_at: '2026-09-19T17:30:00.000Z' }))).toBe('done');
+    expect(noteState(note({ occurred_time: null, ended_at: null }))).toBe('done');
   });
 });
 
 describe('the two regions of a day', () => {
   it('keeps date-only records off the axis', () => {
     const { notes, timeline } = splitByRegion([
-      ripple({ id: 'note', occurred_time: null }),
-      ripple({ id: 'timed' }),
-      ripple({ id: 'note2', occurred_time: null }),
+      note({ id: 'note', occurred_time: null }),
+      note({ id: 'timed' }),
+      note({ id: 'note2', occurred_time: null }),
     ]);
 
     expect(notes.map((r) => r.id)).toEqual(['note', 'note2']);
@@ -126,8 +124,8 @@ describe('the two regions of a day', () => {
 
   it('allows several notes on one day (H5)', () => {
     const { notes } = splitByRegion([
-      ripple({ id: 'a', occurred_time: null }),
-      ripple({ id: 'b', occurred_time: null }),
+      note({ id: 'a', occurred_time: null }),
+      note({ id: 'b', occurred_time: null }),
     ]);
     expect(notes).toHaveLength(2);
   });

@@ -53,7 +53,7 @@ describe('a shared image’s range (H63)', () => {
   it('holds the records on its days and the ranges that touch them, nothing around it', () => {
     const cards = shareCards();
     const ids = (first: string, last: string) =>
-      inRange(cards, { first, last }).map((c) => c.splash.id);
+      inRange(cards, { first, last }).map((c) => c.page.id);
     expect(ids('2026-10-25', '2026-10-31').sort()).toEqual(
       ['joint', 'mine', 'ranged', 'theirs', 'unflagged', 'with-side'].sort(),
     );

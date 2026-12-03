@@ -59,13 +59,13 @@ async function allValues<T>(
   }
 }
 
-/** What a ripple names, a photo or one of its copies: `a.d.webp` and `a.t.webp` are `a.webp`'s. */
+/** What a note names, a photo or one of its copies: `a.d.webp` and `a.t.webp` are `a.webp`'s. */
 export function photoOf(path: string): string {
   return path.replace(/\.(d|t)(\.[^./]+)$/, '$2');
 }
 
 async function namedPaths(db: ServiceClient): Promise<Record<Bucket, Set<string>>> {
-  const [ripples, profiles, pools] = await Promise.all([
+  const [notes, profiles, groups] = await Promise.all([
     allValues(db, (from, to) =>
       db.from('notes').select('media').filter('media', 'neq', '{}').order('id').range(from, to),
     ),
@@ -87,9 +87,9 @@ async function namedPaths(db: ServiceClient): Promise<Record<Bucket, Set<string>
     ),
   ]);
   return {
-    'ripple-media': new Set(ripples.flatMap((row) => row.media)),
+    'ripple-media': new Set(notes.flatMap((row) => row.media)),
     avatars: new Set(profiles.map((row) => row.avatar_path!)),
-    'pool-photos': new Set(pools.map((row) => row.photo_path!)),
+    'pool-photos': new Set(groups.map((row) => row.photo_path!)),
   };
 }
 

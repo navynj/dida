@@ -17,17 +17,17 @@ const pending = {
   read: new Set<string>(),
   /** Seen in the bell's list only: their notifications stay as they are. */
   listed: new Set<string>(),
-  pools: new Set<string>(),
+  groups: new Set<string>(),
 };
 let timer: ReturnType<typeof setTimeout> | null = null;
-/** A moment to gather marks made together (a page opened inside a pool) into one call. */
+/** A moment to gather marks made together (a page opened inside a group) into one call. */
 const GATHER_MS = 300;
 
-function send(splashes: string[], pools: string[], read: boolean): void {
-  if (splashes.length === 0 && pools.length === 0) return;
+function send(pages: string[], groups: string[], read: boolean): void {
+  if (pages.length === 0 && groups.length === 0) return;
   try {
     void createClient()
-      .rpc('mark_seen', { p_pages: splashes, p_groups: pools, p_read: read })
+      .rpc('mark_seen', { p_pages: pages, p_groups: groups, p_read: read })
       .then(
         ({ data, error }) => {
           if (error || typeof data !== 'number') return;
@@ -45,22 +45,22 @@ function flush(): void {
   timer = null;
   const read = [...pending.read];
   const listed = [...pending.listed].filter((id) => !pending.read.has(id));
-  const pools = [...pending.pools];
+  const groups = [...pending.groups];
   pending.read.clear();
   pending.listed.clear();
-  pending.pools.clear();
-  send(read, pools, true);
+  pending.groups.clear();
+  send(read, groups, true);
   send(listed, [], false);
 }
 
 /**
- * Seen as of now, on the server: these splashes (their notifications read,
- * unless `listed`: only seen in the bell's list) and pools.
+ * Seen as of now, on the server: these pages (their notifications read,
+ * unless `listed`: only seen in the bell's list) and groups.
  */
-export function markSeen(marks: { splashes?: string[]; pools?: string[]; listed?: boolean }): void {
+export function markSeen(marks: { pages?: string[]; groups?: string[]; listed?: boolean }): void {
   if (typeof window === 'undefined') return;
   const into = marks.listed ? pending.listed : pending.read;
-  for (const id of marks.splashes ?? []) into.add(id);
-  for (const id of marks.pools ?? []) pending.pools.add(id);
+  for (const id of marks.pages ?? []) into.add(id);
+  for (const id of marks.groups ?? []) pending.groups.add(id);
   if (!timer) timer = setTimeout(flush, GATHER_MS);
 }

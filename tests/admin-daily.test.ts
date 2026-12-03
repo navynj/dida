@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { ADMIN_COLOR, PERSON_COLORS } from '@/features/admin/kinds';
-import { poolChart, userChart } from '@/lib/admin/daily';
+import { groupChart, userChart } from '@/lib/admin/daily';
 import type { EventRow, OpenRow, PersonRow, UserEventRow } from '@/lib/admin/queries';
 
-/** The pool page's per-day series (H71): counts, a name and a colour, no id. */
+/** The group page's per-day series (H71): counts, a name and a colour, no id. */
 const person = (user: string, joined: string | null, over: Partial<PersonRow> = {}): PersonRow => ({
   group_id: 'p',
   user_id: user,
@@ -32,8 +32,8 @@ const open = (user: string, at: string): OpenRow => ({
   notification_group_id: null,
 });
 
-describe('poolChart', () => {
-  const data = poolChart({
+describe('groupChart', () => {
+  const data = groupChart({
     people: [
       person('ana', '2026-10-27T18:00:00Z'),
       person('me', '2026-10-25T18:00:00Z'),
@@ -41,19 +41,19 @@ describe('poolChart', () => {
     ],
     events: [
       event('ana', 'reaction', '2026-10-27T19:00:00Z'),
-      event('ana', 'splash', '2026-10-27T20:00:00Z'),
-      event('ana', 'splash', '2026-10-28T20:00:00Z'),
-      event('me', 'ripple', '2026-10-26T20:00:00Z'),
+      event('ana', 'page', '2026-10-27T20:00:00Z'),
+      event('ana', 'page', '2026-10-28T20:00:00Z'),
+      event('me', 'note', '2026-10-26T20:00:00Z'),
     ],
     opens: [open('ana', '2026-10-28T21:00:00Z')],
-    poolCreated: '2026-10-25T18:00:00Z',
+    groupCreated: '2026-10-25T18:00:00Z',
     trackingStart: '2026-10-28T00:00:00Z',
     now: Date.parse('2026-10-30T18:00:00Z'),
     zone: 'America/Vancouver',
     adminId: 'me',
   });
 
-  it('runs every day from the pool’s making through today, today included', () => {
+  it('runs every day from the group’s making through today, today included', () => {
     expect(data.days).toEqual([
       '2026-10-25',
       '2026-10-26',
@@ -83,36 +83,36 @@ describe('poolChart', () => {
 });
 
 describe('userChart', () => {
-  const ev = (pool: string | null, kind: string, at: string, item: string): UserEventRow => ({
+  const ev = (group: string | null, kind: string, at: string, item: string): UserEventRow => ({
     user_id: 'ana',
-    group_id: pool,
+    group_id: group,
     kind,
     at,
     page_id: 's',
     has_media: false,
     item_key: item,
   });
-  // One splash written at home and shown in two pools; a ripple in Crew only.
+  // One page written at home and shown in two groups; a note in Crew only.
   const data = userChart({
     name: 'Ana',
     signedUp: '2026-10-26T18:00:00Z',
     events: [
-      ev(null, 'splash', '2026-10-27T18:00:00Z', 's1'),
-      ev('crew', 'splash', '2026-10-27T18:00:00Z', 's1'),
-      ev('club', 'splash', '2026-10-27T18:00:00Z', 's1'),
-      ev('crew', 'ripple', '2026-10-28T18:00:00Z', 'r1'),
+      ev(null, 'page', '2026-10-27T18:00:00Z', 's1'),
+      ev('crew', 'page', '2026-10-27T18:00:00Z', 's1'),
+      ev('club', 'page', '2026-10-27T18:00:00Z', 's1'),
+      ev('crew', 'note', '2026-10-28T18:00:00Z', 'r1'),
     ],
     opens: [open('ana', '2026-10-28T19:00:00Z')],
-    pools: [
-      { poolId: 'crew', name: 'Crew', joinedAt: '2026-10-26T18:00:00Z' },
-      { poolId: 'club', name: 'Club', joinedAt: '2026-10-27T17:00:00Z' },
+    groups: [
+      { groupId: 'crew', name: 'Crew', joinedAt: '2026-10-26T18:00:00Z' },
+      { groupId: 'club', name: 'Club', joinedAt: '2026-10-27T17:00:00Z' },
     ],
     trackingStart: '2026-10-26T00:00:00Z',
     now: Date.parse('2026-10-29T18:00:00Z'),
     zone: 'America/Vancouver',
   });
 
-  it('draws Home, then each pool from its join, then the unique line last', () => {
+  it('draws Home, then each group from its join, then the unique line last', () => {
     expect(data.days[0]).toBe('2026-10-26');
     expect(data.series.map((s) => [s.name, s.style, s.startIndex, s.hasOpens])).toEqual([
       ['Home', 'solid', 0, false],
@@ -122,7 +122,7 @@ describe('userChart', () => {
     ]);
   });
 
-  it('counts a cross-posted splash once per place, and once in the unique line', () => {
+  it('counts a cross-posted page once per place, and once in the unique line', () => {
     const [home, crew, club, unique] = data.series;
     expect([home, crew, club].map((s) => s.counts[1][0])).toEqual([1, 1, 1]);
     expect(unique.counts[1]).toEqual([1, 0, 0, 0, 0]);
@@ -133,19 +133,19 @@ describe('userChart', () => {
     expect(JSON.stringify(data)).not.toMatch(/"(crew|club|ana)"/);
   });
 
-  it('marks a pool splash shared from Home on a later day, not one shared the day it was written', () => {
+  it('marks a group page shared from Home on a later day, not one shared the day it was written', () => {
     const later = userChart({
       name: 'Ana',
       signedUp: '2026-10-26T18:00:00Z',
       events: [
-        ev(null, 'splash', '2026-10-26T18:00:00Z', 'old'),
-        ev('crew', 'splash', '2026-10-28T18:00:00Z', 'old'),
-        ev('crew', 'splash', '2026-10-28T19:00:00Z', 'joint'),
-        ev(null, 'splash', '2026-10-28T20:00:00Z', 'same'),
-        ev('crew', 'splash', '2026-10-28T20:00:00Z', 'same'),
+        ev(null, 'page', '2026-10-26T18:00:00Z', 'old'),
+        ev('crew', 'page', '2026-10-28T18:00:00Z', 'old'),
+        ev('crew', 'page', '2026-10-28T19:00:00Z', 'joint'),
+        ev(null, 'page', '2026-10-28T20:00:00Z', 'same'),
+        ev('crew', 'page', '2026-10-28T20:00:00Z', 'same'),
       ],
       opens: [],
-      pools: [{ poolId: 'crew', name: 'Crew', joinedAt: '2026-10-26T18:00:00Z' }],
+      groups: [{ groupId: 'crew', name: 'Crew', joinedAt: '2026-10-26T18:00:00Z' }],
       trackingStart: null,
       now: Date.parse('2026-10-29T18:00:00Z'),
       zone: 'America/Vancouver',

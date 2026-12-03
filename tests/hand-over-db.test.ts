@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
 import { asAdmin, asUser } from './as-user';
-import { handOn, othersLeave } from './pool-helpers';
+import { handOn, othersLeave } from './group-helpers';
 
 // Signing photos runs as the viewer (lib/media.ts): the server client is
 // whoever `as.user` names.
@@ -11,18 +11,18 @@ vi.mock('@/lib/supabase/server', async () => {
   return { createClient: async () => client(as.user) };
 });
 
-import { signBoardPhotos, signRippleMedia } from '@/lib/media';
+import { signBoardPhotos, signNoteMedia } from '@/lib/media';
 import { MEDIA_BUCKET } from '@/lib/media-bucket';
 
 /**
  * A record others wrote in outlives its owner (0061, H46). Ana's record is
  * shared to Crew (Ben) and Club (Eve); Ben writes in Crew's thread, Eve in
- * Club's, and Cal reacts to Ben's ripple. When Ana leaves with remove,
- * deletes the record or deletes her account, each pool where others wrote
+ * Club's, and Cal reacts to Ben's note. When Ana leaves with remove,
+ * deletes the record or deletes her account, each group where others wrote
  * gets a joint record with the record's title, icon and days, carrying that
- * pool's thread and layout; Ana's own ripples never go with it. Leaving with
- * keep hands nothing over: the record stays in the pool. What members said
- * in a pool to Ana's own ripples stays there on a placeholder ("This part
+ * group's thread and layout; Ana's own notes never go with it. Leaving with
+ * keep hands nothing over: the record stays in the group. What members said
+ * in a group to Ana's own notes stays there on a placeholder ("This part
  * was removed"). After leaving, Ana still reads, and sees the photos of,
  * the thread as it stood.
  *
@@ -30,7 +30,7 @@ import { MEDIA_BUCKET } from '@/lib/media-bucket';
  */
 
 const people: string[] = [];
-const pools: string[] = [];
+const groups: string[] = [];
 
 async function person(name: string): Promise<string> {
   const admin = asAdmin();
@@ -46,7 +46,11 @@ async function person(name: string): Promise<string> {
   return id;
 }
 
-async function openPool(owner: string, name: string, members: string[]): Promise<[string, string]> {
+async function openGroup(
+  owner: string,
+  name: string,
+  members: string[],
+): Promise<[string, string]> {
   const made = await asUser(owner).rpc('create_group', {
     p_name: name,
     p_kind: null as unknown as 'friends',
@@ -55,7 +59,7 @@ async function openPool(owner: string, name: string, members: string[]): Promise
   });
   if (made.error) throw made.error;
   const id = made.data!;
-  pools.push(id);
+  groups.push(id);
   const token = (await asUser(owner).rpc('create_invite', { p_group: id })).data![0].token;
   for (const who of members) {
     const joined = await asUser(who).rpc('join_group', {
@@ -65,16 +69,16 @@ async function openPool(owner: string, name: string, members: string[]): Promise
     });
     if (joined.error) throw joined.error;
   }
-  const lane = (
+  const category = (
     await asUser(owner).from('group_categories').select('id').eq('group_id', id).single()
   ).data!.id;
-  return [id, lane];
+  return [id, category];
 }
 
-async function write(who: string, note: string, splash: string, pool: string | null) {
+async function write(who: string, note: string, page: string, group: string | null) {
   const made = await asUser(who)
     .from('notes')
-    .insert({ author_id: who, body: note, page_id: splash, thread_group_id: pool })
+    .insert({ author_id: who, body: note, page_id: page, thread_group_id: group })
     .select('id')
     .single();
   if (made.error) throw made.error;
@@ -89,11 +93,11 @@ type World = {
   crew: string;
   club: string;
   record: string;
-  anaRipple: string;
-  /** When Ana's answered ripple was written: its placeholder keeps the moment. */
+  anaNote: string;
+  /** When Ana's answered note was written: its placeholder keeps the moment. */
   anaAt: string;
-  benRipple: string;
-  eveRipple: string;
+  benNote: string;
+  eveNote: string;
 };
 
 /** Ana's record "Tofino" 🏄 on 3–5 Oct, shared to Crew and Club, with a side in each. */
@@ -104,13 +108,13 @@ async function world(): Promise<World> {
     await person('Cal'),
     await person('Eve'),
   ];
-  const [crew, crewLane] = await openPool(ana, 'Crew', [ben, cal]);
-  const [club, clubLane] = await openPool(ana, 'Club', [eve]);
+  const [crew, crewCategory] = await openGroup(ana, 'Crew', [ben, cal]);
+  const [club, clubCategory] = await openGroup(ana, 'Club', [eve]);
   // Ana writes and leaves as a member: the owner cannot leave (0064).
   await handOn(crew, ana, cal);
   await handOn(club, ana, eve);
   const record = crypto.randomUUID();
-  const lane = (await asAdmin().from('my_categories').select('id').eq('user_id', ana).single())
+  const category = (await asAdmin().from('my_categories').select('id').eq('user_id', ana).single())
     .data!.id;
   const made = await asUser(ana).from('pages').insert({
     id: record,
@@ -119,54 +123,54 @@ async function world(): Promise<World> {
     icon: '🏄',
     declared_start: '2026-10-03',
     declared_end: '2026-10-05',
-    declared_category_id: lane,
+    declared_category_id: category,
   });
   if (made.error) throw made.error;
-  const anaRipple = await write(ana, 'Ana wrote', record, null);
+  const anaNote = await write(ana, 'Ana wrote', record, null);
   // Nobody answers this one: it leaves no placeholder.
   await write(ana, 'Ana, unanswered', record, null);
-  for (const [pool, poolLane, who] of [
-    [crew, crewLane, [ben, cal]],
-    [club, clubLane, [eve]],
+  for (const [group, groupCategory, who] of [
+    [crew, crewCategory, [ben, cal]],
+    [club, clubCategory, [eve]],
   ] as const) {
     const placed = await asUser(ana)
       .from('page_placements')
-      .insert({ page_id: record, group_id: pool, group_category_id: poolLane });
+      .insert({ page_id: record, group_id: group, group_category_id: groupCategory });
     if (placed.error) throw placed.error;
     const together = await asUser(ana).rpc('set_placement_together', {
       p_page: record,
-      p_group: pool,
+      p_group: group,
       p_users: [...who],
       p_everyone: false,
     });
     if (together.error) throw together.error;
   }
-  const benRipple = await write(ben, 'Ben in Crew', record, crew);
-  const eveRipple = await write(eve, 'Eve in Club', record, club);
+  const benNote = await write(ben, 'Ben in Crew', record, crew);
+  const eveNote = await write(eve, 'Eve in Club', record, club);
   const reacted = await asUser(cal)
     .from('note_reactions')
-    .insert({ note_id: benRipple, user_id: cal, emoji: '🔥' });
+    .insert({ note_id: benNote, user_id: cal, emoji: '🔥' });
   if (reacted.error) throw reacted.error;
-  // Members answer Ana's own ripple, each in their pool; Ana reacts to it herself.
+  // Members answer Ana's own note, each in their group; Ana reacts to it herself.
   const replied = await asUser(cal).rpc('add_reply', {
-    p_note: anaRipple,
+    p_note: anaNote,
     p_body: 'Cal on Ana',
   });
   if (replied.error) throw replied.error;
-  for (const [who, emoji, pool] of [
+  for (const [who, emoji, group] of [
     [cal, '👏', crew],
     [eve, '🌊', club],
   ] as const) {
     const done = await asUser(who)
       .from('note_reactions')
-      .insert({ note_id: anaRipple, user_id: who, emoji, thread_group_id: pool });
+      .insert({ note_id: anaNote, user_id: who, emoji, thread_group_id: group });
     if (done.error) throw done.error;
   }
   const own = await asUser(ana)
     .from('note_reactions')
-    .insert({ note_id: anaRipple, user_id: ana, emoji: '❤️' });
+    .insert({ note_id: anaNote, user_id: ana, emoji: '❤️' });
   if (own.error) throw own.error;
-  const anaAt = (await asAdmin().from('notes').select('created_at').eq('id', anaRipple).single())
+  const anaAt = (await asAdmin().from('notes').select('created_at').eq('id', anaNote).single())
     .data!.created_at;
   const laid = await asUser(ben).rpc('set_board_layout', {
     p_page: record,
@@ -174,16 +178,16 @@ async function world(): Promise<World> {
     p_patch: { label: { x: 0.2 } } as never,
   });
   if (laid.error) throw laid.error;
-  return { ana, ben, cal, eve, crew, club, record, anaRipple, anaAt, benRipple, eveRipple };
+  return { ana, ben, cal, eve, crew, club, record, anaNote, anaAt, benNote, eveNote };
 }
 
-/** The joint record a pool's thread went to, as a member there reads it. */
-async function jointIn(who: string, pool: string) {
+/** The joint record a group's thread went to, as a member there reads it. */
+async function jointIn(who: string, group: string) {
   return (
     await asUser(who)
       .from('pages')
       .select('id, title, icon, declared_start, declared_end, owner_id, group_id')
-      .eq('group_id', pool)
+      .eq('group_id', group)
       .is('owner_id', null)
   ).data!;
 }
@@ -191,12 +195,12 @@ async function jointIn(who: string, pool: string) {
 const sees = async (who: string, id: string): Promise<boolean> =>
   ((await asUser(who).from('notes').select('id').eq('id', id)).data ?? []).length === 1;
 
-/** Every pool's joint record holds its own thread, and members keep all of theirs. */
-async function expectHandedOver(w: World, poolsHanded: ('crew' | 'club')[]): Promise<void> {
-  for (const which of poolsHanded) {
-    const [pool, member, ripple] =
-      which === 'crew' ? [w.crew, w.ben, w.benRipple] : [w.club, w.eve, w.eveRipple];
-    const joint = await jointIn(member, pool);
+/** Every group's joint record holds its own thread, and members keep all of theirs. */
+async function expectHandedOver(w: World, groupsHanded: ('crew' | 'club')[]): Promise<void> {
+  for (const which of groupsHanded) {
+    const [group, member, note] =
+      which === 'crew' ? [w.crew, w.ben, w.benNote] : [w.club, w.eve, w.eveNote];
+    const joint = await jointIn(member, group);
     expect(joint).toHaveLength(1);
     expect(joint[0]).toMatchObject({
       title: 'Tofino',
@@ -205,17 +209,17 @@ async function expectHandedOver(w: World, poolsHanded: ('crew' | 'club')[]): Pro
       declared_end: '2026-10-05',
     });
     const moved = (
-      await asUser(member).from('notes').select('page_id, thread_group_id').eq('id', ripple)
+      await asUser(member).from('notes').select('page_id, thread_group_id').eq('id', note)
     ).data!;
     expect(moved).toEqual([{ page_id: joint[0].id, thread_group_id: null }]);
-    // The owner's ripples are never carried over.
-    expect(await sees(member, w.anaRipple)).toBe(false);
+    // The owner's notes are never carried over.
+    expect(await sees(member, w.anaNote)).toBe(false);
     const onJoint = (
       await asUser(member).from('notes').select('author_id').eq('page_id', joint[0].id)
     ).data!;
     expect(onJoint.map((r) => r.author_id)).not.toContain(w.ana);
 
-    // What members said to Ana's ripple stays, on a placeholder in its place:
+    // What members said to Ana's note stays, on a placeholder in its place:
     // one, for the one answered; none of Ana's own; in order (before Ben's).
     const parts = (
       await asUser(member)
@@ -240,17 +244,17 @@ async function expectHandedOver(w: World, poolsHanded: ('crew' | 'club')[]): Pro
     ).data!.map((r) => r.body);
     expect(replies).toEqual(which === 'crew' ? ['Cal on Ana'] : []);
   }
-  if (poolsHanded.includes('crew')) {
+  if (groupsHanded.includes('crew')) {
     const joint = (await jointIn(w.ben, w.crew))[0];
-    // Cal's reaction followed Ben's ripple, and the pool's layout the record.
+    // Cal's reaction followed Ben's note, and the group's layout the record.
     expect(
-      (await asUser(w.cal).from('note_reactions').select('emoji').eq('note_id', w.benRipple)).data,
+      (await asUser(w.cal).from('note_reactions').select('emoji').eq('note_id', w.benNote)).data,
     ).toEqual([{ emoji: '🔥' }]);
     const layout = (
       await asAdmin()
         .from('board_layouts')
         .select('page_id')
-        .eq('scope', 'pool')
+        .eq('scope', 'group')
         .eq('group_id', w.crew)
     ).data!;
     expect(layout).toEqual([{ page_id: joint.id }]);
@@ -270,7 +274,7 @@ async function expectHandedOver(w: World, poolsHanded: ('crew' | 'club')[]): Pro
 afterAll(async () => {
   const admin = asAdmin();
   await admin.from('notes').delete().in('author_id', people);
-  for (const id of pools) await admin.from('groups').delete().eq('id', id);
+  for (const id of groups) await admin.from('groups').delete().eq('id', id);
   for (const id of people) {
     await admin.from('pages').delete().eq('owner_id', id);
     await admin.auth.admin.deleteUser(id);
@@ -278,21 +282,21 @@ afterAll(async () => {
 });
 
 describe('leaving with remove', () => {
-  it('hands the one pool’s thread over; the other pool keeps the record as it was', async () => {
+  it('hands the one group’s thread over; the other group keeps the record as it was', async () => {
     const w = await world();
     const left = await asUser(w.ana).rpc('leave_group', { p_group: w.crew, p_keep: false });
     expect(left.error).toBeNull();
     await expectHandedOver(w, ['crew']);
-    // Club: the record, Ana's ripple and Eve's side, untouched.
-    expect(await sees(w.eve, w.eveRipple)).toBe(true);
-    expect(await sees(w.eve, w.anaRipple)).toBe(true);
+    // Club: the record, Ana's note and Eve's side, untouched.
+    expect(await sees(w.eve, w.eveNote)).toBe(true);
+    expect(await sees(w.eve, w.anaNote)).toBe(true);
     expect(await jointIn(w.eve, w.club)).toHaveLength(0);
-    // Ana keeps her record, her ripple, and Crew's thread as it stood.
+    // Ana keeps her record, her note, and Crew's thread as it stood.
     expect((await asUser(w.ana).from('pages').select('id').eq('id', w.record)).data).toHaveLength(
       1,
     );
-    expect(await sees(w.ana, w.anaRipple)).toBe(true);
-    expect(await sees(w.ana, w.benRipple)).toBe(true);
+    expect(await sees(w.ana, w.anaNote)).toBe(true);
+    expect(await sees(w.ana, w.benNote)).toBe(true);
     const joint = (await jointIn(w.ben, w.crew))[0];
     const later = await write(w.ben, 'Ben, after', joint.id, null);
     expect(await sees(w.ben, later)).toBe(true);
@@ -308,7 +312,7 @@ describe('leaving with remove', () => {
     expect(placed).toEqual([{ shared: false, handed_to: joint.id }]);
   });
 
-  it('hands each pool’s thread over separately when Ana leaves both', async () => {
+  it('hands each group’s thread over separately when Ana leaves both', async () => {
     const w = await world();
     expect(
       (await asUser(w.ana).rpc('leave_group', { p_group: w.crew, p_keep: false })).error,
@@ -319,20 +323,20 @@ describe('leaving with remove', () => {
     await expectHandedOver(w, ['crew', 'club']);
     expect((await jointIn(w.ben, w.crew))[0].id).not.toBe((await jointIn(w.eve, w.club))[0].id);
     // Ben never reads Club's thread, nor Eve Crew's.
-    expect(await sees(w.ben, w.eveRipple)).toBe(false);
-    expect(await sees(w.eve, w.benRipple)).toBe(false);
+    expect(await sees(w.ben, w.eveNote)).toBe(false);
+    expect(await sees(w.eve, w.benNote)).toBe(false);
   });
 
   it('leaves a record no one else wrote on to today’s rule', async () => {
     const w = await world();
     const quiet = crypto.randomUUID();
     await asUser(w.ana).from('pages').insert({ id: quiet, owner_id: w.ana, title: 'Quiet' });
-    const lane = (
+    const category = (
       await asUser(w.ana).from('group_categories').select('id').eq('group_id', w.crew).single()
     ).data!.id;
     await asUser(w.ana)
       .from('page_placements')
-      .insert({ page_id: quiet, group_id: w.crew, group_category_id: lane });
+      .insert({ page_id: quiet, group_id: w.crew, group_category_id: category });
     await asUser(w.ana).rpc('leave_group', { p_group: w.crew, p_keep: false });
     const joints = (await jointIn(w.ben, w.crew)).map((j) => j.title);
     expect(joints).toEqual(['Tofino']);
@@ -340,17 +344,17 @@ describe('leaving with remove', () => {
   });
 });
 
-describe('leaving with remove, my record written in that pool', () => {
+describe('leaving with remove, my record written in that group', () => {
   it('hands its thread over, and the record stays mine and editable, its origin handed', async () => {
     const w = await world();
     const own = crypto.randomUUID();
-    const lane = (
+    const category = (
       await asUser(w.ana).from('group_categories').select('id').eq('group_id', w.crew).single()
     ).data!.id;
     const made = await asUser(w.ana).rpc('create_own_group_page', {
       p_id: own,
       p_group: w.crew,
-      p_group_category: lane,
+      p_group_category: category,
       p_title: 'Swim',
     });
     expect(made.error).toBeNull();
@@ -375,14 +379,14 @@ describe('leaving with remove, my record written in that pool', () => {
 });
 
 describe('leaving with keep', () => {
-  it('hands nothing over: the record stays in the pool with every side', async () => {
+  it('hands nothing over: the record stays in the group with every side', async () => {
     const w = await world();
     expect(
       (await asUser(w.ana).rpc('leave_group', { p_group: w.crew, p_keep: true })).error,
     ).toBeNull();
     expect(await jointIn(w.ben, w.crew)).toHaveLength(0);
-    expect(await sees(w.ben, w.benRipple)).toBe(true);
-    expect(await sees(w.ben, w.anaRipple)).toBe(true);
+    expect(await sees(w.ben, w.benNote)).toBe(true);
+    expect(await sees(w.ben, w.anaNote)).toBe(true);
     expect((await asUser(w.ben).from('pages').select('id').eq('id', w.record)).data).toHaveLength(
       1,
     );
@@ -390,12 +394,12 @@ describe('leaving with keep', () => {
 });
 
 describe('deleting the record', () => {
-  it('hands every pool’s thread over, and Ana’s ripples go with the record', async () => {
+  it('hands every group’s thread over, and Ana’s notes go with the record', async () => {
     const w = await world();
     const gone = await asUser(w.ana).from('pages').delete().eq('id', w.record);
     expect(gone.error).toBeNull();
     await expectHandedOver(w, ['crew', 'club']);
-    expect((await asAdmin().from('notes').select('id').eq('id', w.anaRipple)).data).toHaveLength(0);
+    expect((await asAdmin().from('notes').select('id').eq('id', w.anaNote)).data).toHaveLength(0);
     // No post of one for anyone: their words stay together.
     expect(
       (await asAdmin().from('pages').select('id').eq('owner_id', w.ben).eq('title', 'Tofino')).data,
@@ -415,18 +419,18 @@ describe('deleting the record', () => {
       .from('note_reactions')
       .insert({ note_id: part, user_id: w.ben, emoji: '👀' });
     expect(reaction.error).not.toBeNull();
-    // Ben wrote the only authored ripple there, but Cal's words hang on the placeholder.
+    // Ben wrote the only authored note there, but Cal's words hang on the placeholder.
     const removed = await asUser(w.ben).rpc('delete_joint_page', { p_page: joint.id });
     expect(removed.error?.message).toMatch(/by other members/);
   });
 
-  it('deleting the pool afterwards returns Ben’s ripple to him; the placeholder goes with the pool', async () => {
+  it('deleting the group afterwards returns Ben’s note to him; the placeholder goes with the group', async () => {
     const w = await world();
     await asUser(w.ana).from('pages').delete().eq('id', w.record);
     await othersLeave(w.crew, w.cal);
     const done = await asUser(w.cal).rpc('delete_group', { p_group: w.crew });
     expect(done.error).toBeNull();
-    const bens = (await asAdmin().from('notes').select('page_id').eq('id', w.benRipple).single())
+    const bens = (await asAdmin().from('notes').select('page_id').eq('id', w.benNote).single())
       .data!;
     const post = (await asAdmin().from('pages').select('owner_id').eq('id', bens.page_id!).single())
       .data!;
@@ -435,7 +439,7 @@ describe('deleting the record', () => {
 });
 
 describe('deleting the account', () => {
-  it('hands every pool’s thread over before Ana’s records and ripples go', async () => {
+  it('hands every group’s thread over before Ana’s records and notes go', async () => {
     const w = await world();
     const gone = await asAdmin().auth.admin.deleteUser(w.ana);
     expect(gone.error).toBeNull();
@@ -450,13 +454,13 @@ describe('deleting the account', () => {
 describe('deleting the account of a joint record’s opener', () => {
   async function opened(w: World, othersWrite: boolean): Promise<{ joint: string; mine: string }> {
     const joint = crypto.randomUUID();
-    const lane = (
+    const category = (
       await asUser(w.ana).from('group_categories').select('id').eq('group_id', w.crew).single()
     ).data!.id;
     const made = await asUser(w.ana).rpc('create_together_page', {
       p_id: joint,
       p_group: w.crew,
-      p_group_category: lane,
+      p_group_category: category,
       p_title: 'Board night',
       p_icon: '🎲',
       p_declared_start: null as unknown as string,
@@ -474,7 +478,7 @@ describe('deleting the account of a joint record’s opener', () => {
     return { joint, mine };
   }
 
-  it('one others wrote in stays, opened by no one; Ana’s ripple leaves a placeholder holding Cal’s reaction', async () => {
+  it('one others wrote in stays, opened by no one; Ana’s note leaves a placeholder holding Cal’s reaction', async () => {
     const w = await world();
     const { joint, mine } = await opened(w, true);
     const gone = await asAdmin().auth.admin.deleteUser(w.ana);
@@ -531,12 +535,12 @@ describe('photos in the thread Ana handed over', () => {
       (await asUser(w.ana).rpc('leave_group', { p_group: w.crew, p_keep: false })).error,
     ).toBeNull();
     as.user = w.ana;
-    expect((await signRippleMedia(photo.data!.id, 'full'))[path]).toBeTruthy();
+    expect((await signNoteMedia(photo.data!.id, 'full'))[path]).toBeTruthy();
     // Home's cards sign through the same check, batched.
-    const board = await signBoardPhotos([{ rippleId: photo.data!.id, path }]);
+    const board = await signBoardPhotos([{ noteId: photo.data!.id, path }]);
     expect(board[path]).toBeTruthy();
     as.user = w.ben;
-    expect((await signRippleMedia(photo.data!.id, 'full'))[path]).toBeTruthy();
+    expect((await signNoteMedia(photo.data!.id, 'full'))[path]).toBeTruthy();
 
     // One written on the joint record after Ana left is not hers to see.
     const joint = (await jointIn(w.ben, w.crew))[0];
@@ -547,7 +551,7 @@ describe('photos in the thread Ana handed over', () => {
       .single();
     expect(later.error).toBeNull();
     as.user = w.ana;
-    expect(await signRippleMedia(later.data!.id, 'full')).toEqual({});
+    expect(await signNoteMedia(later.data!.id, 'full')).toEqual({});
     await asAdmin().storage.from(MEDIA_BUCKET).remove([path]);
   });
 });

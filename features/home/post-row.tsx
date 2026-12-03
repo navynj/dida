@@ -7,16 +7,16 @@ import { CommitRing } from '@/components/ui/waves';
 import { Monogram } from '@/components/ui/monogram';
 import { Avatar, PersonName } from '@/features/people/avatar';
 
-import { postIcon, shownPools, type Card, type CardLane } from './grid';
+import { postIcon, shownGroups, type Card, type CardCategory } from './grid';
 
 /** The icon's room, and the ring's bound around it. */
 const DISC_PX = 28;
 const RING_PX = 96;
 
 /**
- * A post as a row (review): in a day list — the List view and a lane's page
+ * A post as a row (review): in a day list — the List view and a category's page
  * alike — a plain line with no background of any kind: its icon, its title,
- * its lane chip (its pool's monogram instead, on Home, where it is shared),
+ * its category chip (its group's monogram instead, on Home, where it is shared),
  * a joint record's faces, and how many reactions it has, if any. The date
  * dividers above join the rows. The post the stack is reading is the one row
  * in full white; the others at 85%. The ring plays around the icon when Home
@@ -24,36 +24,36 @@ const RING_PX = 96;
  */
 export function PostRow({
   card,
-  lane,
+  category,
   current,
   ring,
-  showLane = true,
+  showCategory = true,
   after,
   onPick,
 }: {
   card: Card;
-  lane: CardLane | null;
+  category: CardCategory | null;
   /** The post the stack is reading: the one row at full white. */
   current: boolean;
   /** The ring's sequence number while it plays here, else null. */
   ring: number | null;
-  /** The lane as a chip at the end; off on a lane's own page, where every row shares it. */
-  showLane?: boolean;
-  /** At the row's end, after the lane chip: a joint splash's faces and count (review). */
+  /** The category as a chip at the end; off on a category's own page, where every row shares it. */
+  showCategory?: boolean;
+  /** At the row's end, after the category chip: a joint page's faces and count (review). */
   after?: ReactNode;
   onPick: (id: string) => void;
 }) {
-  const title = card.splash.title.trim() || card.splash.ghostTitle || 'Untitled';
-  const glyph = postIcon(card.splash, lane);
+  const title = card.page.title.trim() || card.page.ghostTitle || 'Untitled';
+  const glyph = postIcon(card.page, category);
   // What readers left on it (H25), counted; nothing when nobody has.
   const reactions = card.responded?.value.reactions.length ?? 0;
   return (
     <button
       type="button"
-      data-pill={card.splash.id}
+      data-pill={card.page.id}
       data-dived={current ? undefined : ''}
       data-ring={ring !== null ? '' : undefined}
-      onClick={() => onPick(card.splash.id)}
+      onClick={() => onPick(card.page.id)}
       data-joint-pill={card.together ? '' : undefined}
       className={`flex w-full min-w-0 items-center gap-3 py-2 text-left ${
         current ? 'text-white' : 'text-white/85'
@@ -82,16 +82,16 @@ export function PostRow({
       </span>
       <span
         className={`min-w-0 flex-1 truncate text-sm font-semibold ${
-          card.splash.title.trim() ? '' : 'opacity-60'
+          card.page.title.trim() ? '' : 'opacity-60'
         }`}
       >
         {title}
       </span>
-      {shownPools(card).map((pool) => (
-        // Where it is shared (H23, H78): a pool's record its pool, my record every
-        // pool it is shared to. No chip is Only me, the default.
-        <span key={pool.name} data-row-pool className="flex shrink-0">
-          <Monogram name={pool.name} size="chip" photo={pool.photo} />
+      {shownGroups(card).map((group) => (
+        // Where it is shared (H23, H78): a group's record its group, my record every
+        // group it is shared to. No chip is Only me, the default.
+        <span key={group.name} data-row-group className="flex shrink-0">
+          <Monogram name={group.name} size="chip" photo={group.photo} />
         </span>
       ))}
       {card.authorFace && card.authorId && !(card.joint || card.together) ? (
@@ -106,7 +106,7 @@ export function PostRow({
         </span>
       ) : null}
       {card.author ? (
-        // In a pool's Date view each row says whose it is (H23).
+        // In a group's Date view each row says whose it is (H23).
         <span
           data-row-author
           className="max-w-20 shrink-0 truncate text-[10px] font-medium text-white/70"
@@ -114,10 +114,10 @@ export function PostRow({
           <PersonName id={card.authorId} name={card.authorName ?? card.author} />
         </span>
       ) : null}
-      {showLane && lane && !card.pools?.length ? (
+      {showCategory && category && !card.groups?.length ? (
         <span className="inline-flex h-5 shrink-0 items-center gap-1 rounded-full border border-white/25 px-2 text-[10px] text-white/80">
-          {lane.icon ? <span aria-hidden>{lane.icon}</span> : null}
-          {lane.name}
+          {category.icon ? <span aria-hidden>{category.icon}</span> : null}
+          {category.name}
         </span>
       ) : null}
       {after}

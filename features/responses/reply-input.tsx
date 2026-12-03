@@ -47,15 +47,15 @@ export function ReplyInput({
         onChange={(event) => setBody(event.target.value)}
         onKeyDown={key}
         // Grows with its words, to four lines of 20px and no further.
-        className="writing-field border-pool-200 text-ink placeholder:text-pool-500 field-sizing-content max-h-[88px] min-w-0 flex-1 resize-none rounded-2xl border bg-white px-3 py-1 text-sm leading-5 outline-none"
+        className="writing-field text-ink field-sizing-content max-h-[88px] min-w-0 flex-1 resize-none rounded-2xl border border-gray-200 bg-white px-3 py-1 text-sm leading-5 outline-none placeholder:text-gray-500"
       />
       {REPLY_MAX - body.length <= NEAR_LIMIT ? (
-        <span className="text-pool-500 pb-1.5 text-[10px] tabular-nums">
+        <span className="pb-1.5 text-[10px] text-gray-500 tabular-nums">
           {REPLY_MAX - body.length}
         </span>
       ) : null}
       {onCancel ? (
-        <button type="button" onClick={onCancel} className="text-pool-500 pb-1 text-xs">
+        <button type="button" onClick={onCancel} className="pb-1 text-xs text-gray-500">
           Cancel
         </button>
       ) : null}

@@ -1,7 +1,7 @@
 /**
  * The pill's wave glyph (review): the exported SVG, as given — two crests
  * and a trough on a 17 × 4 box, a 1.5 round pen — drawn wherever a post's
- * mark or a day's count is a wave: the pill's ripple button and the
+ * mark or a day's count is a wave: the pill's note button and the
  * calendar's day headers. One path, so the two can never drift apart; the
  * pen scales with the glyph, as the export's does.
  */

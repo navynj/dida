@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 
 import { recordOpen } from '@/features/app-opens/record-open';
 import { InstallOffer } from '@/features/install/install-offer';
-import { useSplashOpening } from '@/features/splash/opening-context';
+import { usePageOpening } from '@/features/page/opening-context';
 import { takeOpenMarker } from '@/lib/app-opens';
 import { setBadge } from '@/lib/notifications/badge';
 
@@ -75,7 +75,7 @@ export function NotificationsProvider({
   // window and says where to go, and the app routes in place (public/sw.js).
   // A record opens as its sheet at once, from what the bell last listed (review).
   const router = useRouter();
-  const openings = useSplashOpening();
+  const openings = usePageOpening();
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
     function onMessage(event: MessageEvent): void {

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const refreshed = vi.hoisted(() => ({ count: 0 }));
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/pool/P3TxKv9YLYpbrwUwiJ9ydE',
+  usePathname: () => '/group/P3TxKv9YLYpbrwUwiJ9ydE',
   useRouter: () => ({ refresh: () => (refreshed.count += 1) }),
 }));
 const captured = vi.hoisted(() => [] as unknown[]);
@@ -39,13 +39,13 @@ describe('a page area that draws nothing', () => {
     expect(refreshed.count).toBe(0);
     act(() => void vi.advanceTimersByTime(200));
     expect(refreshed.count).toBe(1);
-    expect(warned).toEqual(['[watchdog] Page rendered nothing for 3s at /pool/[id] (refresh)']);
+    expect(warned).toEqual(['[watchdog] Page rendered nothing for 3s at /group/[id] (refresh)']);
     expect(container.ownerDocument.querySelector('[data-page-lost]')).toBeNull();
 
     act(() => void vi.advanceTimersByTime(3_000));
     expect(refreshed.count).toBe(1);
     expect(warned[1]).toBe(
-      '[watchdog] Page still rendered nothing after a refresh, 6s at /pool/[id] (reload)',
+      '[watchdog] Page still rendered nothing after a refresh, 6s at /group/[id] (reload)',
     );
     const lost = container.ownerDocument.querySelector('[data-page-lost]')!;
     expect(lost.textContent).toContain('Something went wrong.');

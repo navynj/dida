@@ -4,27 +4,27 @@ import { useEffect, useState } from 'react';
 
 import { UnderlineTabs } from '@/components/ui/underline-tabs';
 import { usePushState } from '@/features/install/push-setup';
-import { PoolSheet, SheetTitle } from '@/features/pool/sheet';
-import type { PoolNotificationPrefs } from '@/lib/queries/notifications';
+import { GroupSheet, SheetTitle } from '@/features/group/sheet';
+import type { GroupNotificationPrefs } from '@/lib/queries/notifications';
 
-import { loadMyPoolsNotificationPrefs, loadPoolNotificationPrefs } from './actions';
+import { loadMyGroupsNotificationPrefs, loadGroupNotificationPrefs } from './actions';
 import { disablePush, pushState } from './push-client';
 import { GlobalNotificationSwitches } from './notification-settings';
-import { PoolNotifications } from './pool-notifications';
+import { GroupNotifications } from './group-notifications';
 
-/** Where the bell was opened (0059): a pool, with whether I made it, or Home. */
-export type BellPlace = { poolId: string; name: string; isCreator: boolean } | null;
+/** Where the bell was opened (0059): a group, with whether I made it, or Home. */
+export type BellPlace = { groupId: string; name: string; isCreator: boolean } | null;
 
 type Loaded =
-  | { kind: 'pool'; prefs: PoolNotificationPrefs }
-  | { kind: 'home'; pools: { poolId: string; name: string; prefs: PoolNotificationPrefs }[] };
+  | { kind: 'group'; prefs: GroupNotificationPrefs }
+  | { kind: 'home'; groups: { groupId: string; name: string; prefs: GroupNotificationPrefs }[] };
 
 /**
  * Notification settings (0059), from the gear on the bell's sheet: the two
- * that hold everywhere — Pause all, Show titles — then, in a pool, mine
+ * that hold everywhere — Pause all, Show titles — then, in a group, mine
  * there and the defaults for its members (its creator's to set, read-only
- * for the rest); on Home, mine in each pool, one group each. What is not
- * yet read shows as rows to come, never a blank sheet. On Home the pools
+ * for the rest); on Home, mine in each group, one group each. What is not
+ * yet read shows as rows to come, never a blank sheet. On Home the groups
  * are underline tabs, one shown at a time (H42h).
  */
 export function NotificationSettingsSheet({
@@ -36,78 +36,78 @@ export function NotificationSettingsSheet({
 }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  const poolId = place?.poolId ?? null;
+  const groupId = place?.groupId ?? null;
   useEffect(() => {
     let live = true;
-    (poolId
-      ? loadPoolNotificationPrefs(poolId).then((prefs) => ({ kind: 'pool' as const, prefs }))
-      : loadMyPoolsNotificationPrefs().then((pools) => ({ kind: 'home' as const, pools }))
+    (groupId
+      ? loadGroupNotificationPrefs(groupId).then((prefs) => ({ kind: 'group' as const, prefs }))
+      : loadMyGroupsNotificationPrefs().then((groups) => ({ kind: 'home' as const, groups }))
     )
       .then((next) => live && setLoaded(next))
       .catch(() => live && setFailed('Notification settings could not be loaded.'));
     return () => {
       live = false;
     };
-  }, [poolId]);
+  }, [groupId]);
 
   return (
-    <PoolSheet label="Notification settings" onClose={onClose}>
+    <GroupSheet label="Notification settings" onClose={onClose}>
       <SheetTitle>Notification settings</SheetTitle>
       <section data-notification-settings className="flex flex-col gap-4">
         <GlobalNotificationSwitches />
       </section>
       {failed ? (
-        <p role="alert" className="text-pool-500 mt-6 text-sm">
+        <p role="alert" className="mt-6 text-sm text-gray-500">
           {failed}
         </p>
       ) : loaded === null ? (
         <PendingRows />
-      ) : loaded.kind === 'pool' && place ? (
-        <PoolNotifications
-          poolId={place.poolId}
+      ) : loaded.kind === 'group' && place ? (
+        <GroupNotifications
+          groupId={place.groupId}
           isCreator={place.isCreator}
           prefs={loaded.prefs}
           title={`In ${place.name}`}
         />
       ) : loaded.kind === 'home' ? (
-        loaded.pools.length === 0 ? (
-          <p className="text-pool-500 mt-6 text-sm">You are in no group yet.</p>
+        loaded.groups.length === 0 ? (
+          <p className="mt-6 text-sm text-gray-500">You are in no group yet.</p>
         ) : (
-          <HomePools pools={loaded.pools} />
+          <HomeGroups groups={loaded.groups} />
         )
       ) : null}
       <DeviceOff />
-    </PoolSheet>
+    </GroupSheet>
   );
 }
 
 /**
- * Home's pools (H42h): one underline tab per pool, the first chosen, and my
- * notifications in the one chosen. Every pool's group stays mounted, the
+ * Home's groups (H42h): one underline tab per group, the first chosen, and my
+ * notifications in the one chosen. Every group's group stays mounted, the
  * others hidden, so what was just set in one is still there coming back.
  */
-function HomePools({
-  pools,
+function HomeGroups({
+  groups,
 }: {
-  pools: { poolId: string; name: string; prefs: PoolNotificationPrefs }[];
+  groups: { groupId: string; name: string; prefs: GroupNotificationPrefs }[];
 }) {
-  const [picked, setPicked] = useState(pools[0]!.poolId);
-  const current = pools.some((p) => p.poolId === picked) ? picked : pools[0]!.poolId;
+  const [picked, setPicked] = useState(groups[0]!.groupId);
+  const current = groups.some((p) => p.groupId === picked) ? picked : groups[0]!.groupId;
   return (
-    <section data-notification-pools className="mt-8">
+    <section data-notification-groups className="mt-8">
       <UnderlineTabs
-        tabs={pools.map((pool) => ({ key: pool.poolId, label: pool.name }))}
+        tabs={groups.map((group) => ({ key: group.groupId, label: group.name }))}
         current={current}
         onSelect={setPicked}
         label="Groups"
-        data="notification-pool"
+        data="notification-group"
       />
-      {pools.map((pool) => (
-        <div key={pool.poolId} hidden={pool.poolId !== current}>
-          <PoolNotifications
-            poolId={pool.poolId}
+      {groups.map((group) => (
+        <div key={group.groupId} hidden={group.groupId !== current}>
+          <GroupNotifications
+            groupId={group.groupId}
             isCreator={false}
-            prefs={pool.prefs}
+            prefs={group.prefs}
             title={null}
             mineOnly
           />
@@ -120,7 +120,7 @@ function HomePools({
 /**
  * At the very bottom, after a rule (review): this device's notifications
  * turned off — its subscription gone — only while they are on. Leave
- * Pool's quiet words: a step away, not an action to reach for.
+ * Group's quiet words: a step away, not an action to reach for.
  */
 function DeviceOff() {
   const [state, setState] = usePushState();
@@ -128,7 +128,7 @@ function DeviceOff() {
   const [message, setMessage] = useState<string | null>(null);
   if (state !== 'on') return null;
   return (
-    <section className="border-pool-100 mt-12 flex flex-col border-t pt-6">
+    <section className="mt-12 flex flex-col border-t border-gray-100 pt-6">
       <button
         type="button"
         data-device-notifications-off
@@ -144,12 +144,12 @@ function DeviceOff() {
             setBusy(false);
           }
         }}
-        className="text-pool-500 self-start py-2 text-sm disabled:opacity-40"
+        className="self-start py-2 text-sm text-gray-500 disabled:opacity-40"
       >
         Turn off notifications on this device
       </button>
       {message ? (
-        <p role="alert" className="text-pool-500 text-xs">
+        <p role="alert" className="text-xs text-gray-500">
           {message}
         </p>
       ) : null}
@@ -163,10 +163,10 @@ function PendingRows() {
     <div data-notification-settings-pending aria-busy className="mt-8 flex flex-col gap-4">
       {[0, 1, 2].map((row) => (
         <div key={row} className="flex flex-col gap-2">
-          <span className="bg-pool-100 h-3 w-24 rounded-full" />
+          <span className="h-3 w-24 rounded-full bg-gray-100" />
           <span className="flex gap-2">
-            <span className="bg-pool-100 h-7 w-16 rounded-full" />
-            <span className="bg-pool-100 h-7 w-16 rounded-full" />
+            <span className="h-7 w-16 rounded-full bg-gray-100" />
+            <span className="h-7 w-16 rounded-full bg-gray-100" />
           </span>
         </div>
       ))}

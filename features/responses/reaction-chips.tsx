@@ -122,7 +122,7 @@ export function ReactionChips({
             onPointerLeave={leave}
             onContextMenu={(event) => event.preventDefault()}
             className={`${CHIP} select-none ${
-              chip.mine ? 'bg-ink text-white' : 'border-pool-200 text-ink border bg-white'
+              chip.mine ? 'bg-ink text-white' : 'text-ink border border-gray-200 bg-white'
             }`}
           >
             <span aria-hidden>{chip.emoji}</span>
@@ -139,7 +139,7 @@ export function ReactionChips({
               if (floating) place();
               setPicking((open) => !open);
             }}
-            className={`${CHIP} border-pool-200 text-pool-500 border bg-white`}
+            className={`${CHIP} border border-gray-200 bg-white text-gray-500`}
           >
             +
           </button>
@@ -164,7 +164,7 @@ export function ReactionChips({
               data-reaction-who
               onClick={() => setShowing(null)}
               style={floating && anchor ? anchor : undefined}
-              className={`border-pool-200 text-ink z-50 flex flex-col gap-0.5 rounded-lg border bg-white px-3 py-2 text-xs shadow-sm ${
+              className={`text-ink z-50 flex flex-col gap-0.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs shadow-sm ${
                 floating && anchor ? '' : 'absolute top-full right-0 mt-1'
               }`}
             >
@@ -200,7 +200,7 @@ function Picker({
       aria-label="Pick a reaction"
       data-reaction-picker
       style={style ?? undefined}
-      className={`border-pool-200 z-50 flex items-center gap-1 rounded-full border bg-white p-1 shadow-sm ${
+      className={`z-50 flex items-center gap-1 rounded-full border border-gray-200 bg-white p-1 shadow-sm ${
         style ? '' : 'absolute top-full right-0 mt-1'
       }`}
       onKeyDown={(event) => event.key === 'Escape' && onClose()}
@@ -211,7 +211,7 @@ function Picker({
           type="button"
           data-reaction-quick={emoji}
           onClick={() => onPick(emoji)}
-          className="hover:bg-pool-100 flex h-8 w-8 items-center justify-center rounded-full text-lg"
+          className="flex h-8 w-8 items-center justify-center rounded-full text-lg hover:bg-gray-100"
         >
           {emoji}
         </button>
@@ -228,7 +228,7 @@ function Picker({
           if (isOneEmoji(one)) onPick(one);
           else setDraft(one);
         }}
-        className="border-pool-200 h-8 w-10 rounded-full border text-center text-base outline-none"
+        className="h-8 w-10 rounded-full border border-gray-200 text-center text-base outline-none"
       />
     </div>
   );
