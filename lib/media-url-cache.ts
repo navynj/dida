@@ -14,7 +14,12 @@ import { isStoragePath, type MediaVariant } from '@/lib/note-media';
  * the viewer's session read, or from a signing call that checked it.
  */
 
-const STORAGE_KEY = 'weming.media-urls.v1';
+/**
+ * v2 since the buckets moved (0083): a v1 URL names ripple-media, whose
+ * objects scripts/move-buckets.mjs removes, so it is dropped unread.
+ */
+const STORAGE_KEY = 'weming.media-urls.v2';
+const RETIRED_KEYS = ['weming.media-urls.v1'];
 /** A URL with less than this left is asked for again; the server reissues under a day. */
 const STALE_BEFORE_MS = 20 * 60 * 60 * 1000;
 /**
@@ -61,6 +66,7 @@ function load(): Map<string, Entry> {
   if (entries) return entries;
   entries = new Map();
   try {
+    for (const key of RETIRED_KEYS) window.localStorage.removeItem(key);
     const raw = window.localStorage.getItem(STORAGE_KEY);
     const stored = raw ? (JSON.parse(raw) as Record<string, Entry>) : {};
     const now = Date.now();

@@ -16,7 +16,8 @@ const REISSUE_BEFORE_MS = 24 * 60 * 60 * 1000;
 const ISSUED_MAX = 5000;
 
 /**
- * Per (backend, object) on this server: the same object is the same URL
+ * Per (backend, bucket, object) on this server (the bucket since 0083 moved
+ * them, so a URL issued for the old one is never handed out again): the same object is the same URL
  * across renders and requests, so the browser's copy answers. Holds no
  * decision about who may see it: that is asked before every read of it.
  */
@@ -37,7 +38,7 @@ export async function signMediaObjects(objects: string[]): Promise<Map<string, s
   const out = new Map<string, string>();
   const missing: string[] = [];
   for (const object of new Set(objects)) {
-    const hit = issued.get(`${backend.name}:${object}`);
+    const hit = issued.get(`${backend.name}:${MEDIA_BUCKET}:${object}`);
     if (hit && hit.expires - now > REISSUE_BEFORE_MS) out.set(object, hit.url);
     else missing.push(object);
   }
@@ -46,7 +47,7 @@ export async function signMediaObjects(objects: string[]): Promise<Map<string, s
   const signed = await backend.signedReadUrls(MEDIA_BUCKET, missing, SIGNED_URL_TTL_SECONDS);
   const expires = now + SIGNED_URL_TTL_SECONDS * 1000;
   for (const [object, url] of signed) {
-    const key = `${backend.name}:${object}`;
+    const key = `${backend.name}:${MEDIA_BUCKET}:${object}`;
     issued.delete(key);
     issued.set(key, { url, expires });
     out.set(object, url);

@@ -68,6 +68,16 @@ describe('one URL per photo copy', () => {
     expect(after.cachedMediaUrl('thumb', 'u1/a.webp')).toBe(url);
     after.clearMediaUrls();
     expect(after.cachedMediaUrl('thumb', 'u1/a.webp')).toBeNull();
+    expect(window.localStorage.getItem('weming.media-urls.v2')).toBeNull();
+  });
+
+  it('drops the v1 cache, whose URLs name the bucket 0083 emptied', async () => {
+    window.localStorage.setItem(
+      'weming.media-urls.v1',
+      JSON.stringify({ thumb: { 'u1/a.webp': urlFor('u1/a.webp', 7 * DAY) } }),
+    );
+    const cache = await freshModule();
+    expect(cache.cachedMediaUrl('thumb', 'u1/a.webp')).toBeNull();
     expect(window.localStorage.getItem('weming.media-urls.v1')).toBeNull();
   });
 
