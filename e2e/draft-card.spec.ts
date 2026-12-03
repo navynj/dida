@@ -491,7 +491,7 @@ for (const count of [1, 2, 6]) {
         const { data } = await admin
           .from('page_placements')
           .select('group_id, group_category_id, shared, pages!inner(owner_id)')
-          .eq('splashes.owner_id', sharer);
+          .eq('pages.owner_id', sharer);
         return (data ?? []).filter((p) => p.shared);
       };
       await expect.poll(async () => (await placed()).length).toBe(on);

@@ -19,7 +19,7 @@ import { discardMediaUploads, requestMediaUploads } from './upload-actions';
  * sent with a PUT to URLs the server issued for a path it minted in my own
  * folder (`requestMediaUploads`) — the browser never names where its bytes go.
  *
- * `ripples.media` holds **paths, never URLs**: a URL is a credential with an
+ * `notes.media` holds **paths, never URLs**: a URL is a credential with an
  * expiry baked in, and storing one would mean the row rots. The detail sheet
  * signs them on demand instead. Each new photo's size rides along in `meta`
  * (0070), for the action to store beside the path.
