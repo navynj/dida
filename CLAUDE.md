@@ -77,7 +77,7 @@ The database holds records someone actually wrote. Everything below outranks con
 - **Deletes are hard deletes** (privacy over recovery), including storage objects.
 - **Focus is the keyboard's (H78n).** No ring on a click, a tap or a sheet opening; keyboard focus draws 2px `--accent` with a 2px gap, under `FocusModality`'s `data-keyboard`. Never style `:focus` on a component.
 - **The deployment's origin is configuration, never source.** It reaches the app through `NEXT_PUBLIC_SITE_URL` and nothing else (`lib/site.ts` is the only reader), so one build serves a preview, a local run and production. A domain written into a file is a second source of truth that only disagrees once, and an origin mismatch fails _silently_ — S0's lesson. `pnpm lint` fails on it.
-- One vocabulary, one table: every remaining record is a row in `ripples`.
+- One vocabulary, one table: every remaining record is a row in `notes` (the Ripple's table since 0079).
 
 ## Design tokens and visual rules
 
@@ -113,6 +113,7 @@ The database holds records someone actually wrote. Everything below outranks con
 ## Code conventions
 
 - **Domain vocabulary in code.** Identifiers use Ripple, drop, timed, Link, Pool, Lane, Splash, Session, Swim, Locker, Submerge, List. Forbidden identifiers: post, entry, item, group, feed, stream, deck, follower, thread. If the word is retired in SPEC section 2, it does not appear in code either. ("Fragment", "block" and "post" are descriptive prose for a Ripple and a Splash, never identifiers. "Session" in code means a shelf (H21); the dormant live modules keep their old `session` identifiers until P3 renames them.)
+- **The database speaks plain names (0079, 2026-12-02).** Pool is `group`, Splash is `page`, Ripple is `note`, Lane is `category` in every table, column, type, function and policy: `groups`, `group_id`, `pages`, `page_id`, `notes`, `note_id`, `category_id`, `group_categories`, `category_mappings`; a note's words are `notes.body`. This overrides the forbidden-identifier list above for database names and the strings that carry them (`.from()`, `.rpc()`, selects, row fields), and only for those: TypeScript identifiers, files, routes and UI words keep the domain vocabulary. `group` alone is a reserved word in SQL, so a bare local is `the_group`. Storage bucket ids (`ripple-media`, `pool-photos`) and enum values (`audience_target` `'pool'`, a board layout's scope `'pool'`) are data and keep their old spelling. The compatibility objects 0079 leaves for the app it replaced are dropped by the contract in `supabase/contract/0080_rename_contract.sql`, moved into `supabase/migrations/` in a later release.
 - Structure: `app/` for routes and layouts, `features/<name>/` (components, hooks, queries colocated per feature: `features/home/`, `features/splash/`, `features/splash-sheet/`, `features/lanes/`), `components/ui/` for shared primitives (waves, chips, pills), `lib/` for supabase clients and utilities, `supabase/migrations/` for schema.
 - Server components for shells and data fetch; client components for anything that moves or accepts input. Keep components small; extract when a file passes ~150 lines.
 - TypeScript: strict, no `any`, explicit return types on exported functions. Validate at boundaries (forms, route handlers) with zod. Database types generated via `supabase gen types`.
