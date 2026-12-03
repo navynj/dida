@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { byNewest, placeCard, type Card } from '@/features/home/grid';
 import { draftCard, seatDraft, type StackDraft } from '@/features/home/stack-draft';
-import { summarizeSplash } from '@/features/splash/summary';
+import { summarizePage } from '@/features/page/summary';
 
 const TZ = 'America/Vancouver';
 const TODAY = '2026-09-25';
@@ -11,7 +11,7 @@ const TODAY = '2026-09-25';
 function on(id: string, day: string): Card {
   const created = `${day}T19:00:00.000Z`;
   return placeCard(
-    summarizeSplash(
+    summarizePage(
       {
         id,
         owner_id: 'a1',
@@ -58,14 +58,14 @@ function draft(start: string, end: string | null = null): StackDraft {
     start,
     end,
     openedAt: '2026-09-25T18:00:00.000Z',
-    pool: null,
+    group: null,
     snapshot: null,
     error: null,
   };
 }
 const seatOf = (start: string, end: string | null = null): number =>
   seatDraft(STACK, draftCard(draft(start, end), TZ, TODAY)).findIndex(
-    (card) => card.splash.id === 'draft',
+    (card) => card.page.id === 'draft',
   );
 
 describe('the draft seated by its date (H80)', () => {
@@ -91,8 +91,8 @@ describe('the draft seated by its date (H80)', () => {
 
   it('keeps everything else in its order, and the stack as it was with no draft', () => {
     const seated = seatDraft(STACK, draftCard(draft('2026-09-10'), TZ, TODAY));
-    expect(seated.filter((c) => !c.draft).map((c) => c.splash.id)).toEqual(
-      STACK.map((c) => c.splash.id),
+    expect(seated.filter((c) => !c.draft).map((c) => c.page.id)).toEqual(
+      STACK.map((c) => c.page.id),
     );
     expect(seatDraft(STACK, null)).toBe(STACK);
   });
@@ -101,7 +101,7 @@ describe('the draft seated by its date (H80)', () => {
     const later = { ...draft('2026-09-12'), openedAt: '2026-09-25T18:00:05.000Z' };
     const asDraft = seatOf('2026-09-12');
     const asPost = seatDraft(STACK, draftCard(later, TZ, TODAY)).findIndex(
-      (c) => c.splash.id === 'draft',
+      (c) => c.page.id === 'draft',
     );
     expect(asPost).toBe(asDraft);
   });

@@ -6,7 +6,7 @@ import {
   isRange,
   orderBlocks,
   rangeDays,
-} from '@/features/splash/block-day';
+} from '@/features/page/block-day';
 
 const RANGE = { start: '2026-10-08', end: '2026-10-12' };
 const ONE_DAY = { start: '2026-10-08', end: '2026-10-08' };
@@ -15,17 +15,17 @@ function block(id: string, occurred_on: string | null, created_at: string) {
   return { id, occurred_on, created_at };
 }
 
-describe('a ripple’s own day inside a range (0031)', () => {
+describe('a note’s own day inside a range (0031)', () => {
   it('counts a range only when it spans more than a day', () => {
     expect(isRange(RANGE)).toBe(true);
     expect(isRange(ONE_DAY)).toBe(false);
     expect(isRange(null)).toBe(false);
   });
 
-  it('reads its own day inside a range, else the splash’s start', () => {
+  it('reads its own day inside a range, else the page’s start', () => {
     expect(blockDay('2026-10-10', RANGE)).toBe('2026-10-10');
     expect(blockDay(null, RANGE)).toBe('2026-10-08');
-    // A frozen day outside the range, or on a one-day splash, counts for nothing.
+    // A frozen day outside the range, or on a one-day page, counts for nothing.
     expect(blockDay('2026-09-01', RANGE)).toBe('2026-10-08');
     expect(blockDay('2026-10-10', ONE_DAY)).toBe('2026-10-08');
   });
@@ -75,7 +75,7 @@ describe('a ripple’s own day inside a range (0031)', () => {
     expect(ordered.map((b) => b.id)).toEqual(['frozen-sep1', 'new-oct9', 'frozen-oct10']);
   });
 
-  it('orders by when written on a one-day splash, whatever frozen days say', () => {
+  it('orders by when written on a one-day page, whatever frozen days say', () => {
     const ordered = orderBlocks(
       [
         block('b', '2026-01-01', '2026-10-09T01:00:00Z'),

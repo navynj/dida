@@ -3,8 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { asAdmin, asUser } from './as-user';
 
 /**
- * A pool's colour is its members'; my theme is mine (0059). Ana makes a
- * pool, Ben joins, Cal stays outside.
+ * A group's colour is its members'; my theme is mine (0059). Ana makes a
+ * group, Ben joins, Cal stays outside.
  *
  * Needs the local stack; excluded from the CI config like every DB test.
  */
@@ -12,7 +12,7 @@ import { asAdmin, asUser } from './as-user';
 let ana: string;
 let ben: string;
 let cal: string;
-let pool: string;
+let group: string;
 const people: string[] = [];
 
 async function person(name: string): Promise<string> {
@@ -40,8 +40,8 @@ beforeAll(async () => {
     p_include_history: false,
   });
   expect(made.error).toBeNull();
-  pool = made.data!;
-  const invite = await asUser(ana).rpc('create_invite', { p_group: pool });
+  group = made.data!;
+  const invite = await asUser(ana).rpc('create_invite', { p_group: group });
   const joined = await asUser(ben).rpc('join_group', {
     p_token: invite.data![0].token,
     p_links: [],
@@ -52,28 +52,28 @@ beforeAll(async () => {
 
 afterAll(async () => {
   const admin = asAdmin();
-  if (pool) await admin.from('groups').delete().eq('id', pool);
+  if (group) await admin.from('groups').delete().eq('id', group);
   for (const id of people) await admin.auth.admin.deleteUser(id);
 });
 
-describe('a pool’s colour (0059)', () => {
+describe('a group’s colour (0059)', () => {
   it('is any current member’s to set and clear; not someone outside it', async () => {
     expect(
-      (await asUser(ben).rpc('set_group_theme', { p_group: pool, p_theme: 'mint' })).error,
+      (await asUser(ben).rpc('set_group_theme', { p_group: group, p_theme: 'mint' })).error,
     ).toBeNull();
     expect(
-      (await asUser(ana).from('groups').select('theme').eq('id', pool).single()).data!.theme,
+      (await asUser(ana).from('groups').select('theme').eq('id', group).single()).data!.theme,
     ).toBe('mint');
     expect(
-      (await asUser(cal).rpc('set_group_theme', { p_group: pool, p_theme: 'red' })).error?.code,
+      (await asUser(cal).rpc('set_group_theme', { p_group: group, p_theme: 'red' })).error?.code,
     ).toBe('42501');
     expect(
-      (await asUser(ana).rpc('set_group_theme', { p_group: pool, p_theme: 'plaid' })).error,
+      (await asUser(ana).rpc('set_group_theme', { p_group: group, p_theme: 'plaid' })).error,
     ).not.toBeNull();
     expect(
       (
         await asUser(ana).rpc('set_group_theme', {
-          p_group: pool,
+          p_group: group,
           p_theme: null as unknown as string,
         })
       ).error,
@@ -81,15 +81,15 @@ describe('a pool’s colour (0059)', () => {
   });
 });
 
-describe('a pool’s colour with its mode (0062)', () => {
+describe('a group’s colour with its mode (0062)', () => {
   const read = async () =>
-    (await asUser(ana).from('groups').select('theme, theme_mode').eq('id', pool).single()).data!;
+    (await asUser(ana).from('groups').select('theme, theme_mode').eq('id', group).single()).data!;
 
   it('sets both as any current member; not someone outside it; no unknown mode', async () => {
     expect(
       (
         await asUser(ben).rpc('set_group_theme', {
-          p_group: pool,
+          p_group: group,
           p_theme: 'sky',
           p_mode: 'pastel',
         })
@@ -97,11 +97,16 @@ describe('a pool’s colour with its mode (0062)', () => {
     ).toBeNull();
     expect(await read()).toEqual({ theme: 'sky', theme_mode: 'pastel' });
     expect(
-      (await asUser(cal).rpc('set_group_theme', { p_group: pool, p_theme: 'red', p_mode: 'light' }))
-        .error?.code,
+      (
+        await asUser(cal).rpc('set_group_theme', {
+          p_group: group,
+          p_theme: 'red',
+          p_mode: 'light',
+        })
+      ).error?.code,
     ).toBe('42501');
     expect(
-      (await asUser(ana).rpc('set_group_theme', { p_group: pool, p_theme: 'sky', p_mode: 'dim' }))
+      (await asUser(ana).rpc('set_group_theme', { p_group: group, p_theme: 'sky', p_mode: 'dim' }))
         .error?.code,
     ).toBe('22023');
     expect(await read()).toEqual({ theme: 'sky', theme_mode: 'pastel' });
@@ -111,7 +116,7 @@ describe('a pool’s colour with its mode (0062)', () => {
     expect(
       (
         await asUser(ana).rpc('set_group_theme', {
-          p_group: pool,
+          p_group: group,
           p_theme: null as unknown as string,
           p_mode: 'light',
         })
@@ -121,9 +126,9 @@ describe('a pool’s colour with its mode (0062)', () => {
   });
 
   it('keeps 0059’s two-argument call, as the app in production makes it, the mode untouched', async () => {
-    await asUser(ana).rpc('set_group_theme', { p_group: pool, p_theme: 'sky', p_mode: 'light' });
+    await asUser(ana).rpc('set_group_theme', { p_group: group, p_theme: 'sky', p_mode: 'light' });
     expect(
-      (await asUser(ben).rpc('set_group_theme', { p_group: pool, p_theme: 'mint' })).error,
+      (await asUser(ben).rpc('set_group_theme', { p_group: group, p_theme: 'mint' })).error,
     ).toBeNull();
     expect(await read()).toEqual({ theme: 'mint', theme_mode: 'light' });
   });
@@ -133,7 +138,7 @@ describe('a pool’s colour with its mode (0062)', () => {
       (
         await asUser(ben)
           .from('member_group_settings')
-          .upsert({ group_id: pool, user_id: ben, theme: 'pink', theme_mode: 'light' })
+          .upsert({ group_id: group, user_id: ben, theme: 'pink', theme_mode: 'light' })
       ).error,
     ).toBeNull();
     expect(
@@ -143,17 +148,17 @@ describe('a pool’s colour with its mode (0062)', () => {
       (
         await asUser(ben)
           .from('member_group_settings')
-          .upsert({ group_id: pool, user_id: ben, theme: 'pink', theme_mode: 'dim' })
+          .upsert({ group_id: group, user_id: ben, theme: 'pink', theme_mode: 'dim' })
       ).error?.code,
     ).toBe('23514');
   });
 });
 
-describe('my colour in a pool, and my theme (0059)', () => {
+describe('my colour in a group, and my theme (0059)', () => {
   it('are mine alone: a companion reads neither', async () => {
     const mine = await asUser(ben)
       .from('member_group_settings')
-      .upsert({ group_id: pool, user_id: ben, theme: 'pink' });
+      .upsert({ group_id: group, user_id: ben, theme: 'pink' });
     expect(mine.error).toBeNull();
     expect(
       (await asUser(ana).from('member_group_settings').select('*').eq('user_id', ben)).data,
@@ -171,7 +176,7 @@ describe('my colour in a pool, and my theme (0059)', () => {
     ).toEqual({ home_color: 'green', apply_everywhere: true });
   });
 
-  it('cannot be written for someone else, or for a pool I am not in', async () => {
+  it('cannot be written for someone else, or for a group I am not in', async () => {
     expect(
       (await asUser(ana).from('my_theme_settings').upsert({ user_id: ben, home_color: 'red' }))
         .error,
@@ -180,18 +185,18 @@ describe('my colour in a pool, and my theme (0059)', () => {
       (
         await asUser(cal)
           .from('member_group_settings')
-          .upsert({ group_id: pool, user_id: cal, theme: 'red' })
+          .upsert({ group_id: group, user_id: cal, theme: 'red' })
       ).error,
     ).not.toBeNull();
   });
 });
 
 describe('what stays the creator’s (0059)', () => {
-  it('deleting the pool and the members’ notification defaults', async () => {
-    expect((await asUser(ben).rpc('delete_group', { p_group: pool })).error).not.toBeNull();
+  it('deleting the group and the members’ notification defaults', async () => {
+    expect((await asUser(ben).rpc('delete_group', { p_group: group })).error).not.toBeNull();
     const defaults = await asUser(ben)
       .from('group_notification_defaults')
-      .upsert({ group_id: pool, type: 'reply', value: 'off' });
+      .upsert({ group_id: group, type: 'reply', value: 'off' });
     expect(defaults.error).not.toBeNull();
   });
 });

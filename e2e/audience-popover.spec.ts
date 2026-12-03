@@ -1,7 +1,7 @@
 import { config } from 'dotenv';
 import { expect, test } from '@playwright/test';
 
-import { splashPath } from '@/lib/routes';
+import { pagePath } from '@/lib/routes';
 
 import { asAdmin, asUser } from '../tests/as-user';
 
@@ -16,7 +16,7 @@ config({ path: '.env.local', quiet: true });
  */
 const admin = asAdmin();
 let me = { id: '', cookie: '' };
-let pool = '';
+let group = '';
 let page_ = '';
 
 test.beforeAll(async () => {
@@ -38,36 +38,36 @@ test.beforeAll(async () => {
     user: made.data.user,
   };
   me = { id, cookie: 'base64-' + Buffer.from(JSON.stringify(session)).toString('base64url') };
-  const lane = await admin
+  const category = await admin
     .from('my_categories')
     .insert({ user_id: id, name: 'Day', icon: '🌊' })
     .select('id')
     .single();
-  if (lane.error) throw lane.error;
+  if (category.error) throw category.error;
   const created = await asUser(id).rpc('create_group', {
-    p_name: 'Our Pool',
+    p_name: 'Our Group',
     p_kind: null as unknown as 'friends',
     p_categories: [{ name: 'Day', icon: '☀', my_category_id: null }],
     p_include_history: false,
   });
   if (created.error) throw created.error;
-  pool = created.data!;
+  group = created.data!;
   page_ = crypto.randomUUID();
-  const splash = await admin.from('pages').insert({
+  const page = await admin.from('pages').insert({
     id: page_,
     owner_id: id,
     title: 'A quiet morning',
     declared_start: '2026-11-13',
-    declared_category_id: lane.data.id,
+    declared_category_id: category.data.id,
   });
-  if (splash.error) throw splash.error;
+  if (page.error) throw page.error;
   await admin
     .from('notes')
     .insert({ author_id: id, body: 'Coffee by the window.', page_id: page_ });
 });
 
 test.afterAll(async () => {
-  if (pool) await admin.from('groups').delete().eq('id', pool);
+  if (group) await admin.from('groups').delete().eq('id', group);
   if (me.id) {
     await admin.from('pages').delete().eq('owner_id', me.id);
     await admin.auth.admin.deleteUser(me.id);
@@ -84,8 +84,8 @@ test('Audience opens as a popover under Share on a wide screen; Escape gives foc
   await page
     .context()
     .addCookies([{ name: `sb-${ref}-auth-token`, value: me.cookie, url: baseURL! }]);
-  await page.goto(splashPath(page_));
-  const header = page.locator('[data-splash-header]').first();
+  await page.goto(pagePath(page_));
+  const header = page.locator('[data-page-header]').first();
   const share = header.getByRole('button', { name: 'Share: Only me' });
   await expect(share).toBeVisible({ timeout: 90_000 });
   const popover = page.locator('[data-audience-popover]');
@@ -108,24 +108,24 @@ test('Audience opens as a popover under Share on a wide screen; Escape gives foc
   await expect(scrims).toHaveCount(before);
   await expect(page.locator('[data-audience-done], [data-sheet-frame]')).toHaveCount(0);
   await expect(popover).toContainText('Every note on this page follows it.');
-  await expect(popover.locator('[data-audience-name]')).toHaveText(['Our Pool']);
+  await expect(popover.locator('[data-audience-name]')).toHaveText(['Our Group']);
   if (process.env.SHOT_DIR) {
     await page.screenshot({ path: `${process.env.SHOT_DIR}/audience-popover-desktop.png` });
   }
 
   // Keyboard: Tab to the row's switch, Space shares at once.
   await page.keyboard.press('Tab');
-  const toggle = popover.getByRole('switch', { name: 'Shared to Our Pool' });
+  const toggle = popover.getByRole('switch', { name: 'Shared to Our Group' });
   await expect(toggle).toBeFocused();
   await page.keyboard.press('Space');
   await expect(toggle).toHaveAttribute('aria-checked', 'true');
-  await expect(popover.locator('[data-audience-lanes]')).toBeVisible();
-  await expect(header.locator('[data-audience-chip]')).toContainText('Our Pool');
+  await expect(popover.locator('[data-audience-categories]')).toBeVisible();
+  await expect(header.locator('[data-audience-chip]')).toContainText('Our Group');
 
   // Escape: the popover goes, the page stays, focus is on the chip that opened it.
   await page.keyboard.press('Escape');
   await expect(popover).toHaveCount(0);
-  await expect(page.locator('[data-splash-header]').first()).toBeVisible();
+  await expect(page.locator('[data-page-header]').first()).toBeVisible();
   await expect(header.locator('[data-audience-chip]')).toBeFocused();
   if (process.env.SHOT_DIR) {
     await page.screenshot({ path: `${process.env.SHOT_DIR}/audience-shared-desktop.png` });

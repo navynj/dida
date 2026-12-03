@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { defaultInnerTime } from '@/features/ripple-sheet/inner-slot';
-import { parentBoundsMessage } from '@/features/ripple-sheet/end-rules';
-import type { RippleWithSplash } from '@/lib/queries/ripples';
+import { defaultInnerTime } from '@/features/note-sheet/inner-slot';
+import { parentBoundsMessage } from '@/features/note-sheet/end-rules';
+import type { NoteWithPage } from '@/lib/queries/notes';
 import { written } from './written-on';
 
 const TZ = 'America/Vancouver';
 
-function session(over: Partial<RippleWithSplash> = {}): RippleWithSplash {
+function session(over: Partial<NoteWithPage> = {}): NoteWithPage {
   return written({
     id: 'sess',
     author_id: 'a1',
@@ -31,11 +31,11 @@ function session(over: Partial<RippleWithSplash> = {}): RippleWithSplash {
   });
 }
 
-function child(from: string, to: string): RippleWithSplash {
+function child(from: string, to: string): NoteWithPage {
   return session({ id: `c-${from}`, parent_note_id: 'sess', started_at: from, ended_at: to });
 }
 
-describe('where a retroactive inner ripple lands', () => {
+describe('where a retroactive inner note lands', () => {
   it('starts at the session start when nothing is inside yet', () => {
     expect(defaultInnerTime(session(), [], TZ)).toBe('09:00');
   });

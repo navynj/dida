@@ -10,11 +10,11 @@ import { useAxisLock } from '@/components/ui/use-axis-lock';
 import { initialsOf } from '@/features/home/grid';
 import { Avatar } from '@/features/people/avatar';
 import { usePeople } from '@/features/people/people-provider';
-import { UnseenDot, useStripPools } from '@/features/pool/activity';
+import { UnseenDot, useStripGroups } from '@/features/group/activity';
 
 import { PendingPlace } from './ground-skeleton';
 import { placesToWarm, recentPlaces, rememberPlace } from './recent-places';
-import { poolPath } from '@/lib/routes';
+import { groupPath } from '@/lib/routes';
 
 type Router = ReturnType<typeof useRouter>;
 type PrefetchKind = NonNullable<Parameters<Router['prefetch']>[1]>['kind'];
@@ -25,7 +25,7 @@ const FULL = 'full' as PrefetchKind;
  * A place is prefetched in full at most once in this long. Next calls a
  * prefetch's onInvalidate whenever its entry is replaced — by another
  * prefetch of the same place, or any action's revalidation — and answering
- * each call at once with a new prefetch looped: opening Home with six pools
+ * each call at once with a new prefetch looped: opening Home with six groups
  * sent over a thousand renders in twelve seconds (2026-10-28).
  */
 const WARM_MS = 30_000;
@@ -42,14 +42,14 @@ function prefetchFull(router: Router, href: string, onInvalidate?: () => void): 
 
 /**
  * The ground's foot (review): the places I go, as a strip — my face first
- * (Home), then a monogram per pool I am in, the one I opened last first, then
- * a small `+` to open a new pool — and compose at the right as the white disc
- * with the blue plus, outside the strip. I am a circle and a pool a rounded
- * square, so a pool never reads as a person (review). The place I am in wears
- * a white border; the others sit back, faded — the image only, so a pool's
+ * (Home), then a monogram per group I am in, the one I opened last first, then
+ * a small `+` to open a new group — and compose at the right as the white disc
+ * with the blue plus, outside the strip. I am a circle and a group a rounded
+ * square, so a group never reads as a person (review). The place I am in wears
+ * a white border; the others sit back, faded — the image only, so a group's
  * dot for something new since my last visit stays at full strength. Tapping a place goes there. The one
  * I am in is only a marker (H78g): no tap, no tab stop — the header's tabs
- * are the one way between views. On a lane's page it is a plain link back
+ * are the one way between views. On a category's page it is a plain link back
  * to its place. The strip scrolls sideways, one axis per gesture.
  *
  * Two slots, CSS showing one per breakpoint so nothing moves after load: on
@@ -59,23 +59,23 @@ function prefetchFull(router: Router, href: string, onInvalidate?: () => void): 
 export function GroundFoot({
   slot = 'phone',
   here,
-  poolId = null,
+  groupId = null,
   onCompose,
   currentLinks = false,
 }: {
   slot?: 'phone' | 'wide';
-  /** Where I am: Home, or a pool — `poolId` names which (none on the pool index). */
-  here: 'home' | 'pool';
-  poolId?: string | null;
+  /** Where I am: Home, or a group — `groupId` names which (none on the group index). */
+  here: 'home' | 'group';
+  groupId?: string | null;
   onCompose: () => void;
-  /** Below a place (a lane's page): the place I am in is a link back to it, not a marker. */
+  /** Below a place (a category's page): the place I am in is a link back to it, not a marker. */
   currentLinks?: boolean;
 }) {
   const wide = slot === 'wide';
   const strip = useRef<HTMLElement>(null);
   useAxisLock(strip);
   const { me, people } = usePeople();
-  const pools = useStripPools();
+  const groups = useStripGroups();
   const myName = me ? (people[me]?.name ?? '') : '';
   const atHome = here === 'home';
   // In full, only the two places I went to last (not every place: the
@@ -87,8 +87,8 @@ export function GroundFoot({
   // page rendered nothing until a reload (2026-10-29, e2e/fast-switch).
   // One slot is enough; the other is the same places.
   const router = useRouter();
-  const place = atHome ? '/' : poolId ? poolPath(poolId) : null;
-  const hrefs = ['/', ...pools.map((pool) => poolPath(pool.id))].join(' ');
+  const place = atHome ? '/' : groupId ? groupPath(groupId) : null;
+  const hrefs = ['/', ...groups.map((group) => groupPath(group.id))].join(' ');
   useEffect(() => {
     if (wide) return;
     if (place) rememberPlace(place);
@@ -141,32 +141,32 @@ export function GroundFoot({
             className="flex h-10 w-10 items-center justify-center rounded-full bg-white/25 text-xs font-medium text-white"
           />
         </Place>
-        {pools.map((pool) => {
-          const current = here === 'pool' && pool.id === poolId;
+        {groups.map((group) => {
+          const current = here === 'group' && group.id === groupId;
           return (
             <Place
-              key={pool.id}
+              key={group.id}
               current={current}
-              label={pool.name}
-              href={poolPath(pool.id)}
+              label={group.name}
+              href={groupPath(group.id)}
               linked={currentLinks}
-              dot={pool.fresh && !current}
-              pending={<PendingPlace here="pool" poolId={pool.id} />}
+              dot={group.fresh && !current}
+              pending={<PendingPlace here="group" groupId={group.id} />}
               shape="square"
               data={{
-                'data-strip-pool': pool.id,
-                ...(current ? { 'data-pool-tab': '' } : {}),
+                'data-strip-group': group.id,
+                ...(current ? { 'data-group-tab': '' } : {}),
               }}
             >
-              <Monogram name={pool.name} size="nav" photo={pool.photo} />
+              <Monogram name={group.name} size="nav" photo={group.photo} />
             </Place>
           );
         })}
         <Link
-          href="/pool/new"
+          href="/group/new"
           aria-label="New group diary"
           data-strip-new
-          // A pool to be: the pools' rounded square, dashed (review).
+          // A group to be: the groups' rounded square, dashed (review).
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-dashed border-white/40 text-white/80"
         >
           <Plus aria-hidden size={18} />
@@ -205,7 +205,7 @@ function Place({
   dot?: boolean;
   /** Drawn inside the link, so it can read whether a tap on it is waiting. */
   pending?: ReactNode;
-  /** A person is a circle, a pool a rounded square (review). */
+  /** A person is a circle, a group a rounded square (review). */
   shape: 'circle' | 'square';
   data: Record<string, string>;
   children: ReactNode;

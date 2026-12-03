@@ -6,8 +6,8 @@ import { asAdmin, asUser } from './as-user';
  * The storage adapter (lib/storage, 2026-10-28) against the local stack's
  * real storage, and the actions that issue upload URLs through it: the
  * Supabase backend does what the interface says; media paths are minted in
- * the signed-in person's folder; a pool's photo goes up and comes down only
- * for a current member (H38); deleting a pool takes its photo; a ripple's
+ * the signed-in person's folder; a group's photo goes up and comes down only
+ * for a current member (H38); deleting a group takes its photo; a note's
  * sizes are stored only for the paths it names (0070).
  *
  * Needs the local stack; excluded from the CI config like every DB test.
@@ -28,22 +28,22 @@ vi.mock('@/lib/supabase/server', async () => {
   };
 });
 
-import { commitRipple } from '@/features/input-sheet/commit';
+import { commitNote } from '@/features/input-sheet/commit';
 import { requestMediaUploads } from '@/features/input-sheet/upload-actions';
 import {
-  deletePool,
-  removePoolPhoto,
-  requestPoolPhotoUpload,
-  setPoolPhoto,
-} from '@/features/pool/actions';
+  deleteGroup,
+  removeGroupPhoto,
+  requestGroupPhotoUpload,
+  setGroupPhoto,
+} from '@/features/group/actions';
 import { MEDIA_BUCKET } from '@/lib/media-bucket';
-import { POOL_PHOTO_BUCKET } from '@/lib/pool-photo-bucket';
+import { GROUP_PHOTO_BUCKET } from '@/lib/group-photo-bucket';
 import { listAll, storage } from '@/lib/storage';
 import { putSigned } from '@/lib/storage/upload';
 
 const PHOTO = new Uint8Array([82, 73, 70, 70, 0, 0, 0, 0, 87, 69, 66, 80]);
 const people: string[] = [];
-const pools: string[] = [];
+const groups: string[] = [];
 
 async function person(name: string): Promise<string> {
   const { data, error } = await asAdmin().auth.admin.createUser({
@@ -58,7 +58,7 @@ async function person(name: string): Promise<string> {
   return data.user.id;
 }
 
-async function openPool(owner: string, members: string[]): Promise<string> {
+async function openGroup(owner: string, members: string[]): Promise<string> {
   const made = await asUser(owner).rpc('create_group', {
     p_name: 'Adapter',
     p_kind: null as unknown as 'friends',
@@ -67,7 +67,7 @@ async function openPool(owner: string, members: string[]): Promise<string> {
   });
   if (made.error) throw made.error;
   const id = made.data!;
-  pools.push(id);
+  groups.push(id);
   if (members.length > 0) {
     const token = (await asUser(owner).rpc('create_invite', { p_group: id })).data![0].token;
     for (const who of members) {
@@ -101,8 +101,8 @@ afterAll(async () => {
       mine.map((o) => o.path),
     );
   }
-  await storage().remove(POOL_PHOTO_BUCKET, pools);
-  for (const id of pools) await admin.from('groups').delete().eq('id', id);
+  await storage().remove(GROUP_PHOTO_BUCKET, groups);
+  for (const id of groups) await admin.from('groups').delete().eq('id', id);
   for (const id of people) await admin.auth.admin.deleteUser(id);
 });
 
@@ -179,23 +179,23 @@ describe('media uploads', () => {
     expect(asked.ok).toBe(false);
   });
 
-  it('stores sizes only for the paths the ripple names', async () => {
+  it('stores sizes only for the paths the note names', async () => {
     as.user = ana;
     const path = `${ana}/sized.webp`;
-    // A ripple belongs to a splash.
-    const lane = (
+    // A note belongs to a page.
+    const category = (
       await asAdmin()
         .from('my_categories')
         .insert({ user_id: ana, name: 'Day' })
         .select('id')
         .single()
     ).data!.id;
-    const splashId = crypto.randomUUID();
+    const pageId = crypto.randomUUID();
     const made = await asUser(ana)
       .from('pages')
-      .insert({ id: splashId, owner_id: ana, title: 'Sized', declared_category_id: lane });
+      .insert({ id: pageId, owner_id: ana, title: 'Sized', declared_category_id: category });
     expect(made.error).toBeNull();
-    const done = await commitRipple({
+    const done = await commitNote({
       categoryId: null,
       note: 'sized',
       media: [path],
@@ -207,56 +207,52 @@ describe('media uploads', () => {
       occurredTime: null,
       startInstant: null,
       endInstant: null,
-      splashId,
+      pageId,
     });
     expect(done).toMatchObject({ ok: true });
     if (!done.ok) return;
-    const row = await asUser(ana)
-      .from('notes')
-      .select('media_meta')
-      .eq('id', done.rippleId)
-      .single();
+    const row = await asUser(ana).from('notes').select('media_meta').eq('id', done.noteId).single();
     expect(row.data!.media_meta).toEqual({ [path]: { w: 2048, h: 1536, d: { w: 1024, h: 768 } } });
-    // Someone who may not see the ripple reads nothing of it, sizes included.
-    const theirs = await asUser(cal).from('notes').select('media_meta').eq('id', done.rippleId);
+    // Someone who may not see the note reads nothing of it, sizes included.
+    const theirs = await asUser(cal).from('notes').select('media_meta').eq('id', done.noteId);
     expect(theirs.data).toEqual([]);
   });
 });
 
-describe('a pool’s photo (H38)', () => {
+describe('a group’s photo (H38)', () => {
   it('goes up for a current member and is refused to anyone outside', async () => {
-    const pool = await openPool(ana, [ben]);
+    const group = await openGroup(ana, [ben]);
     as.user = cal;
-    expect(await requestPoolPhotoUpload(pool, 'image/webp')).toMatchObject({ ok: false });
+    expect(await requestGroupPhotoUpload(group, 'image/webp')).toMatchObject({ ok: false });
 
     as.user = ben;
-    const asked = await requestPoolPhotoUpload(pool, 'image/webp');
+    const asked = await requestGroupPhotoUpload(group, 'image/webp');
     expect(asked.ok).toBe(true);
     if (!asked.ok) return;
     expect(await putSigned(asked.upload, new Blob([PHOTO], { type: 'image/webp' }))).toBeNull();
-    expect(await setPoolPhoto(pool, true)).toEqual({ ok: true });
-    expect(await storage().stat(POOL_PHOTO_BUCKET, pool)).not.toBeNull();
+    expect(await setGroupPhoto(group, true)).toEqual({ ok: true });
+    expect(await storage().stat(GROUP_PHOTO_BUCKET, group)).not.toBeNull();
 
     // Cal cannot take it down; Ben can, row and bytes.
     as.user = cal;
-    expect(await removePoolPhoto(pool)).toMatchObject({ ok: false });
-    expect(await storage().stat(POOL_PHOTO_BUCKET, pool)).not.toBeNull();
+    expect(await removeGroupPhoto(group)).toMatchObject({ ok: false });
+    expect(await storage().stat(GROUP_PHOTO_BUCKET, group)).not.toBeNull();
     as.user = ben;
-    expect(await removePoolPhoto(pool)).toEqual({ ok: true });
-    expect(await storage().stat(POOL_PHOTO_BUCKET, pool)).toBeNull();
-    const row = await asAdmin().from('groups').select('photo_path').eq('id', pool).single();
+    expect(await removeGroupPhoto(group)).toEqual({ ok: true });
+    expect(await storage().stat(GROUP_PHOTO_BUCKET, group)).toBeNull();
+    const row = await asAdmin().from('groups').select('photo_path').eq('id', group).single();
     expect(row.data!.photo_path).toBeNull();
   });
 
-  it('goes with the pool when the pool is deleted', async () => {
-    const pool = await openPool(ana, []);
+  it('goes with the group when the group is deleted', async () => {
+    const group = await openGroup(ana, []);
     as.user = ana;
-    const asked = await requestPoolPhotoUpload(pool, 'image/webp');
+    const asked = await requestGroupPhotoUpload(group, 'image/webp');
     if (!asked.ok) throw new Error(asked.message);
     expect(await putSigned(asked.upload, new Blob([PHOTO], { type: 'image/webp' }))).toBeNull();
-    expect(await setPoolPhoto(pool, true)).toEqual({ ok: true });
+    expect(await setGroupPhoto(group, true)).toEqual({ ok: true });
 
-    expect(await deletePool(pool)).toEqual({ ok: true });
-    expect(await storage().stat(POOL_PHOTO_BUCKET, pool)).toBeNull();
+    expect(await deleteGroup(group)).toEqual({ ok: true });
+    expect(await storage().stat(GROUP_PHOTO_BUCKET, group)).toBeNull();
   });
 });

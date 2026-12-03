@@ -9,17 +9,17 @@ import {
   positionInMonth,
   summarizeAll,
   summarizeOrphan,
-  summarizeSplash,
-  type Splash,
-  type SplashBlock,
-} from '@/features/splash/summary';
+  summarizePage,
+  type Page,
+  type PageBlock,
+} from '@/features/page/summary';
 import { dayOf, flowInstant, restingInstant } from '@/lib/flow-key';
 import { written } from './written-on';
 
 const TZ = 'America/Vancouver';
 const NOW = new Date('2026-09-25T20:00:00.000Z');
 
-function block(over: Partial<SplashBlock> & { id: string }): SplashBlock {
+function block(over: Partial<PageBlock> & { id: string }): PageBlock {
   return {
     body: 'fixture words',
     occurred_on: null,
@@ -29,7 +29,7 @@ function block(over: Partial<SplashBlock> & { id: string }): SplashBlock {
   };
 }
 
-function splash(over: Partial<Splash> = {}): Splash {
+function page(over: Partial<Page> = {}): Page {
   return written({
     id: 's1',
     owner_id: 'a1',
@@ -57,7 +57,7 @@ function splash(over: Partial<Splash> = {}): Splash {
 
 describe('a declaration is a default, never an override (H21f)', () => {
   it('rests an unannotated block at the declared date, and lets an annotation win', () => {
-    const resting = { ...block({ id: 'r' }), splash: { declared_start: '2026-08-17' } };
+    const resting = { ...block({ id: 'r' }), page: { declared_start: '2026-08-17' } };
     const placed = { ...resting, occurred_on: '2026-09-02' };
     const plain = block({ id: 'p' });
 
@@ -70,10 +70,10 @@ describe('a declaration is a default, never an override (H21f)', () => {
   });
 });
 
-describe('a block inherits its post’s lane and date (H24)', () => {
+describe('a block inherits its post’s category and date (H24)', () => {
   it('places its blocks on its own range, before any join exists', () => {
-    const summary = summarizeSplash(
-      splash({ declared_start: '2026-08-17', declared_end: '2026-08-20' }),
+    const summary = summarizePage(
+      page({ declared_start: '2026-08-17', declared_end: '2026-08-20' }),
       [block({ id: 'a', occurred_on: '2026-09-02' })],
       TZ,
       NOW,
@@ -81,21 +81,21 @@ describe('a block inherits its post’s lane and date (H24)', () => {
     expect(summary.blocks[0].day).toBe('2026-08-20');
   });
 
-  it('carries its own lane alone: a block’s frozen lane adds no tag', () => {
+  it('carries its own category alone: a block’s frozen category adds no tag', () => {
     const blocks = [
       block({ id: 'a', created_at: '2026-09-21T16:00:00Z' }),
       block({ id: 'b', created_at: '2026-09-23T16:00:00Z' }),
     ];
     expect(
-      summarizeSplash(splash({ declared_category_id: 'c-day' }), blocks, TZ, NOW).laneIds,
+      summarizePage(page({ declared_category_id: 'c-day' }), blocks, TZ, NOW).categoryIds,
     ).toEqual(['c-day']);
-    // Joint and Just mine have no lane of mine: their pool lane stands in elsewhere.
-    expect(summarizeSplash(splash(), blocks, TZ, NOW).laneIds).toEqual([]);
+    // Joint and Just mine have no category of mine: their group category stands in elsewhere.
+    expect(summarizePage(page(), blocks, TZ, NOW).categoryIds).toEqual([]);
   });
 
   it('orders its blocks by when they were written, not by their own dates', () => {
-    const summary = summarizeSplash(
-      splash({ declared_start: '2026-09-01' }),
+    const summary = summarizePage(
+      page({ declared_start: '2026-09-01' }),
       [
         block({ id: 'later', occurred_on: '2026-08-01', created_at: '2026-09-22T16:00:00Z' }),
         block({ id: 'earlier', occurred_on: '2026-09-30', created_at: '2026-09-21T16:00:00Z' }),
@@ -112,8 +112,8 @@ describe('a block inherits its post’s lane and date (H24)', () => {
 
 describe('a post’s range and months (H21e)', () => {
   it('is placed by its own range: a block’s date outside it moves nothing', () => {
-    const summary = summarizeSplash(
-      splash({ declared_start: '2026-08-17', declared_end: '2026-08-20' }),
+    const summary = summarizePage(
+      page({ declared_start: '2026-08-17', declared_end: '2026-08-20' }),
       [block({ id: 'late', occurred_on: '2026-09-02' })],
       TZ,
       NOW,
@@ -124,8 +124,8 @@ describe('a post’s range and months (H21e)', () => {
   });
 
   it('appears in every month its range touches, at the range’s end clipped to each', () => {
-    const summary = summarizeSplash(
-      splash({ declared_start: '2026-08-28', declared_end: '2026-09-03' }),
+    const summary = summarizePage(
+      page({ declared_start: '2026-08-28', declared_end: '2026-09-03' }),
       [block({ id: 'a', occurred_on: '2026-08-29' })],
       TZ,
       NOW,
@@ -143,8 +143,8 @@ describe('a post’s range and months (H21e)', () => {
       ended_at: '2026-09-20T06:59:59.999Z',
       created_at: '2026-09-12T16:00:00.000Z',
     });
-    const summary = summarizeSplash(
-      splash({ declared_start: '2026-09-12', declared_end: '2026-09-14' }),
+    const summary = summarizePage(
+      page({ declared_start: '2026-09-12', declared_end: '2026-09-14' }),
       [span],
       TZ,
       NOW,
@@ -157,7 +157,7 @@ describe('a post’s range and months (H21e)', () => {
   });
 
   it('sits on the day it was made while it has no range of its own', () => {
-    const summary = summarizeSplash(splash({ created_at: '2026-09-23T16:00:00Z' }), [], TZ, NOW);
+    const summary = summarizePage(page({ created_at: '2026-09-23T16:00:00Z' }), [], TZ, NOW);
     expect(summary.declaredRange).toBeNull();
     expect(summary.range).toEqual({ start: '2026-09-23', end: '2026-09-23' });
     expect(monthsOf(summary)).toEqual(['2026-09']);
@@ -183,8 +183,8 @@ describe('an untitled post (H21a)', () => {
     );
     expect(ghostTitle('short')).toBe('short');
     expect(ghostTitle(null)).toBeNull();
-    const summary = summarizeSplash(
-      splash({ title: '' }),
+    const summary = summarizePage(
+      page({ title: '' }),
       [
         block({ id: 'later', body: 'later words', created_at: '2026-09-22T16:00:00Z' }),
         block({ id: 'first', body: 'first words here', created_at: '2026-09-21T16:00:00Z' }),
@@ -193,16 +193,16 @@ describe('an untitled post (H21a)', () => {
       NOW,
     );
     expect(summary.ghostTitle).toBe('first words here');
-    expect(summarizeSplash(splash(), [block({ id: 'a' })], TZ, NOW).ghostTitle).toBeNull();
+    expect(summarizePage(page(), [block({ id: 'a' })], TZ, NOW).ghostTitle).toBeNull();
   });
 
-  it('is what a splashless block becomes, with the block’s own id and no lane (0042)', () => {
+  it('is what a pageless block becomes, with the block’s own id and no category (0042)', () => {
     const lone = summarizeOrphan(block({ id: 'r-lone' }), TZ, NOW);
     expect(lone).toMatchObject({
       id: 'r-lone',
       orphan: true,
       title: '',
-      laneIds: [],
+      categoryIds: [],
       count: 1,
       range: { start: '2026-09-20', end: '2026-09-20' },
     });
@@ -210,7 +210,7 @@ describe('an untitled post (H21a)', () => {
 
   it('is summarised alongside the posts, recent first', () => {
     const all = summarizeAll(
-      [splash()],
+      [page()],
       [
         { ...block({ id: 'member', created_at: '2026-09-10T16:00:00Z' }), page_id: 's1' },
         { ...block({ id: 'lone', created_at: '2026-09-24T16:00:00Z' }), page_id: null },
@@ -233,10 +233,10 @@ describe('a pill’s date', () => {
 describe('a block whose post cannot be read (H23)', () => {
   it('is never dropped: it reads as a post of one', () => {
     const all = summarizeAll(
-      [splash()],
+      [page()],
       [
         { ...block({ id: 'member' }), page_id: 's1' },
-        { ...block({ id: 'unseen' }), page_id: 'joint-of-a-pool-i-left' },
+        { ...block({ id: 'unseen' }), page_id: 'joint-of-a-group-i-left' },
       ],
       TZ,
       NOW,

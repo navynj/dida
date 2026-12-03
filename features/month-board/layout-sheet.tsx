@@ -15,7 +15,7 @@ const HEAD_BUTTON = 'flex h-11 min-w-11 items-center justify-center rounded-full
 /**
  * More, on a phone (review, 2026-10-27): every slider the desktop panel
  * holds — offsets, tilts, sizes, text size, each photo, Reset all,
- * Use pool layout — in a low sheet of the water's own colour with no scrim,
+ * Use group layout — in a low sheet of the water's own colour with no scrim,
  * so the board above stays in view and moves as a slider does, and its
  * handles move the sliders back. It covers the toolbar's lower row, so its
  * header holds Undo and Done beside Close (review): Done ends the editing,
@@ -29,7 +29,7 @@ export function LayoutSheet({
   editing = null,
   ...controls
 }: LayoutControlsProps & {
-  view: 'calendar' | 'lane' | 'members';
+  view: 'calendar' | 'category' | 'members';
   onClose: () => void;
   /** The board's editing: Undo, Done, the active piece's layer moves and part chips. */
   editing?: BoardEditing | null;
@@ -63,7 +63,7 @@ export function LayoutSheet({
       ref={sheet}
       role="dialog"
       aria-label={layoutTitle(view)}
-      data-layout-sheet={controls.card.splash.id}
+      data-layout-sheet={controls.card.page.id}
       onAnimationEnd={check}
       className="sheet-rise bg-main-900 fixed inset-x-0 bottom-0 z-40 mx-auto flex max-h-[50vh] w-full max-w-xl flex-col rounded-t-[24px] text-white shadow-[0_-8px_24px_rgba(0,0,0,0.25)]"
     >

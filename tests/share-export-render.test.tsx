@@ -2,10 +2,10 @@
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const signed = vi.hoisted(() => ({ asked: [] as { rippleId: string; path: string }[][] }));
+const signed = vi.hoisted(() => ({ asked: [] as { noteId: string; path: string }[][] }));
 vi.mock('@/lib/media', () => ({
   signBoardPhotos: () => Promise.resolve({}),
-  signExportMedia: (photos: { rippleId: string; path: string }[]) => {
+  signExportMedia: (photos: { noteId: string; path: string }[]) => {
     signed.asked.push(photos);
     return Promise.resolve(
       Object.fromEntries(photos.map((p) => [p.path, `https://signed/${p.path}`])),
@@ -24,7 +24,7 @@ import { PeopleProvider } from '@/features/people/people-provider';
 
 import { ME, MINA, MY_PHOTOS, MY_VIDEO, SENTINELS, shareCards } from './share-fixtures';
 
-const LANES = [{ id: 'c-day', name: 'Day', icon: '🌊' }];
+const CATEGORIES = [{ id: 'c-day', name: 'Day', icon: '🌊' }];
 const TODAY = '2026-10-28';
 const VIEW = { week: TODAY, month: TODAY.slice(0, 7) };
 
@@ -75,7 +75,7 @@ function exported(span: 'week' | 'month', faces: boolean, placeName: string | nu
       <ExportBoard
         redacted={redacted}
         range={range}
-        lanes={LANES}
+        categories={CATEGORIES}
         photos={MY_PHOTOS}
         placeName={placeName}
         onSettled={() => {}}
@@ -171,7 +171,7 @@ describe('a video on my record (H63)', () => {
         <ExportBoard
           redacted={redacted}
           range={range}
-          lanes={LANES}
+          categories={CATEGORIES}
           photos={{ ...MY_PHOTOS, [`yt:${MY_VIDEO}`]: thumb }}
           placeName={null}
           onSettled={() => {}}
@@ -199,14 +199,14 @@ describe('a video on my record (H63)', () => {
 });
 
 describe('the share sheet (H63)', () => {
-  function sheet(poolName: string | null) {
+  function sheet(groupName: string | null) {
     return render(
       people(
         <ShareSheet
           cards={shareCards()}
-          lanes={LANES}
+          categories={CATEGORIES}
           view={VIEW}
-          poolName={poolName}
+          groupName={groupName}
           onClose={() => {}}
         />,
       ),
@@ -215,28 +215,23 @@ describe('the share sheet (H63)', () => {
   const stage = (): string => document.querySelector('[data-share-stage]')?.innerHTML ?? '';
 
   it('asks to sign my photos alone: no photo of anyone else is ever requested', async () => {
-    sheet('SENTINEL-POOL');
+    sheet('SENTINEL-GROUP');
     await waitFor(() => expect(signed.asked.length).toBeGreaterThan(0));
     const asked = signed.asked.flat();
     expect(asked.length).toBeGreaterThan(0);
-    // My photos and my video, on my ripples — her record's too; never Mina's photo or video.
+    // My photos and my video, on my notes — her record's too; never Mina's photo or video.
     expect(asked.map((p) => p.path).sort()).toEqual(
       [`${ME}/side.webp`, `${ME}/side.webp`, `${ME}/swim.webp`, `yt:${MY_VIDEO}`].sort(),
     );
-    expect(asked.map((p) => p.rippleId).sort()).toEqual([
-      'joint-me',
-      'mine-1',
-      'mine-1',
-      'side-me',
-    ]);
+    expect(asked.map((p) => p.noteId).sort()).toEqual(['joint-me', 'mine-1', 'mine-1', 'side-me']);
   });
 
-  it('keeps the pool’s name and faces off until the switch, then shows the name', async () => {
-    sheet('SENTINEL-POOL');
+  it('keeps the group’s name and faces off until the switch, then shows the name', async () => {
+    sheet('SENTINEL-GROUP');
     await waitFor(() => expect(stage()).toContain('Morning swim'));
-    expect(stage()).not.toContain('SENTINEL-POOL');
+    expect(stage()).not.toContain('SENTINEL-GROUP');
     fireEvent.click(document.querySelector('[role="switch"]')!);
-    await waitFor(() => expect(stage()).toContain('SENTINEL-POOL'));
+    await waitFor(() => expect(stage()).toContain('SENTINEL-GROUP'));
     // Her records stay shapes with the switch on.
     for (const s of ['SENTINEL-TITLE', 'SENTINEL-NOTE', 'SENTINEL-JOINT', `${MINA}/`]) {
       expect(stage()).not.toContain(s);

@@ -48,12 +48,12 @@ const item = (over: Partial<NotificationItem>): NotificationItem => ({
   read: false,
   actorId: 'u-mina',
   actorName: 'Mina',
-  poolName: 'Our Pool',
+  groupName: 'Our Group',
   title: null,
   icon: null,
-  poolId: 'p1',
-  splashId: 's1',
-  rippleId: 'r1',
+  groupId: 'p1',
+  pageId: 's1',
+  noteId: 'r1',
   replyId: 'y1',
   ...over,
 });
@@ -90,22 +90,22 @@ describe('the notifications sheet (H32)', () => {
     let closed = false;
     const { container } = render(<NotificationsSheet onClose={() => (closed = true)} />);
     const row = await find(container, '[data-notification="n1"]');
-    expect(row.textContent).toContain('Mina replied in Our Pool');
+    expect(row.textContent).toContain('Mina replied in Our Group');
     expect(row.hasAttribute('data-unread')).toBe(true);
     fireEvent.click(row);
-    expect(pushed).toEqual(['/pool/p1/splash/s1#reply-y1']);
+    expect(pushed).toEqual(['/group/p1/page/s1#reply-y1']);
     expect(closed).toBe(true);
     await waitFor(() => expect(marked).toEqual([['n1']]));
     expect(offered).toEqual([]);
   });
 
   it('phrases an invite as an invite, opens the record, and offers install', async () => {
-    rows = [item({ id: 'n2', type: 'new_post', invited: true, rippleId: null, replyId: null })];
+    rows = [item({ id: 'n2', type: 'new_post', invited: true, noteId: null, replyId: null })];
     const { container } = render(<NotificationsSheet onClose={() => {}} />);
     const row = await find(container, '[data-notification="n2"]');
-    expect(row.textContent).toContain('Mina invited you to add your side in Our Pool');
+    expect(row.textContent).toContain('Mina invited you to add your side in Our Group');
     fireEvent.click(row);
-    expect(pushed).toEqual(['/pool/p1/splash/s1']);
+    expect(pushed).toEqual(['/group/p1/page/s1']);
     expect(offered).toEqual([1]);
   });
 
@@ -114,7 +114,7 @@ describe('the notifications sheet (H32)', () => {
     const { container } = render(<NotificationsSheet onClose={() => {}} />);
     const row = await find(container, '[data-notification="n3"]');
     fireEvent.click(row);
-    expect(pushed).toEqual(['/pool/p1/splash/s1#block-r1']);
+    expect(pushed).toEqual(['/group/p1/page/s1#block-r1']);
     // Already read: nothing to mark.
     expect(marked).toEqual([]);
   });

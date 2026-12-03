@@ -3,7 +3,7 @@
  *
  * Who may see or write an object is never this layer's question: it is asked
  * in our code and SQL (can_see_note, visible_avatars, visible_group_photos,
- * pool membership) before any call here, so the backend can change without
+ * group membership) before any call here, so the backend can change without
  * changing who sees what. Everything here runs with the backend's full
  * rights, on the server or in a script, never in the browser; the browser
  * only ever holds a signed URL it was issued.

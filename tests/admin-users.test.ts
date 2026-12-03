@@ -7,7 +7,7 @@ import {
   recordSplit,
   signupRetention,
   userListRows,
-  userPoolRows,
+  userGroupRows,
   userTiming,
 } from '@/lib/admin/users';
 
@@ -23,34 +23,34 @@ const user = (id: string, signedUp = at(0)): UserRow => ({
 });
 const ev = (
   u: string,
-  pool: string | null,
+  group: string | null,
   kind: string,
   when: string,
   item = when,
 ): UserEventRow => ({
   user_id: u,
-  group_id: pool,
+  group_id: group,
   kind,
   at: when,
   page_id: 's',
   has_media: false,
   item_key: item,
 });
-const rec = (u: string, isHome: boolean, pools: number, when = at(1)): UserRecordRow => ({
+const rec = (u: string, isHome: boolean, groups: number, when = at(1)): UserRecordRow => ({
   user_id: u,
   page_id: crypto.randomUUID(),
   created_at: when,
   is_home: isHome,
-  group_count: pools,
+  group_count: groups,
   has_media: false,
 });
 const member = (
   u: string,
-  pool: string,
+  group: string,
   joined: string | null,
   left: string | null = null,
 ): PersonRow => ({
-  group_id: pool,
+  group_id: group,
   user_id: u,
   display_name: u,
   invited_at: joined,
@@ -68,7 +68,7 @@ const open = (u: string, when: string): OpenRow => ({
 });
 
 describe('the record split', () => {
-  it('counts Home only as on Home and in no pool, then by how many pools show it', () => {
+  it('counts Home only as on Home and in no group, then by how many groups show it', () => {
     expect(
       recordSplit([
         rec('a', true, 0),
@@ -77,15 +77,15 @@ describe('the record split', () => {
         rec('a', false, 1),
         rec('a', true, 3),
       ]),
-    ).toEqual({ total: 5, home: 2, onePool: 2, manyPools: 1 });
+    ).toEqual({ total: 5, home: 2, oneGroup: 2, manyGroups: 1 });
   });
 });
 
 describe('the users list', () => {
-  it('puts the quietest first, nobody-wrote-yet at the very top, and counts current pools only', () => {
+  it('puts the quietest first, nobody-wrote-yet at the very top, and counts current groups only', () => {
     const rows = userListRows({
       users: [user('ana'), user('ben'), user('cy')],
-      events: [ev('ana', null, 'splash', at(9)), ev('ben', 'p', 'ripple', at(2))],
+      events: [ev('ana', null, 'page', at(9)), ev('ben', 'p', 'note', at(2))],
       records: [rec('ana', true, 0)],
       people: [
         member('ana', 'p', at(0)),
@@ -99,7 +99,7 @@ describe('the users list', () => {
     expect(rows.map((r) => r.user.user_id)).toEqual(['cy', 'ben', 'ana']);
     const ana = rows[2];
     expect(ana).toMatchObject({
-      pools: 1,
+      groups: 1,
       lastSeen: Date.parse(at(9, 1)),
       push: { subscriptions: 2, permission: null },
     });
@@ -130,35 +130,29 @@ describe('one person', () => {
       user: user('a', at(0)),
       records: [rec('a', true, 0, at(2)), rec('a', true, 0, at(1, 6))],
       memberships: [member('a', 'p', at(4)), member('a', 'q', null)],
-      events: [ev('a', null, 'splash', at(5))],
+      events: [ev('a', null, 'page', at(5))],
       opens: [open('a', at(6))],
     });
     expect(t).toEqual({
       signedUp: T0,
       firstRecord: Date.parse(at(1, 6)),
-      firstPoolJoin: Date.parse(at(4)),
+      firstGroupJoin: Date.parse(at(4)),
       signupToFirstRecord: DAY_MS + 6 * 3_600_000,
       lastSeen: Date.parse(at(6)),
       lastWrite: Date.parse(at(5)),
     });
   });
 
-  it('lists each pool joined, in join order, with their writes there only', () => {
-    const rows = userPoolRows(
+  it('lists each group joined, in join order, with their writes there only', () => {
+    const rows = userGroupRows(
       [member('a', 'q', at(3), at(5)), member('a', 'p', at(1)), member('a', 'r', null)],
       new Map([
         ['p', 'Crew'],
         ['q', 'Club'],
       ]),
-      [
-        ev('a', 'p', 'splash', at(2)),
-        ev('a', 'p', 'reaction', at(4)),
-        ev('a', null, 'splash', at(6)),
-      ],
+      [ev('a', 'p', 'page', at(2)), ev('a', 'p', 'reaction', at(4)), ev('a', null, 'page', at(6))],
     );
-    expect(
-      rows.map((r) => [r.name, r.leftAt !== null, r.counts.splash, r.counts.reaction]),
-    ).toEqual([
+    expect(rows.map((r) => [r.name, r.leftAt !== null, r.counts.page, r.counts.reaction])).toEqual([
       ['Crew', false, 1, 1],
       ['Club', true, 0, 0],
     ]);

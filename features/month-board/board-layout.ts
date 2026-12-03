@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * A splash's layout on the calendar, set by hand (0025; review): only the
+ * A page's layout on the calendar, set by hand (0025; review): only the
  * fields a person set. X is a share of the column's width, Y in line
  * heights, so one layout reads the same in Week, Month and on a phone.
  * The ranges are the database's (board_layout_valid); checked here too, so
@@ -31,7 +31,7 @@ export const LabelLayout = z
     y,
     tilt,
     fontSize: z.number().int().min(10).max(18),
-    // A share of the lane, like X: narrower than it, or across up to four (0027, 0050).
+    // A share of the category, like X: narrower than it, or across up to four (0027, 0050).
     width: z.number().min(0.3).max(4),
     // Its style, any record's to choose (0058): none, white, ink or glass; unset, the rule's.
     style: z.enum(['none', 'white', 'ink', 'outline', 'glass']),
@@ -44,7 +44,7 @@ export const PhotoLayout = z
   .object({ size: z.number().min(0.2).max(2), x, y, tilt, hidden: z.boolean() })
   .partial()
   .strict();
-/** A YouTube video in a ripple (0055): a photo's fields, keyed by its id. */
+/** A YouTube video in a note (0055): a photo's fields, keyed by its id. */
 export const VideoLayout = PhotoLayout;
 export const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 /** The most parts a post's order holds (0055): every one it can have. */
@@ -98,8 +98,8 @@ export const BoardLayout = z
   .strict();
 export type BoardLayoutJson = z.infer<typeof BoardLayout>;
 
-/** Where a splash's layout comes from on the screen it is drawn on. */
-export type LayoutSource = 'pool' | 'home' | null;
+/** Where a page's layout comes from on the screen it is drawn on. */
+export type LayoutSource = 'group' | 'home' | null;
 
 type Group = 'piece' | 'icon' | 'label' | 'wave';
 
@@ -170,16 +170,16 @@ export function clearLayout(layout: BoardLayoutJson, paths: string[]): BoardLayo
 }
 
 /**
- * What a splash is drawn with (review): the automatic recipe, then the
- * pool's layout; on Home, while I have a Home layout, mine instead of the
- * pool's — wholly, so later pool edits do not reach my Home.
+ * What a page is drawn with (review): the automatic recipe, then the
+ * group's layout; on Home, while I have a Home layout, mine instead of the
+ * group's — wholly, so later group edits do not reach my Home.
  */
 export function effectiveLayout(
   home: BoardLayoutJson | null | undefined,
-  pool: BoardLayoutJson | null | undefined,
+  group: BoardLayoutJson | null | undefined,
 ): { layout: BoardLayoutJson; source: LayoutSource } {
   if (home) return { layout: home, source: 'home' };
-  if (pool) return { layout: pool, source: 'pool' };
+  if (group) return { layout: group, source: 'group' };
   return { layout: {}, source: null };
 }
 
@@ -202,8 +202,8 @@ export function handMoved(layout: BoardLayoutJson | undefined): boolean {
  * A ranged post (review): a band along its days, whose one hand-set field
  * is its words' size; the panel and the board's handles both offer it alone.
  */
-export function isPeriod(splash: { range: { start: string; end: string } | null }): boolean {
-  return splash.range != null && splash.range.start < splash.range.end;
+export function isPeriod(page: { range: { start: string; end: string } | null }): boolean {
+  return page.range != null && page.range.start < page.range.end;
 }
 
 /** The icon or the label taken off the board (0055): the card and the page keep it. */
@@ -222,7 +222,7 @@ export function boardPhotos<P extends { path: string }>(
   return (photos ?? []).filter((photo) => layout?.photos?.[photo.path]?.hidden !== true);
 }
 
-/** Photos keyed by a media path the splash no longer carries are ignored when drawing. */
+/** Photos keyed by a media path the page no longer carries are ignored when drawing. */
 export function photoLayout(layout: BoardLayoutJson | undefined, path: string) {
   return layout?.photos?.[path];
 }

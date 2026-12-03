@@ -3,19 +3,19 @@ import { redirect } from 'next/navigation';
 
 import { InputSheetProvider } from '@/features/input-sheet/sheet-provider';
 import { PeopleProvider } from '@/features/people/people-provider';
-import { JoinFlow } from '@/features/pool/join-flow';
+import { JoinFlow } from '@/features/group/join-flow';
 import { getMyProfile } from '@/lib/queries/profile';
 import { signAvatars, signInviteMembers, signInvitePhoto } from '@/lib/avatars';
-import { poolPath } from '@/lib/routes';
+import { groupPath } from '@/lib/routes';
 import { createClient } from '@/lib/supabase/server';
 
 /**
  * `/join/[token]` (H23). Signed out, the proxy sends the visitor to sign in
- * and back here. A current member goes straight to the pool. An expired or
+ * and back here. A current member goes straight to the group. An expired or
  * revoked link opens nothing and says so. Joining asks nothing (hotfix
  * 2026-10-26; H60): it shows the name and face I join as, which are my
- * profile's in every pool, and asks a name only of a profile with none.
- * Connecting lanes lives in the pool's settings.
+ * profile's in every group, and asks a name only of a profile with none.
+ * Connecting categories lives in the group's settings.
  */
 export default async function JoinPage({ params }: PageProps<'/join/[token]'>) {
   const { token } = await params;
@@ -30,9 +30,9 @@ export default async function JoinPage({ params }: PageProps<'/join/[token]'>) {
     .select('group_id')
     .eq('token', token)
     .maybeSingle();
-  if (mine) redirect(poolPath(mine.group_id));
+  if (mine) redirect(groupPath(mine.group_id));
 
-  // The preview, and the pool's photo signed for ten minutes when the token
+  // The preview, and the group's photo signed for ten minutes when the token
   // is valid, unexpired and unrevoked (0024, invite_photo; server only).
   const [{ data: preview }, photo, members, myFace] = await Promise.all([
     supabase.rpc('invite_preview', { p_token: token }),
@@ -47,8 +47,8 @@ export default async function JoinPage({ params }: PageProps<'/join/[token]'>) {
       () => {},
     ),
   ]);
-  const pool = preview?.[0];
-  if (!pool) {
+  const group = preview?.[0];
+  if (!group) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-6 bg-white px-6 text-center">
         <p data-invite-invalid className="text-ink text-lg font-medium">
@@ -69,7 +69,7 @@ export default async function JoinPage({ params }: PageProps<'/join/[token]'>) {
       <InputSheetProvider>
         <JoinFlow
           token={token}
-          poolName={pool.group_name}
+          groupName={group.group_name}
           photo={photo}
           members={members}
           myName={profile.display_name}

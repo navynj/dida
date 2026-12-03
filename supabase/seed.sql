@@ -1,6 +1,6 @@
 -- Demo fixture. Two linked accounts in the two timezones During is actually
 -- used in, plus a third linked account that has gone quiet. Yoonji's day is
--- the Splash pivot's fixture (H20): two boards and loose fragments across
+-- the Page pivot's fixture (H20): two boards and loose fragments across
 -- two months.
 --
 -- Dates are relative to each author's own today, so the seed stays meaningful
@@ -56,7 +56,7 @@ values
   ('46eb0b0a-17ec-41b7-be7a-156f24618590', '8d798ff1-3d4e-4316-86e0-dd883cae41a0');
 
 -- ---------------------------------------------------------------------------
--- categories — the six-lane preset every new profile is seeded with (H20i)
+-- categories — the six-category preset every new profile is seeded with (H20i)
 -- ---------------------------------------------------------------------------
 
 insert into public.my_categories (id, user_id, name, icon, default_mode, position)
@@ -86,14 +86,14 @@ select v.id, '8d798ff1-3d4e-4316-86e0-dd883cae41a0', v.kind::public.session_kind
          -- other month exists without one.
          ('f9e9b5dc-1a01-4e63-90ff-cef5c89621ed'::uuid, 'monthly', 'The month the form changed',
           (date_trunc('month', day.d) - interval '1 month')::date, null::date, null::date, null::uuid),
-         -- A custom shelf with a declared lane: posts assigned to it group
+         -- A custom shelf with a declared category: posts assigned to it group
          -- flat, because the shelf already says what they are about.
          ('17a0d045-2890-4499-a480-6664028eb317', 'custom', 'Trips',
           null, day.d - 60, null, '0914a3a9-d7f0-4d15-8767-f272961147d0'::uuid)
        ) as v(id, kind, title, month, from_date, to_date, category);
 
 -- ---------------------------------------------------------------------------
--- splashes — posts (H21a, H24): each owns its lane and its range, and every
+-- pages — posts (H21a, H24): each owns its category and its range, and every
 -- block on it takes both. A spanning one, a pinned one, an untitled one, a
 -- future-dated one, and posts of one where a block stands alone.
 -- ---------------------------------------------------------------------------
@@ -159,8 +159,8 @@ values
    '88e04fdf-5589-4252-ae79-e3ee51d68802');
 
 -- ---------------------------------------------------------------------------
--- ripples — a block is its words, photos, author and when it was written
--- (H24): its lane and date are its post's, so it carries neither.
+-- notes — a block is its words, photos, author and when it was written
+-- (H24): its category and date are its post's, so it carries neither.
 -- ---------------------------------------------------------------------------
 
 -- Every block of Yoonji's: its post, and when it was written (`made` days
@@ -220,13 +220,13 @@ values
    '767b7019-a6b6-453f-bafd-5e8e2631823b'),
   ('0f0a45dd-0b9e-4b6f-b6a5-acd46aea3d0a', 'a9a48458-96df-4da7-8b9d-b3f7a0b35351', 'rained all afternoon',
    '4bc21686-cffa-4388-b8ec-f1e1a8cf4afb'),
-  -- A Ripple that persists (C7 — presence expires, records do not) behind a
+  -- A Note that persists (C7 — presence expires, records do not) behind a
   -- profile that is past its TTL.
   ('f3ad7f54-e879-420f-a44e-e5e2f22c8d55', '46eb0b0a-17ec-41b7-be7a-156f24618590', 'see you when I see you',
    'b9b437b4-7942-4ac7-a19b-0465d6e82df0');
 
 -- ---------------------------------------------------------------------------
--- audience — one locked Ripple, the fixture the RLS test is written against
+-- audience — one locked Note, the fixture the RLS test is written against
 -- ---------------------------------------------------------------------------
 
 insert into public.note_audience (note_id, target_type)
@@ -239,7 +239,7 @@ values ('8a8046d5-5b9c-4598-9550-ffff4fd9cdd5', 'lock');
 insert into public.note_views (note_id, viewer_id)
 values ('bc3c7207-bd71-401a-a26d-7bde347f6285', 'a9a48458-96df-4da7-8b9d-b3f7a0b35351');
 
--- The trigger on ripples moved every profile's last_active_at to now(); put
+-- The trigger on notes moved every profile's last_active_at to now(); put
 -- the seeded presence back so Jae stays past his TTL.
 update public.profiles set last_active_at = now() - interval '20 minutes'
  where id = 'a9a48458-96df-4da7-8b9d-b3f7a0b35351';

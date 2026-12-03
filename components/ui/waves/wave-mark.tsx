@@ -47,7 +47,7 @@ export function WaveMark({
 }
 
 /**
- * A lane header's waves on the ground: its post count this month on the log
+ * A category header's waves on the ground: its post count this month on the log
  * scale, stacked small, nothing when nothing. Drawn at the export's width —
  * four segments, so each line ends on a crest (review: one more point, to
  * end in a ^) rather than coming up out of a trough.

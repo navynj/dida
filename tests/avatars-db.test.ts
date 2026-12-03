@@ -4,7 +4,7 @@ import { asAdmin, asUser } from './as-user';
 
 /**
  * A profile photo (0018), against the real schema and storage with
- * throwaway users: Ana opens a pool, Ben joins it, Cal stays outside. Ben's
+ * throwaway users: Ana opens a group, Ben joins it, Cal stays outside. Ben's
  * photo is signed for Ana and for himself, never for Cal, and not for Ana
  * once Ben has left. Only Ben writes his file; removing it removes the bytes.
  *
@@ -35,7 +35,7 @@ import { clearAvatarCache, signAvatars } from '@/lib/avatars';
 let ana: string;
 let ben: string;
 let cal: string;
-let pool: string;
+let group: string;
 const PHOTO = new Blob([new Uint8Array([82, 73, 70, 70, 0, 0, 0, 0, 87, 69, 66, 80])], {
   type: 'image/webp',
 });
@@ -69,8 +69,8 @@ beforeAll(async () => {
     p_include_history: false,
   });
   if (made.error) throw made.error;
-  pool = made.data!;
-  const token = (await asUser(ana).rpc('create_invite', { p_group: pool })).data![0].token;
+  group = made.data!;
+  const token = (await asUser(ana).rpc('create_invite', { p_group: group })).data![0].token;
   const joined = await asUser(ben).rpc('join_group', {
     p_token: token,
     p_links: [],
@@ -92,7 +92,7 @@ beforeAll(async () => {
 afterAll(async () => {
   const admin = asAdmin();
   if (ben) await admin.storage.from(AVATAR_BUCKET).remove([ben]);
-  if (pool) await admin.from('groups').delete().eq('id', pool);
+  if (group) await admin.from('groups').delete().eq('id', group);
   for (const id of [ana, ben, cal].filter(Boolean)) await admin.auth.admin.deleteUser(id);
 });
 
@@ -176,8 +176,8 @@ describe('the cache', () => {
 });
 
 describe('leaving and removing', () => {
-  it('a member who left is initials to the pool', async () => {
-    const left = await asUser(ben).rpc('leave_group', { p_group: pool, p_keep: true });
+  it('a member who left is initials to the group', async () => {
+    const left = await asUser(ben).rpc('leave_group', { p_group: group, p_keep: true });
     expect(left.error).toBeNull();
     clearAvatarCache();
     const urls = await signAvatars(asUser(ana), [{ id: ben, version: 2 }]);

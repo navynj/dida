@@ -8,20 +8,20 @@ import { isValue, NOTIFICATION_TYPES, type NotificationType } from '@/lib/notifi
 import {
   getNotifications,
   getNotificationSettings,
-  getPoolNotificationPrefs,
+  getGroupNotificationPrefs,
   getUnreadCount,
   type NotificationItem,
   type NotificationSettings,
-  type PoolNotificationPrefs,
+  type GroupNotificationPrefs,
 } from '@/lib/queries/notifications';
 import { createClient } from '@/lib/supabase/server';
 import { getAuthUser } from '@/lib/queries/profile';
-import { getMyPoolNames } from '@/lib/queries/pools';
-import { poolPath } from '@/lib/routes';
+import { getMyGroupNames } from '@/lib/queries/groups';
+import { groupPath } from '@/lib/routes';
 
 /**
  * Notifications (H32). The database decides who may change what (0052:
- * the creator for pool defaults, each member for their own); these shape
+ * the creator for group defaults, each member for their own); these shape
  * the input and say a refusal in words.
  */
 
@@ -51,13 +51,13 @@ export async function markNotificationsRead(ids: string[] | null): Promise<Actio
   return error ? refused(error.message) : { ok: true };
 }
 
-const Pref = z.object({ poolId: z.uuid(), type: Type, value: z.string().nullable() });
+const Pref = z.object({ groupId: z.uuid(), type: Type, value: z.string().nullable() });
 
-/** Mine in a pool; null is Use pool default. */
+/** Mine in a group; null is Use group default. */
 export async function setMyNotificationPref(input: z.input<typeof Pref>): Promise<ActionOutcome> {
   const parsed = Pref.safeParse(input);
   if (!parsed.success) return refused('That setting is not valid.');
-  const { poolId, type, value } = parsed.data;
+  const { groupId, type, value } = parsed.data;
   if (value !== null && !isValue(type, value)) return refused('That setting is not valid.');
   const supabase = await createClient();
   const user = await getAuthUser(supabase);
@@ -67,22 +67,22 @@ export async function setMyNotificationPref(input: z.input<typeof Pref>): Promis
       ? await supabase
           .from('member_notification_prefs')
           .delete()
-          .match({ group_id: poolId, user_id: user.id, type })
+          .match({ group_id: groupId, user_id: user.id, type })
       : await supabase
           .from('member_notification_prefs')
-          .upsert({ group_id: poolId, user_id: user.id, type, value });
+          .upsert({ group_id: groupId, user_id: user.id, type, value });
   if (error) return refused(error.code === '42501' ? 'You’re not in this group.' : error.message);
-  revalidatePath(poolPath(poolId));
+  revalidatePath(groupPath(groupId));
   return { ok: true };
 }
 
-/** The pool's default, by its creator; null goes back to the app's. */
-export async function setPoolNotificationDefault(
+/** The group's default, by its creator; null goes back to the app's. */
+export async function setGroupNotificationDefault(
   input: z.input<typeof Pref>,
 ): Promise<ActionOutcome> {
   const parsed = Pref.safeParse(input);
   if (!parsed.success) return refused('That setting is not valid.');
-  const { poolId, type, value } = parsed.data;
+  const { groupId, type, value } = parsed.data;
   if (value !== null && !isValue(type, value)) return refused('That setting is not valid.');
   const supabase = await createClient();
   const { error } =
@@ -90,16 +90,16 @@ export async function setPoolNotificationDefault(
       ? await supabase
           .from('group_notification_defaults')
           .delete()
-          .match({ group_id: poolId, type })
+          .match({ group_id: groupId, type })
       : await supabase
           .from('group_notification_defaults')
-          .upsert({ group_id: poolId, type, value });
+          .upsert({ group_id: groupId, type, value });
   if (error) {
     return refused(
       error.code === '42501' ? 'Only the group’s creator sets its defaults.' : error.message,
     );
   }
-  revalidatePath(poolPath(poolId));
+  revalidatePath(groupPath(groupId));
   return { ok: true };
 }
 
@@ -128,7 +128,7 @@ export async function setNotificationSettings(
     updated_at: new Date().toISOString(),
   });
   if (error) return refused(error.message);
-  revalidatePath('/pool', 'layout');
+  revalidatePath('/group', 'layout');
   return { ok: true };
 }
 
@@ -162,25 +162,25 @@ export async function removePushSubscription(endpoint: string): Promise<ActionOu
   return error ? refused(error.message) : { ok: true };
 }
 
-/** One pool's notification settings for me (0059): read when the bell's gear opens them. */
-export async function loadPoolNotificationPrefs(poolId: string): Promise<PoolNotificationPrefs> {
-  if (!z.uuid().safeParse(poolId).success) throw new Error('That group is not known.');
+/** One group's notification settings for me (0059): read when the bell's gear opens them. */
+export async function loadGroupNotificationPrefs(groupId: string): Promise<GroupNotificationPrefs> {
+  if (!z.uuid().safeParse(groupId).success) throw new Error('That group is not known.');
   const supabase = await createClient();
   const user = await getAuthUser(supabase);
   if (!user) throw new Error('Sign in again.');
-  return getPoolNotificationPrefs(supabase, poolId, user.id);
+  return getGroupNotificationPrefs(supabase, groupId, user.id);
 }
 
-/** Mine in every pool I am in (0059), for Home's notification settings: one group per pool. */
-export async function loadMyPoolsNotificationPrefs(): Promise<
-  { poolId: string; name: string; prefs: PoolNotificationPrefs }[]
+/** Mine in every group I am in (0059), for Home's notification settings: one group per group. */
+export async function loadMyGroupsNotificationPrefs(): Promise<
+  { groupId: string; name: string; prefs: GroupNotificationPrefs }[]
 > {
   const supabase = await createClient();
   const user = await getAuthUser(supabase);
   if (!user) throw new Error('Sign in again.');
-  const pools = await getMyPoolNames(supabase, user.id);
+  const groups = await getMyGroupNames(supabase, user.id);
   const prefs = await Promise.all(
-    pools.map((p) => getPoolNotificationPrefs(supabase, p.id, user.id)),
+    groups.map((p) => getGroupNotificationPrefs(supabase, p.id, user.id)),
   );
-  return pools.map((p, at) => ({ poolId: p.id, name: p.name, prefs: prefs[at] }));
+  return groups.map((p, at) => ({ groupId: p.id, name: p.name, prefs: prefs[at] }));
 }

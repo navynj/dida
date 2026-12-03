@@ -61,7 +61,7 @@ export const SEED_ROWS: WaveFixture[] = [
     tag: 'date-only · Daily Note area',
   },
   {
-    label: "5 days ago · Jae's ripple",
+    label: "5 days ago · Jae's note",
     note: 'see you when I see you',
     emoji: '🖋',
     state: 'done',

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 
 /** Older than this, a place drawn from the router's cache is read again behind it. */
 const STALE_MS = 5_000;
-/** One read behind per arrival: a splash's own URL draws Home and the post together. */
+/** One read behind per arrival: a page's own URL draws Home and the post together. */
 let lastRefresh = 0;
 
 /**

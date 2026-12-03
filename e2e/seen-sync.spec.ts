@@ -2,7 +2,7 @@ import { config } from 'dotenv';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
 import { asAdmin, asUser } from '../tests/as-user';
-import { poolSplashPath } from '@/lib/routes';
+import { groupPagePath } from '@/lib/routes';
 
 config({ path: '.env.local', quiet: true });
 
@@ -17,9 +17,9 @@ config({ path: '.env.local', quiet: true });
 const admin = asAdmin();
 let ana = { id: '', email: '' };
 let ben = { id: '', email: '' };
-let pool = '';
+let group = '';
 let record = '';
-let ripple = '';
+let note = '';
 
 async function person(name: string): Promise<{ id: string; email: string }> {
   const email = `seen-sync-${name}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@during.today`;
@@ -64,10 +64,10 @@ async function device(browser: Browser, baseURL: string): Promise<Page> {
 async function reply(body: string): Promise<void> {
   ok(
     await asUser(ben.id).rpc('add_reply', {
-      p_note: ripple,
+      p_note: note,
       p_body: body,
       p_id: crypto.randomUUID(),
-      p_group: pool,
+      p_group: group,
     }),
   );
 }
@@ -86,7 +86,7 @@ test.beforeAll(async () => {
   test.setTimeout(60_000);
   ana = await person('Ana');
   ben = await person('Ben');
-  pool = ok(
+  group = ok(
     await asUser(ana.id).rpc('create_group', {
       p_name: 'Seen',
       p_kind: null as unknown as 'friends',
@@ -94,10 +94,10 @@ test.beforeAll(async () => {
       p_include_history: false,
     }),
   )!;
-  const lane = ok(
-    await asUser(ana.id).from('group_categories').select('id').eq('group_id', pool).single(),
+  const category = ok(
+    await asUser(ana.id).from('group_categories').select('id').eq('group_id', group).single(),
   ).id;
-  const token = ok(await asUser(ana.id).rpc('create_invite', { p_group: pool }))![0].token;
+  const token = ok(await asUser(ana.id).rpc('create_invite', { p_group: group }))![0].token;
   ok(
     await asUser(ben.id).rpc('join_group', {
       p_token: token,
@@ -108,18 +108,18 @@ test.beforeAll(async () => {
   ok(
     await asUser(ana.id)
       .from('member_notification_prefs')
-      .upsert({ group_id: pool, user_id: ana.id, type: 'reply', value: 'on' }),
+      .upsert({ group_id: group, user_id: ana.id, type: 'reply', value: 'on' }),
   );
   record = crypto.randomUUID();
   ok(
     await asUser(ana.id).rpc('create_own_group_page', {
       p_id: record,
-      p_group: pool,
-      p_group_category: lane,
+      p_group: group,
+      p_group_category: category,
       p_title: 'Seen twice',
     }),
   );
-  ripple = ok(
+  note = ok(
     await asUser(ana.id)
       .from('notes')
       .insert({ author_id: ana.id, body: 'Ana wrote', page_id: record })
@@ -129,7 +129,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  if (pool) await admin.from('groups').delete().eq('id', pool);
+  if (group) await admin.from('groups').delete().eq('id', group);
   for (const id of [ana.id, ben.id].filter(Boolean)) {
     await admin.from('notes').delete().eq('author_id', id);
     await admin.from('pages').delete().eq('owner_id', id);
@@ -146,7 +146,7 @@ const seenAt = async () => {
 };
 
 const diaryDot = (page: Page) =>
-  page.locator(`[data-strip-pool="${pool}"] [data-unseen-dot]`).first();
+  page.locator(`[data-strip-group="${group}"] [data-unseen-dot]`).first();
 
 test('seen on one device is seen on the other', async ({ browser, baseURL }, info) => {
   test.skip(info.project.name !== 'phone', 'two devices in one run');
@@ -166,8 +166,8 @@ test('seen on one device is seen on the other', async ({ browser, baseURL }, inf
 
   // The PC opens the record: its notification is read, the record seen.
   const pc = await device(browser, baseURL!);
-  await pc.goto(poolSplashPath(pool, record));
-  await expect(pc.locator('[data-splash-page]').first()).toContainText('Ana wrote', {
+  await pc.goto(groupPagePath(group, record));
+  await expect(pc.locator('[data-page-view]').first()).toContainText('Ana wrote', {
     timeout: 90_000,
   });
   await expect.poll(unread, { timeout: 15_000 }).toBe(0);

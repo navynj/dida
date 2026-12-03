@@ -1,13 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { asAdmin, asUser } from './as-user';
-import { getSeenMarks } from '@/lib/queries/pools';
+import { getSeenMarks } from '@/lib/queries/groups';
 
 /**
  * What I have seen is mine, on every device (H86, 0078). Ana's record is in
  * Alpha with Ben; Ben's reply notifies Ana. Seeing the record reads that
  * notification, seeing it only in the bell's list does not, a mark never
- * moves back, a pool I am not in takes no mark, and nobody reads anyone
+ * moves back, a group I am not in takes no mark, and nobody reads anyone
  * else's marks.
  *
  * Needs the local stack; excluded from the CI config like every DB test.
@@ -18,7 +18,7 @@ let ben: string;
 let cal: string;
 let alpha: string;
 let record: string;
-let ripple: string;
+let note: string;
 const people: string[] = [];
 
 async function person(name: string): Promise<string> {
@@ -46,7 +46,7 @@ const unread = async (who: string) =>
 
 async function reply(body: string): Promise<void> {
   const { error } = await asUser(ben).rpc('add_reply', {
-    p_note: ripple,
+    p_note: note,
     p_body: body,
     p_id: crypto.randomUUID(),
     p_group: alpha,
@@ -71,7 +71,7 @@ beforeAll(async () => {
         .insert({ id: record, owner_id: ana, title: 'seen', declared_category_id: days.data!.id })
     ).error,
   ).toBeNull();
-  ripple = (
+  note = (
     await asUser(ana)
       .from('notes')
       .insert({ author_id: ana, body: 'Ana wrote', page_id: record })
@@ -91,12 +91,12 @@ beforeAll(async () => {
     p_links: [],
     p_include_history: false,
   });
-  const lane = (await asUser(ana).from('group_categories').select('id').eq('group_id', alpha))
+  const category = (await asUser(ana).from('group_categories').select('id').eq('group_id', alpha))
     .data![0].id;
   await asUser(ana)
     .from('page_placements')
-    .insert({ page_id: record, group_id: alpha, group_category_id: lane });
-  // Replies on my ripples notify me in this pool.
+    .insert({ page_id: record, group_id: alpha, group_category_id: category });
+  // Replies on my notes notify me in this group.
   await asUser(ana)
     .from('member_notification_prefs')
     .upsert({ group_id: alpha, user_id: ana, type: 'reply', value: 'on' });
@@ -120,7 +120,7 @@ describe('seen marks (0078)', () => {
     expect(error).toBeNull();
     expect(data).toBeGreaterThanOrEqual(1);
     expect(await unread(ana)).toBe(1);
-    expect((await getSeenMarks(asUser(ana))).splashes[record]).toBeTruthy();
+    expect((await getSeenMarks(asUser(ana))).pages[record]).toBeTruthy();
   });
 
   it('the record seen: its notifications read, the bell’s count returned', async () => {
@@ -131,17 +131,17 @@ describe('seen marks (0078)', () => {
   });
 
   it('never moves a mark back', async () => {
-    const first = (await getSeenMarks(asUser(ana))).splashes[record];
+    const first = (await getSeenMarks(asUser(ana))).pages[record];
     await asUser(ana).rpc('mark_seen', { p_pages: [record] });
-    const second = (await getSeenMarks(asUser(ana))).splashes[record];
+    const second = (await getSeenMarks(asUser(ana))).pages[record];
     expect(second >= first).toBe(true);
   });
 
-  it('marks a pool I am in, never one I am not', async () => {
+  it('marks a group I am in, never one I am not', async () => {
     await asUser(ben).rpc('mark_seen', { p_groups: [alpha] });
-    expect((await getSeenMarks(asUser(ben))).pools[alpha]).toBeTruthy();
+    expect((await getSeenMarks(asUser(ben))).groups[alpha]).toBeTruthy();
     await asUser(cal).rpc('mark_seen', { p_groups: [alpha] });
-    expect((await getSeenMarks(asUser(cal))).pools[alpha]).toBeUndefined();
+    expect((await getSeenMarks(asUser(cal))).groups[alpha]).toBeUndefined();
   });
 
   it('is read by its owner alone, and written only through mark_seen', async () => {

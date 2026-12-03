@@ -19,7 +19,7 @@ vi.mock('@/lib/media', () => ({
 }));
 
 import { placeCard, type Card, type CardPhoto } from '@/features/home/grid';
-import type { Ring } from '@/features/home/lane-grid';
+import type { Ring } from '@/features/home/category-grid';
 import {
   COLUMNS,
   C_TUCK_PX,
@@ -30,8 +30,8 @@ import {
   layoutMonthBoard,
   measureKey,
   layoutWeekBoard,
-  layoutLaneBoard,
-  laneCell,
+  layoutCategoryBoard,
+  categoryCell,
   onBoard,
   rangeTitle,
   stepHalf,
@@ -43,13 +43,13 @@ import type { BoardLayoutJson } from '@/features/month-board/board-layout';
 import { MonthBoard } from '@/features/month-board/month-board';
 import { autoLabel } from '@/features/month-board/auto-label';
 import { PeopleProvider } from '@/features/people/people-provider';
-import { summarizeSplash, type Splash, type SplashBlock } from '@/features/splash/summary';
+import { summarizePage, type Page, type PageBlock } from '@/features/page/summary';
 import { written } from './written-on';
 
 const TZ = 'America/Vancouver';
 const NOW = new Date('2026-10-26T20:00:00.000Z');
 const TODAY = '2026-10-23';
-const LANES = [
+const CATEGORIES = [
   { id: 'c-food', name: 'Food', icon: '🍜' },
   { id: 'c-place', name: 'Place', icon: '⛰️' },
 ];
@@ -77,7 +77,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function block(id: string, day: string): SplashBlock {
+function block(id: string, day: string): PageBlock {
   return {
     id,
     body: id,
@@ -91,14 +91,14 @@ function card(
   id: string,
   title: string,
   day: string,
-  { photos = 0, over = {} }: { photos?: number; over?: Partial<Splash> } = {},
+  { photos = 0, over = {} }: { photos?: number; over?: Partial<Page> } = {},
 ): Card {
-  const summary = summarizeSplash(
+  const summary = summarizePage(
     written({
       id,
       owner_id: 'a1',
       title,
-      // A post owns its date and lane (H24); its block takes them.
+      // A post owns its date and category (H24); its block takes them.
       declared_start: day,
       declared_end: null,
       declared_category_id: 'c-food',
@@ -124,7 +124,7 @@ function card(
   );
   const placed = placeCard(summary, '', TZ);
   const pictured: CardPhoto[] = Array.from({ length: photos }, (_, at) => ({
-    rippleId: `${id}-b`,
+    noteId: `${id}-b`,
     path: `a1/${id}-${at}.webp`,
   }));
   return photos > 0 ? { ...placed, photos: pictured } : placed;
@@ -176,7 +176,7 @@ function tree(
         ring={ring}
         dropped={dropped}
         onPick={onPick}
-        lanes={LANES}
+        categories={CATEGORIES}
       />
     </PeopleProvider>
   );
@@ -190,7 +190,7 @@ function board(cards: Card[] = OCTOBER, props: Props = {}) {
  * no words are touched by anything else — another label, a photo, a
  * sticker, a band; labels never meet; the only overlaps are B's sticker
  * and C's tuck, and those land on padding or water; every piece in its
- * lane, under the header, within its row.
+ * category, under the header, within its row.
  */
 function readable(layout: BoardLayout): void {
   const { column, caption } = layout.metrics;
@@ -201,7 +201,7 @@ function readable(layout: BoardLayout): void {
     expect(piece.x).toBe(cell.x);
     const label = piece.labelBox;
     expect(label.h).toBe(piece.pad.top + piece.captionLines * caption.line + piece.pad.bottom);
-    // A label ends at its lane's line, or past it into empty lanes (A's shift, a phone's span).
+    // A label ends at its category's line, or past it into empty categories (A's shift, a phone's span).
     const end = label.x + label.w;
     if (piece.span > 0) expect(end).toBeCloseTo(column * (1 + piece.span), 5);
     else if (piece.recipe === 'A' && piece.overhang) expect(end).toBe(column + label.x);
@@ -269,40 +269,40 @@ const BUSY: Card[] = [
 ];
 
 describe('the board shows no reactions or replies (review)', () => {
-  it('marks no private record, and names the pools of every shared one (H78)', () => {
+  it('marks no private record, and names the groups of every shared one (H78)', () => {
     const { container } = board([
       card('hoppers', 'Hoppers', '2026-10-20'),
       {
         ...card('lynn', 'Lynn Canyon', '2026-10-20'),
-        sharedPools: [{ name: 'Pancake', photo: null }],
+        sharedGroups: [{ name: 'Pancake', photo: null }],
       },
     ]);
     // Only me is the default: nothing drawn for it, no lock.
     const hoppers = container.querySelector('[data-board-piece="hoppers"]')!;
-    expect(hoppers.querySelector('[data-board-pool]')).toBeNull();
+    expect(hoppers.querySelector('[data-board-group]')).toBeNull();
     expect(hoppers.querySelector('svg.lucide-lock')).toBeNull();
-    // Shared with nobody invited still names its pool.
-    const lynn = container.querySelector('[data-board-piece="lynn"] [data-board-pool]')!;
+    // Shared with nobody invited still names its group.
+    const lynn = container.querySelector('[data-board-piece="lynn"] [data-board-group]')!;
     expect(lynn.textContent).toContain('P');
   });
 
   it('renders no reaction or reply elements on any item, whatever readers left', () => {
-    // Each post with a ripple, and on it a reaction and a reply someone else left.
+    // Each post with a note, and on it a reaction and a reply someone else left.
     const answered = OCTOBER.map((post) => ({
       ...post,
-      ripples: [{ id: `${post.splash.id}-r`, note: 'words', createdAt: '2026-10-20T01:00:00Z' }],
+      notes: [{ id: `${post.page.id}-r`, note: 'words', createdAt: '2026-10-20T01:00:00Z' }],
     })).map((c) => ({
       ...c,
       responded: {
         value: {
-          reactions: c.ripples.map((r) => ({
+          reactions: c.notes.map((r) => ({
             note_id: r.id,
             user_id: 'u-mina',
             emoji: '❤️',
             created_at: '2026-10-21T01:00:00Z',
             thread_group_id: null,
           })),
-          replies: c.ripples.map((r) => ({
+          replies: c.notes.map((r) => ({
             id: `reply-${r.id}`,
             note_id: r.id,
             author_id: 'u-mina',
@@ -316,7 +316,7 @@ describe('the board shows no reactions or replies (review)', () => {
         },
         locked: [],
       },
-      respondedAt: Object.fromEntries(c.ripples.map((r) => [r.id, '2026-10-21T02:00:00Z'])),
+      respondedAt: Object.fromEntries(c.notes.map((r) => [r.id, '2026-10-21T02:00:00Z'])),
     }));
     expect(answered.every((c) => c.responded.value.reactions.length === 1)).toBe(true);
     const { container } = board(answered);
@@ -340,7 +340,7 @@ describe('the board shows no reactions or replies (review)', () => {
 describe('the week board (the default)', () => {
   const layout = layoutWeekBoard(WEEK, TODAY, { width: 358 });
 
-  it('is the week of the day given: seven lanes, Sunday first, each headed by its weekday and number', () => {
+  it('is the week of the day given: seven categories, Sunday first, each headed by its weekday and number', () => {
     expect(layout.key).toBe('2026-10-18');
     expect(layout.weeks).toHaveLength(1);
     expect(layout.headers.map((h) => `${h.weekday} ${h.number}`)).toEqual([
@@ -357,14 +357,14 @@ describe('the week board (the default)', () => {
     expect(weekTitle('2026-09-28')).toBe('Sep 27 – Oct 3');
   });
 
-  it('places every splash of the week once, in time order down its lane, and a range as one band', () => {
+  it('places every page of the week once, in time order down its category, and a range as one band', () => {
     expect(layout.pieces.map((p) => p.id)).toEqual(['hoppers', 'lynn', 'soup', 'two', 'four']);
     expect(layout.tapes.map((t) => [t.id, t.startCol, t.endCol, t.startsHere, t.endsHere])).toEqual(
       [['trip', 2, 6, true, false]],
     );
   });
 
-  it('fits seven lanes at a phone’s width, every label the lane wide, flush or offset', () => {
+  it('fits seven categories at a phone’s width, every label the category wide, flush or offset', () => {
     expect(layout.width).toBe(358);
     expect(layout.metrics.column * COLUMNS).toBe(358);
     expect(layout.metrics.narrow).toBe(true);
@@ -576,9 +576,12 @@ describe('half weeks on a phone (review)', () => {
     window.localStorage.setItem('weming.board-span', 'month');
     const restore = atWidth(PHONE);
     try {
-      const shared = (c: Card): Card => ({ ...c, sharedPools: [{ name: 'Pancake', photo: null }] });
+      const shared = (c: Card): Card => ({
+        ...c,
+        sharedGroups: [{ name: 'Pancake', photo: null }],
+      });
       const { container } = board(
-        OCTOBER.map((c) => (c.splash.id === 'hoppers' || c.splash.id === 'trip' ? shared(c) : c)),
+        OCTOBER.map((c) => (c.page.id === 'hoppers' || c.page.id === 'trip' ? shared(c) : c)),
       );
       const dot = container.querySelector('[data-board-piece="hoppers"] [data-board-shared]')!;
       expect(dot.getAttribute('aria-label')).toBe('Shared to Pancake');
@@ -594,7 +597,7 @@ describe('half weeks on a phone (review)', () => {
 
   it('lays out a compact piece with a stored wave, drawing no wave (H41)', () => {
     const waved = WEEK.map((c) =>
-      c.splash.id === 'hoppers' ? { ...c, layout: { wave: { on: true } } } : c,
+      c.page.id === 'hoppers' ? { ...c, layout: { wave: { on: true } } } : c,
     );
     const layout = layoutMonthBoard(waved, '2026-10', { width: PHONE, compact: true });
     for (const piece of layout.pieces) {
@@ -617,7 +620,7 @@ describe('half weeks on a phone (review)', () => {
 describe('the month board', () => {
   const layout = layoutMonthBoard(OCTOBER, '2026-10', { width: 728 });
 
-  it('places every splash of the month once, a range once per week row it crosses, lanes kept', () => {
+  it('places every page of the month once, a range once per week row it crosses, categories kept', () => {
     expect(layout.pieces.map((p) => p.id).sort()).toEqual(
       ['early', 'four', 'hoppers', 'lynn', 'soup', 'two'].sort(),
     );
@@ -630,7 +633,7 @@ describe('the month board', () => {
     readable(layoutMonthBoard(OCTOBER, '2026-10', { width: 358 }));
   });
 
-  it('grows a week row to its tallest lane, the rest at the base height', () => {
+  it('grows a week row to its tallest category, the rest at the base height', () => {
     const busy = layout.weeks.find((w) => w.cells.some((c) => c.day === '2026-10-20'))!;
     // A week with no records and no band across it.
     const quiet = layout.weeks.find((w) => w.cells.some((c) => c.day === '2026-10-07'))!;
@@ -704,7 +707,7 @@ describe('three recipes, always readable (review)', () => {
     }
   });
 
-  it('overhangs an A label only into an empty band of the next lane, else starts at 15% and ends at the line', () => {
+  it('overhangs an A label only into an empty band of the next category, else starts at 15% and ends at the line', () => {
     const layout = layoutWeekBoard(BUSY, '2026-10-06', { width: 728 });
     const column = layout.metrics.column;
     const as = layout.pieces.filter((p) => p.recipe === 'A');
@@ -744,7 +747,7 @@ describe('three recipes, always readable (review)', () => {
         );
         expect(piece.textBoxes[0].x).toBeGreaterThanOrEqual(sticker.x + s);
       }
-      // The sticker stays on the board, and over the lane before by at most its right padding.
+      // The sticker stays on the board, and over the category before by at most its right padding.
       expect(piece.x + sticker.x).toBeGreaterThanOrEqual(
         piece.col === 0 ? 0 : piece.x - layout.metrics.pad.right,
       );
@@ -782,22 +785,22 @@ describe('three recipes, always readable (review)', () => {
     expect([joint.pad.left, joint.pad.right]).toEqual([8, 8]);
   });
 
-  it('on a phone, reaches left from the last lane into empty lanes, never over a lane with anything in it', () => {
-    // Saturday alone: no lane to its right, Thursday and Friday empty.
+  it('on a phone, reaches left from the last category into empty categories, never over a category with anything in it', () => {
+    // Saturday alone: no category to its right, Thursday and Friday empty.
     const last = layoutWeekBoard([card('sat', 'dinner with mina', '2026-10-24')], TODAY, {
       width: 358,
     });
     const piece = last.pieces[0];
     expect(piece.col).toBe(6);
     expect(piece.span).toBe(0);
-    // Two lanes back, less a sticker's inset when it has one.
+    // Two categories back, less a sticker's inset when it has one.
     const back = -piece.labelBox.x / last.metrics.column;
     expect(back).toBeGreaterThan(1.5);
     expect(back).toBeLessThanOrEqual(2);
-    // It still ends on its own lane's line.
+    // It still ends on its own category's line.
     expect(piece.labelBox.x + piece.labelBox.w).toBeCloseTo(last.metrics.column, 5);
     readable(last);
-    // Friday taken: it stays in its own lane.
+    // Friday taken: it stays in its own category.
     const beside = layoutWeekBoard(
       [card('sat', 'dinner with mina', '2026-10-24'), card('fri', 'Hoppers', '2026-10-23')],
       TODAY,
@@ -805,14 +808,14 @@ describe('three recipes, always readable (review)', () => {
     );
     expect(beside.pieces.find((p) => p.id === 'sat')!.labelBox.x).toBeGreaterThanOrEqual(0);
     readable(beside);
-    // On a desktop, lanes are wide enough: no reach either way.
+    // On a desktop, categories are wide enough: no reach either way.
     const wide = layoutWeekBoard([card('sat', 'dinner with mina', '2026-10-24')], TODAY, {
       width: 980,
     });
     expect(wide.pieces[0].labelBox.x).toBeGreaterThanOrEqual(0);
   });
 
-  it('on a phone, reaches a label across empty lanes beside it, up to two, so short words read whole', () => {
+  it('on a phone, reaches a label across empty categories beside it, up to two, so short words read whole', () => {
     // Sunday alone, Monday and Tuesday empty.
     const lone = layoutWeekBoard(
       [card('alone', 'Lynn Canyon - Twin Falls Trail', '2026-10-18')],
@@ -825,7 +828,7 @@ describe('three recipes, always readable (review)', () => {
     expect(piece.span).toBe(2);
     expect(piece.labelBox.x + piece.labelBox.w).toBeGreaterThan(lone.metrics.column);
     readable(lone);
-    // Beside a busy lane it stops at its own line.
+    // Beside a busy category it stops at its own line.
     const crowded = layoutWeekBoard(
       [
         card('left', 'Lynn Canyon - Twin Falls Trail', '2026-10-18'),
@@ -859,7 +862,7 @@ describe('three recipes, always readable (review)', () => {
     expect(after.labelBox.h).toBe(after.pad.top + 13 + after.pad.bottom);
   });
 
-  it('sizes C’s card at 55–70% of the lane, left or right, tucked 10px into the padding above, caption centred', () => {
+  it('sizes C’s card at 55–70% of the category, left or right, tucked 10px into the padding above, caption centred', () => {
     const layout = layoutMonthBoard(BUSY, '2026-10', { width: 728 });
     const column = layout.metrics.column;
     const cs = layout.pieces.filter((p) => p.recipe === 'C');
@@ -872,7 +875,7 @@ describe('three recipes, always readable (review)', () => {
         expect(front.w).toBeGreaterThanOrEqual(Math.round(column * 0.55));
         expect([0, Math.floor(column - piece.photoBox!.w)]).toContain(piece.photoBox!.x);
       } else {
-        // A pile grows right from the lane's left line.
+        // A pile grows right from the category's left line.
         expect(piece.photoBox!.x).toBe(0);
       }
       expect(piece.labelBox.x).toBe(piece.photoBox!.x);
@@ -891,7 +894,7 @@ describe('three recipes, always readable (review)', () => {
   });
 
   it('stacks a day’s items in time order with no gap, but for C’s tuck, directly under the header', () => {
-    const days = BUSY.filter((c) => !c.splash.range || c.splash.range.start === c.splash.range.end);
+    const days = BUSY.filter((c) => !c.page.range || c.page.range.start === c.page.range.end);
     const layout = layoutWeekBoard(days, '2026-10-01', { width: 358 });
     const thu = layout.pieces.filter((p) => p.day === '2026-10-01');
     expect(thu.length).toBeGreaterThan(2);
@@ -907,7 +910,7 @@ describe('three recipes, always readable (review)', () => {
 describe('Auto: a label’s style by its id (H79)', () => {
   const MINE = {
     ...card('mine', 'Just mine', '2026-10-21'),
-    splash: { ...card('mine', 'Just mine', '2026-10-21').splash, ownPoolId: 'p-a' },
+    page: { ...card('mine', 'Just mine', '2026-10-21').page, ownGroupId: 'p-a' },
   };
   const JOINTS = ['j1', 'j2', 'j3'].map((id) => ({
     ...card(id, `Joint ${id}`, '2026-10-21'),
@@ -945,7 +948,7 @@ describe('Auto: a label’s style by its id (H79)', () => {
       ...card('test', 'Test', '2026-10-19'),
       joint: true,
       together: true,
-      href: '/pool/p-a/splash/test',
+      href: '/group/p-a/page/test',
       writers: [{ authorId: 'u-mk', initials: 'MK' }],
       waitsForMe: true,
     };
@@ -1005,9 +1008,9 @@ describe('labels, photos and bands, drawn', () => {
     ).toBe('+1');
   });
 
-  it('keeps a photo sized by hand at its size, a busy lane beside it or not (review)', () => {
+  it('keeps a photo sized by hand at its size, a busy category beside it or not (review)', () => {
     const soup = card('soup', 'Soup', '2026-10-20', { photos: 1 });
-    // The next lane, the next day, holds a label where the photo would overhang.
+    // The next category, the next day, holds a label where the photo would overhang.
     const next = card('next', 'A long title on the very next day', '2026-10-21');
     const sized = (size: number): Card => ({
       ...soup,
@@ -1022,8 +1025,8 @@ describe('labels, photos and bands, drawn', () => {
       cleanup();
       return w;
     };
-    const lane = widthOf([sized(1), next]);
-    expect(widthOf([sized(2), next])).toBeCloseTo(lane * 2, -1);
+    const category = widthOf([sized(1), next]);
+    expect(widthOf([sized(2), next])).toBeCloseTo(category * 2, -1);
   });
 
   it('leaves a photo hidden from the board off it, and draws a post with all hidden as one with none (0044)', () => {
@@ -1051,7 +1054,7 @@ describe('labels, photos and bands, drawn', () => {
     expect(allHidden.photos).toHaveLength(1);
   });
 
-  it('runs a range band the full width of its lanes, translucent, no outline, square', () => {
+  it('runs a range band the full width of its categories, translucent, no outline, square', () => {
     const { container } = board();
     const band = container.querySelector<HTMLElement>(
       '[data-board-tape="trip"] [data-board-band]',
@@ -1090,7 +1093,7 @@ describe('a tap, and the post the stack is heading to (review)', () => {
   it('takes a tap on what is drawn, where a layout moved it; never on the empty place it left', () => {
     const picked: string[] = [];
     const moved = OCTOBER.map((c) =>
-      c.splash.id === 'lynn' ? { ...c, layout: { piece: { x: 2, y: 6 } } } : c,
+      c.page.id === 'lynn' ? { ...c, layout: { piece: { x: 2, y: 6 } } } : c,
     );
     const { container } = board(moved, { onPick: (id) => picked.push(id) });
     const piece = container.querySelector('[data-board-piece="lynn"]')!;
@@ -1106,11 +1109,11 @@ describe('a tap, and the post the stack is heading to (review)', () => {
   it('rides the ring on the moved part: the move outside, the growth inside', () => {
     media(false);
     const moved = OCTOBER.map((c) =>
-      c.splash.id === 'lynn' ? { ...c, layout: { piece: { x: 1, y: 2 }, label: { tilt: 8 } } } : c,
+      c.page.id === 'lynn' ? { ...c, layout: { piece: { x: 1, y: 2 }, label: { tilt: 8 } } } : c,
     );
     const { container } = board(moved, { ring: { id: 'lynn', seq: 0 } });
-    const ring = container.querySelector<HTMLElement>('[data-reading-ripple]')!;
-    const at = ring.closest<HTMLElement>('[data-reading-ripple-at]')!;
+    const ring = container.querySelector<HTMLElement>('[data-reading-note]')!;
+    const at = ring.closest<HTMLElement>('[data-reading-note-at]')!;
     expect(at.style.transform).toContain('translate(');
     // The growing ring carries no move of its own, so the move is never scaled.
     expect(ring.style.transform).toBe('');
@@ -1144,42 +1147,40 @@ describe('a tap, and the post the stack is heading to (review)', () => {
     ).toContain('board-bob');
   });
 
-  it('sends one ripple out from the icon each time the top card changes, gone once it ends', () => {
+  it('sends one note out from the icon each time the top card changes, gone once it ends', () => {
     media(false);
     const { container, rerender } = board(OCTOBER, { ring: { id: 'lynn', seq: 0 } });
-    const ripples = () => [...container.querySelectorAll('[data-reading-ripple]')];
-    expect(ripples()).toHaveLength(1);
-    expect(ripples()[0].closest('[data-board-piece]')!.getAttribute('data-board-piece')).toBe(
-      'lynn',
-    );
-    // The List's ripple: three staggered rings, once each; gone when the last ends.
-    const rings = [...ripples()[0].querySelectorAll('.commit-ring')];
+    const notes = () => [...container.querySelectorAll('[data-reading-note]')];
+    expect(notes()).toHaveLength(1);
+    expect(notes()[0].closest('[data-board-piece]')!.getAttribute('data-board-piece')).toBe('lynn');
+    // The List's note: three staggered rings, once each; gone when the last ends.
+    const rings = [...notes()[0].querySelectorAll('.commit-ring')];
     expect(rings).toHaveLength(3);
     expect(rings.every((r) => (r as HTMLElement).style.animationIterationCount === '1')).toBe(true);
     fireEvent.animationEnd(rings[0]);
     fireEvent.animationEnd(rings[1]);
-    expect(ripples()).toHaveLength(1);
+    expect(notes()).toHaveLength(1);
     fireEvent.animationEnd(rings[2]);
-    expect(ripples()).toHaveLength(0);
-    // Still on top: the bob goes on, no second ripple.
+    expect(notes()).toHaveLength(0);
+    // Still on top: the bob goes on, no second note.
     expect(
       container.querySelector('[data-board-piece="lynn"] [data-board-label]')!.className,
     ).toContain('board-bob');
-    // A new top card: one ripple, on it.
+    // A new top card: one note, on it.
     rerender(tree(OCTOBER, { ring: { id: 'hoppers', seq: 1 } }));
-    expect(ripples()).toHaveLength(1);
-    expect(ripples()[0].closest('[data-board-piece]')!.getAttribute('data-board-piece')).toBe(
+    expect(notes()).toHaveLength(1);
+    expect(notes()[0].closest('[data-board-piece]')!.getAttribute('data-board-piece')).toBe(
       'hoppers',
     );
   });
 
-  it('with reduced motion: no bob and no ripple, a still white outline on the post being read', () => {
+  it('with reduced motion: no bob and no note, a still white outline on the post being read', () => {
     media(true);
     const { container } = board(OCTOBER, { ring: { id: 'lynn', seq: 0 } });
     const label = container.querySelector<HTMLElement>(
       '[data-board-piece="lynn"] [data-board-label]',
     )!;
-    expect(container.querySelector('[data-reading-ripple]')).toBeNull();
+    expect(container.querySelector('[data-reading-note]')).toBeNull();
     expect(label.className).not.toContain('board-bob');
     expect(label.hasAttribute('data-reading-outline')).toBe(true);
     expect(label.style.outline).toContain('2px solid');
@@ -1226,12 +1227,12 @@ describe('a tap, and the post the stack is heading to (review)', () => {
   });
 });
 
-describe('an open joint splash (meaning is shape)', () => {
+describe('an open joint page (meaning is shape)', () => {
   const joint = (waitsForMe: boolean): Card => ({
     ...card('jam', 'Jam session', '2026-10-21'),
     joint: true,
     together: true,
-    href: '/pool/p-a/splash/jam',
+    href: '/group/p-a/page/jam',
     writers: [{ authorId: 'u-mk', initials: 'MK' }],
     waitsForMe,
   });
@@ -1251,9 +1252,9 @@ describe('an open joint splash (meaning is shape)', () => {
     // Up onto the label by its bottom padding (review): over its edge, never its words.
     expect(open.slotBounds!.y).toBe(open.labelBox.y + open.labelBox.h - open.pad.bottom);
     expect(intersects(open.slotBounds!, open.labelBox)).toBe(true);
-    // Stuck on the bottom-right corner where the lanes to the right are empty.
+    // Stuck on the bottom-right corner where the categories to the right are empty.
     expect(open.slotAt).toBe('right');
-    // Beside a lane taken at its height, on the bottom-left instead.
+    // Beside a category taken at its height, on the bottom-left instead.
     const NEXT_DOOR = ['n1', 'n2', 'n3'].map((id) =>
       card(id, 'Next door, all afternoon', '2026-10-22'),
     );
@@ -1283,13 +1284,13 @@ describe('an open joint splash (meaning is shape)', () => {
     readable(layoutWeekBoard([joint(true)], TODAY, { width: 980 }));
   });
 
-  it('reads "Add your side" while it waits for me, and opens the splash to write', () => {
+  it('reads "Add your side" while it waits for me, and opens the page to write', () => {
     const { container } = board([joint(true)]);
     const slot = container.querySelector('[data-board-slot="jam"]')!;
     expect(slot.tagName).toBe('BUTTON');
     expect(slot.getAttribute('aria-label')).toBe('Add your side to Jam session');
     fireEvent.click(slot);
-    expect(pushed).toEqual(['/pool/p-a/splash/jam?write=1']);
+    expect(pushed).toEqual(['/group/p-a/page/jam?write=1']);
   });
 
   it('shows no slot when it waits only on others, or once I have written; the tape and faces stay (H42e)', () => {
@@ -1334,7 +1335,7 @@ describe('the month grid (review)', () => {
     }
   });
 
-  it('draws each lane line once, continuous from the header to the grid’s bottom edge', () => {
+  it('draws each category line once, continuous from the header to the grid’s bottom edge', () => {
     for (const span of ['month', 'week']) {
       cleanup();
       window.localStorage.setItem('weming.board-span', span);
@@ -1359,7 +1360,7 @@ describe('the month grid (review)', () => {
   });
 });
 
-describe('a pool’s splash on Home (review)', () => {
+describe('a group’s page on Home (review)', () => {
   const joint: Card = {
     ...card('ours', 'Ours', '2026-10-21'),
     joint: true,
@@ -1367,42 +1368,42 @@ describe('a pool’s splash on Home (review)', () => {
     writers: [{ authorId: 'u-mk', initials: 'MK' }],
   };
 
-  it('shows its pool’s monogram on Home where its faces would be, and no face', () => {
-    const { container } = board([{ ...joint, pools: ['Our Pool'], poolPhoto: null }]);
+  it('shows its group’s monogram on Home where its faces would be, and no face', () => {
+    const { container } = board([{ ...joint, groups: ['Our Group'], groupPhoto: null }]);
     const piece = container.querySelector('[data-board-piece="ours"]')!;
-    expect(piece.querySelector('[data-board-pool]')!.textContent).toBe('OU');
+    expect(piece.querySelector('[data-board-group]')!.textContent).toBe('OU');
     expect(piece.querySelector('[data-board-faces]')).toBeNull();
     expect(piece.querySelector('[data-avatar-photo]')).toBeNull();
   });
 
-  it('shows every pool a record of mine is shared to where my face would be (review)', () => {
+  it('shows every group a record of mine is shared to where my face would be (review)', () => {
     const mine: Card = {
       ...card('shared', 'Shared', '2026-10-21'),
       together: true,
-      sharedPools: [
-        { name: 'Our Pool', photo: null },
-        { name: 'Sy Pool', photo: 'https://signed/sy.webp' },
+      sharedGroups: [
+        { name: 'Our Group', photo: null },
+        { name: 'Sy Group', photo: 'https://signed/sy.webp' },
       ],
     };
     const { container } = board([mine]);
     const piece = container.querySelector('[data-board-piece="shared"]')!;
-    const tiles = piece.querySelectorAll('[data-board-pool] [data-monogram]');
+    const tiles = piece.querySelectorAll('[data-board-group] [data-monogram]');
     expect([...tiles].map((t) => t.getAttribute('data-monogram'))).toEqual(['OU', 'SY']);
-    expect(piece.querySelector<HTMLImageElement>('[data-board-pool] img')!.src).toBe(
+    expect(piece.querySelector<HTMLImageElement>('[data-board-group] img')!.src).toBe(
       'https://signed/sy.webp',
     );
     expect(piece.querySelector('[data-board-faces]')).toBeNull();
   });
 
   it('parts the words from the monogram (and the faces) with an en space, never a margin that indents a wrapped line', () => {
-    const { container } = board([{ ...joint, pools: ['Our Pool'], poolPhoto: null }]);
-    const pool = container.querySelector<HTMLElement>('[data-board-pool]')!;
-    expect(pool.className).not.toMatch(/\bm[lx]-/);
-    expect(pool.previousSibling?.textContent).toMatch(/\u2002$/);
+    const { container } = board([{ ...joint, groups: ['Our Group'], groupPhoto: null }]);
+    const group = container.querySelector<HTMLElement>('[data-board-group]')!;
+    expect(group.className).not.toMatch(/\bm[lx]-/);
+    expect(group.previousSibling?.textContent).toMatch(/\u2002$/);
     cleanup();
-    const inPool = board([joint]).container.querySelector<HTMLElement>('[data-board-faces]')!;
-    expect(inPool.className).not.toMatch(/\bm[lx]-/);
-    expect(inPool.previousSibling?.textContent).toMatch(/\u2002$/);
+    const inGroup = board([joint]).container.querySelector<HTMLElement>('[data-board-faces]')!;
+    expect(inGroup.className).not.toMatch(/\bm[lx]-/);
+    expect(inGroup.previousSibling?.textContent).toMatch(/\u2002$/);
   });
 
   it('keeps a corner sticker’s first-line indent out of the monogram, the faces and the icon', () => {
@@ -1411,8 +1412,8 @@ describe('a pool’s splash on Home (review)', () => {
       ...card(`g${at}`, 'Grand Austria Hotel + Waltz', '2026-10-21'),
       joint: true,
       together: true,
-      pools: ['Our Pool'],
-      poolPhoto: null,
+      groups: ['Our Group'],
+      groupPhoto: null,
     }));
     const { container } = board(pieces);
     const indented = [...container.querySelectorAll<HTMLElement>('[data-board-text]')].filter(
@@ -1421,27 +1422,27 @@ describe('a pool’s splash on Home (review)', () => {
     expect(indented.length).toBeGreaterThan(0);
     for (const text of indented) {
       for (const inline of text.querySelectorAll(
-        '[data-board-pool], [data-board-faces], [data-board-icon]',
+        '[data-board-group], [data-board-faces], [data-board-icon]',
       )) {
         expect(inline.className).toContain('indent-0');
       }
     }
   });
 
-  it('draws its photo there when the pool has one', () => {
+  it('draws its photo there when the group has one', () => {
     const { container } = board([
-      { ...joint, pools: ['Our Pool'], poolPhoto: 'https://signed/pool.webp' },
+      { ...joint, groups: ['Our Group'], groupPhoto: 'https://signed/group.webp' },
     ]);
-    expect(container.querySelector<HTMLImageElement>('[data-board-pool] img')!.src).toBe(
-      'https://signed/pool.webp',
+    expect(container.querySelector<HTMLImageElement>('[data-board-group] img')!.src).toBe(
+      'https://signed/group.webp',
     );
   });
 
-  it('shows its faces inside the pool', () => {
+  it('shows its faces inside the group', () => {
     const { container } = board([joint]);
     const piece = container.querySelector('[data-board-piece="ours"]')!;
     expect(piece.querySelector('[data-board-faces]')).not.toBeNull();
-    expect(piece.querySelector('[data-board-pool]')).toBeNull();
+    expect(piece.querySelector('[data-board-group]')).toBeNull();
   });
 });
 
@@ -1536,7 +1537,7 @@ describe('the stacking order (review)', () => {
     ...card('jam', 'Jam session', '2026-10-21'),
     joint: true,
     together: true,
-    href: '/pool/p-a/splash/jam',
+    href: '/group/p-a/page/jam',
     writers: [{ authorId: 'u-mk', initials: 'MK' }],
     waitsForMe,
   });
@@ -1575,43 +1576,43 @@ describe('the stacking order (review)', () => {
   });
 });
 
-describe('the Lane view drawn with the board’s pieces (0045)', () => {
-  // Three lanes; the busy fortnight's posts spread over them by id.
-  const LANES = ['c-food', 'c-place', 'c-day'];
-  const laneOf = (card: Card): string => LANES[card.splash.id.length % LANES.length];
+describe('the Category view drawn with the board’s pieces (0045)', () => {
+  // Three categories; the busy fortnight's posts spread over them by id.
+  const CATEGORIES = ['c-food', 'c-place', 'c-day'];
+  const categoryOf = (card: Card): string => CATEGORIES[card.page.id.length % CATEGORIES.length];
   const days = [...new Set(BUSY.map((c) => c.day))].sort().reverse();
 
-  it('places every post in its lane on its day, newest day at the top, as readably as the Calendar', () => {
+  it('places every post in its category on its day, newest day at the top, as readably as the Calendar', () => {
     for (const width of [358, 980]) {
-      const layout = layoutLaneBoard(BUSY, days, LANES, { width, columnOf: laneOf });
+      const layout = layoutCategoryBoard(BUSY, days, CATEGORIES, { width, columnOf: categoryOf });
       expect(layout.metrics.columns).toBe(3);
       expect(layout.weeks.map((w) => w.cells[0].day)).toEqual(days);
-      const ranged = BUSY.filter(
-        (c) => c.splash.range && c.splash.range.start !== c.splash.range.end,
-      );
-      // Every post is a piece, ranged ones too: no bands in the Lane view.
-      expect(layout.pieces.map((p) => p.id).sort()).toEqual(BUSY.map((c) => c.splash.id).sort());
+      const ranged = BUSY.filter((c) => c.page.range && c.page.range.start !== c.page.range.end);
+      // Every post is a piece, ranged ones too: no bands in the Category view.
+      expect(layout.pieces.map((p) => p.id).sort()).toEqual(BUSY.map((c) => c.page.id).sort());
       expect(ranged.length).toBeGreaterThan(0);
       for (const piece of layout.pieces) {
         const cell = layout.weeks[piece.week].cells[piece.col];
-        expect(cell.key).toBe(laneCell(piece.card.day, laneOf(piece.card)));
+        expect(cell.key).toBe(categoryCell(piece.card.day, categoryOf(piece.card)));
       }
       readable({ ...layout, tapes: [] } as unknown as BoardLayout);
     }
   });
 
   it('leaves out a post with no column, and draws nothing with no days', () => {
-    const layout = layoutLaneBoard(BUSY, days, LANES, {
+    const layout = layoutCategoryBoard(BUSY, days, CATEGORIES, {
       width: 358,
-      columnOf: (card) => (card.splash.id === BUSY[0].splash.id ? null : laneOf(card)),
+      columnOf: (card) => (card.page.id === BUSY[0].page.id ? null : categoryOf(card)),
     });
-    expect(layout.pieces.some((p) => p.id === BUSY[0].splash.id)).toBe(false);
-    expect(layoutLaneBoard(BUSY, [], LANES, { width: 358, columnOf: laneOf }).pieces).toEqual([]);
+    expect(layout.pieces.some((p) => p.id === BUSY[0].page.id)).toBe(false);
+    expect(
+      layoutCategoryBoard(BUSY, [], CATEGORIES, { width: 358, columnOf: categoryOf }).pieces,
+    ).toEqual([]);
   });
 });
 
-describe('a set layout holds when a ripple is added (review)', () => {
-  it('keeps a day’s posts in the order they were made, not by their latest ripple', () => {
+describe('a set layout holds when a note is added (review)', () => {
+  it('keeps a day’s posts in the order they were made, not by their latest note', () => {
     const first: Card = {
       ...card('first', 'Made first', '2026-10-21'),
       layout: { label: { x: 0.2, y: 1 } },
@@ -1620,7 +1621,7 @@ describe('a set layout holds when a ripple is added (review)', () => {
       over: { created_at: '2026-10-21T19:00:00.000Z' },
     });
     const before = layoutWeekBoard([first, second], TODAY, { width: 980 });
-    // A ripple added to the first post today: its latest instant is now the day's last.
+    // A note added to the first post today: its latest instant is now the day's last.
     const added = { ...first, instant: Date.parse('2026-10-21T23:00:00.000Z') };
     const after = layoutWeekBoard([added, second], TODAY, { width: 980 });
     for (const id of ['first', 'second']) {
@@ -1640,18 +1641,18 @@ describe('my side on someone else’s record, on Home (review)', () => {
   const side: Card = {
     ...card('theirs', 'Their trip', '2026-10-21'),
     side: true,
-    pools: ['Our Pool'],
-    poolPhoto: null,
+    groups: ['Our Group'],
+    groupPhoto: null,
   };
 
-  it('is drawn with a period band’s pale fill and its pool’s monogram', () => {
+  it('is drawn with a period band’s pale fill and its group’s monogram', () => {
     const { container } = board([side]);
     const piece = container.querySelector('[data-board-piece="theirs"]')!;
     expect(piece.getAttribute('data-label')).toBe('pale');
     const label = piece.querySelector<HTMLElement>('[data-board-label]')!;
     expect(label.className).toContain('bg-white/20');
     expect(label.className).not.toMatch(/bg-ink|bg-white /);
-    expect(piece.querySelector('[data-board-pool]')!.textContent).toBe('OU');
+    expect(piece.querySelector('[data-board-group]')!.textContent).toBe('OU');
   });
 
   it('is laid out with a filled label’s padding', () => {
@@ -1709,7 +1710,7 @@ describe('a YouTube video on the board (part 5)', () => {
   const VIDEO = { id: 'dQw4w9WgXcQ', start: null, short: false };
   const withVideo = {
     ...card('v1', 'Song for the walk', '2026-10-21'),
-    photos: [{ rippleId: 'v1-b', path: `yt:${VIDEO.id}`, video: VIDEO }],
+    photos: [{ noteId: 'v1-b', path: `yt:${VIDEO.id}`, video: VIDEO }],
   } as Card;
 
   it('stands in its own shape, 16:9, not its thumbnail file’s', () => {

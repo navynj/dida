@@ -18,7 +18,7 @@ vi.mock('@/features/responses/actions', () => ({
 }));
 
 import { PeopleProvider } from '@/features/people/people-provider';
-import { useRippleResponses } from '@/features/responses/use-ripple-responses';
+import { useNoteResponses } from '@/features/responses/use-note-responses';
 
 const wrapper = ({ children }: { children: ReactNode }) => (
   <PeopleProvider me="u-me" people={{}}>
@@ -26,9 +26,9 @@ const wrapper = ({ children }: { children: ReactNode }) => (
   </PeopleProvider>
 );
 
-describe('a response is written into the pool it is made in (0053)', () => {
-  it('sends the pool shown with a reply and a reaction', async () => {
-    const { result } = renderHook(() => useRippleResponses({ reactions: [], replies: [] }, 'p-a'), {
+describe('a response is written into the group it is made in (0053)', () => {
+  it('sends the group shown with a reply and a reaction', async () => {
+    const { result } = renderHook(() => useNoteResponses({ reactions: [], replies: [] }, 'p-a'), {
       wrapper,
     });
     await act(async () => {
@@ -36,8 +36,8 @@ describe('a response is written into the pool it is made in (0053)', () => {
       result.current.react('r1', '❤️');
     });
     expect(sent).toEqual([
-      expect.objectContaining({ rippleId: 'r1', body: 'hello', poolId: 'p-a' }),
-      expect.objectContaining({ rippleId: 'r1', emoji: '❤️', on: true, poolId: 'p-a' }),
+      expect.objectContaining({ noteId: 'r1', body: 'hello', groupId: 'p-a' }),
+      expect.objectContaining({ noteId: 'r1', emoji: '❤️', on: true, groupId: 'p-a' }),
     ]);
   });
 });

@@ -1,12 +1,12 @@
-import { monthKey, representativeLane, type SplashSummary } from '@/features/splash/summary';
+import { monthKey, representativeCategory, type PageSummary } from '@/features/page/summary';
 import type { BoardLayoutJson, LayoutSource } from '@/features/month-board/board-layout';
-import type { RippleResponsesValue, ThreadLabels } from '@/features/responses/model';
-import type { RippleMediaItem } from '@/lib/ripple-media';
+import type { NoteResponsesValue, ThreadLabels } from '@/features/responses/model';
+import type { NoteMediaItem } from '@/lib/ripple-media';
 import type { MyCategory } from '@/lib/queries/profile';
 import type { IsoDate } from '@/lib/time';
 
 /**
- * At most this many lanes show at once (round 3): with this many or fewer
+ * At most this many categories show at once (round 3): with this many or fewer
  * the columns share the width evenly; with more, each column keeps this
  * share of the width and the columns scroll sideways under the fixed date
  * rail. Every mark carries its short title beneath it either way.
@@ -14,7 +14,7 @@ import type { IsoDate } from '@/lib/time';
 export const EVEN_COLUMNS_MAX = 6;
 
 /**
- * On a phone (review), lanes or members alike: up to four share the width;
+ * On a phone (review), categories or members alike: up to four share the width;
  * past four each keeps a 4.5th of it, so the half column at the edge says
  * the rest are a scroll away.
  */
@@ -26,29 +26,29 @@ export const FIXED_COLUMN_PX = 56;
 
 /** The grid's one unit: a post as a card on the diving board and a mark on the grid. */
 export type Card = {
-  splash: SplashSummary;
+  page: PageSummary;
   /** The day row the mark sits on: the last day of the post's range, else the day it was made (H22). */
   day: IsoDate;
   /** Order within the day: its latest block that day, else the day's end. */
   instant: number;
   /** Every block's words, oldest first, as one text: the pinned card's excerpt. */
   body: string;
-  /** Every block with words, oldest first: the card's thread, one entry per ripple. */
-  ripples: CardRipple[];
+  /** Every block with words, oldest first: the card's thread, one entry per note. */
+  notes: CardNote[];
   /** A page being written on the stack, not yet a post (H80): seated by its date, never stored. */
   draft?: true;
   /**
-   * In a pool (H23), where the mark sits — the pool lane in the Lane view,
-   * the author in Members — and what the card names as its lane. Absent on
-   * Home, where both come from the post's own lane.
+   * In a group (H23), where the mark sits — the group category in the Category view,
+   * the author in Members — and what the card names as its category. Absent on
+   * Home, where both come from the post's own category.
    */
   column?: string;
-  lane?: CardLane | null;
-  /** In a pool: the author's initials, under the mark's title and on the card. */
+  category?: CardCategory | null;
+  /** In a group: the author's initials, under the mark's title and on the card. */
   author?: string;
-  /** In a pool: whose it is, for their face (0018). */
+  /** In a group: whose it is, for their face (0018). */
   authorId?: string;
-  /** In a pool: their name, written out under the mark and on the row (review). */
+  /** In a group: their name, written out under the mark and on the row (review). */
   authorName?: string;
   /**
    * Made by me (H63): my own record, or a joint one I started. A shared image
@@ -56,7 +56,7 @@ export type Card = {
    * shape with no words.
    */
   madeByMe?: boolean;
-  /** A joint splash (H23), wherever it is drawn: its mark and its row are a pill, not a disc (review). */
+  /** A joint page (H23), wherever it is drawn: its mark and its row are a pill, not a disc (review). */
   joint?: boolean;
   /**
    * Invited (0033): Everyone on, or anyone besides its maker picked — the
@@ -64,77 +64,77 @@ export type Card = {
    * record with nobody picked and Everyone off stays unfilled, as any record.
    */
   together?: boolean;
-  /** My record on Home: its members' ripples, a count per pool (0035): "JY · 3 · SY · 2". */
+  /** My record on Home: its members' notes, a count per group (0035): "JY · 3 · SY · 2". */
   sides?: { label: string; count: number }[];
   /**
    * On Home, my side on someone else's record (0035): drawn with the pale fill
-   * a period band has and its pool's face, never a fill of my choosing (review).
+   * a period band has and its group's face, never a fill of my choosing (review).
    */
   side?: boolean;
   /**
-   * In a pool's Calendar, Lane and List (review): its author's face after the
+   * In a group's Calendar, Category and List (review): its author's face after the
    * title — on every record that is not joint, mine included. Never on Home;
    * never in Members, whose column says who.
    */
   authorFace?: boolean;
   /**
-   * In a pool, with Everyone (review): a joint record with Everyone on, or a
+   * In a group, with Everyone (review): a joint record with Everyone on, or a
    * member's own record shared here with Everyone on. In Members, drawn with
    * pieces, it spans every column as a band.
    */
   everyone?: boolean;
-  /** A joint splash (H23): drawn as a band across the columns, each ripple a branch. */
+  /** A joint page (H23): drawn as a band across the columns, each note a branch. */
   branches?: Branch[];
-  /** On Home: the pools this post is shared to, as monogram chips. */
-  pools?: string[];
-  /** On Home: the photo of the pool a joint splash belongs to (0024), drawn in its monogram's place. */
-  poolPhoto?: string | null;
-  /** On Home, my record: every pool it is shared to now, each its monogram or photo (review). */
-  sharedPools?: { name: string; photo: string | null }[];
+  /** On Home: the groups this post is shared to, as monogram chips. */
+  groups?: string[];
+  /** On Home: the photo of the group a joint page belongs to (0024), drawn in its monogram's place. */
+  groupPhoto?: string | null;
+  /** On Home, my record: every group it is shared to now, each its monogram or photo (review). */
+  sharedGroups?: { name: string; photo: string | null }[];
   /**
    * Its calendar layout, set by hand (0025): only the fields someone set,
-   * drawn over the automatic recipe; where it comes from ('pool' or 'home');
-   * and on Home, its pool's layout, which "Use pool layout" goes back to.
+   * drawn over the automatic recipe; where it comes from ('group' or 'home');
+   * and on Home, its group's layout, which "Use group layout" goes back to.
    */
   layout?: BoardLayoutJson;
   layoutSource?: LayoutSource;
-  poolLayout?: BoardLayoutJson | null;
+  groupLayout?: BoardLayoutJson | null;
   /**
-   * Its Lane view layout (0045), kept apart from the Calendar's above: the
-   * same three, for the Lane view's drafts to read as theirs.
+   * Its Category view layout (0045), kept apart from the Calendar's above: the
+   * same three, for the Category view's drafts to read as theirs.
    */
-  laneLayout?: {
+  categoryLayout?: {
     layout?: BoardLayoutJson;
     layoutSource?: LayoutSource;
-    poolLayout?: BoardLayoutJson | null;
+    groupLayout?: BoardLayoutJson | null;
   };
-  /** In a pool, its Members layout (0047): the same three, apart from both above. */
+  /** In a group, its Members layout (0047): the same three, apart from both above. */
   membersLayout?: {
     layout?: BoardLayoutJson;
     layoutSource?: LayoutSource;
-    poolLayout?: BoardLayoutJson | null;
+    groupLayout?: BoardLayoutJson | null;
   };
-  /** Where it is or was in a pool (0015): "<Pool> · <emoji> <pool lane>", one per pool. */
+  /** Where it is or was in a group (0015): "<Group> · <emoji> <group category>", one per group. */
   origins?: string[];
   /** Where the top card opens, when not the post's own page from Home. */
   href?: string;
-  /** What the top card's menu offers; both when absent. In a pool, only what is mine to do. */
+  /** What the top card's menu offers; both when absent. In a group, only what is mine to do. */
   menu?: { pin: boolean; delete: boolean };
   /**
-   * The pencil beside the menu (review): my own splash, or a joint splash in
-   * a pool I am in. Absent: no pencil.
+   * The pencil beside the menu (review): my own page, or a joint page in
+   * a group I am in. Absent: no pencil.
    */
   editable?: boolean;
   /**
    * On Home, someone's record I wrote on (H45): the pencil opens only where
-   * it shows on my Home — its pool's column or a lane of mine.
+   * it shows on my Home — its group's column or a category of mine.
    */
   fileable?: boolean;
-  /** Every image across its ripples, oldest first, for the Board view: each with the ripple it is on. */
+  /** Every image across its notes, oldest first, for the Board view: each with the note it is on. */
   photos?: CardPhoto[];
   /** On the board: every photo and video, hidden ones too, for the toolbar's tabs (their names stay). */
   allPhotos?: CardPhoto[];
-  /** A joint splash (Board view): who has written on it, once each, in the order they first wrote. */
+  /** A joint page (Board view): who has written on it, once each, in the order they first wrote. */
   writers?: CardFace[];
   /**
    * A together record waits for my side (H42e): I am invited and have not
@@ -143,58 +143,58 @@ export type Card = {
    */
   waitsForMe?: boolean;
   /**
-   * What readers left on its ripples, for the top card (H25): present only
-   * where someone besides me can see the post, with my ripples that are
+   * What readers left on its notes, for the top card (H25): present only
+   * where someone besides me can see the post, with my notes that are
    * locked and so take nothing. The calendar board shows none of it.
    */
-  /** `pool`: the pool the card is shown in, whose thread these are and new ones go to (0053). */
+  /** `group`: the group the card is shown in, whose thread these are and new ones go to (0053). */
   responded?: {
-    value: RippleResponsesValue;
+    value: NoteResponsesValue;
     locked: string[];
-    pool?: string | null;
+    group?: string | null;
     /** On my own record's Home card: where each thread came from (0053). */
     labels?: ThreadLabels;
   };
-  /** The newest reaction or reply someone else left on each ripple of mine on it: the unseen dot (H25). */
+  /** The newest reaction or reply someone else left on each note of mine on it: the unseen dot (H25). */
   respondedAt?: Record<string, string>;
 };
 
 /** A person as a face on the board: their id finds their photo; the initials stand in. */
 export type CardFace = { authorId: string; initials: string };
 
-/** One image of a post's, and the ripple it hangs on (whose visibility signs it). */
-/** A photo, or a YouTube video its ripple links to (part 5: path `yt:<id>`). */
-export type CardPhoto = RippleMediaItem;
+/** One image of a post's, and the note it hangs on (whose visibility signs it). */
+/** A photo, or a YouTube video its note links to (part 5: path `yt:<id>`). */
+export type CardPhoto = NoteMediaItem;
 
-/** A ripple as a card reads it: its words, when it was written, and in a pool whose it is. */
-export type CardRipple = {
+/** A note as a card reads it: its words, when it was written, and in a group whose it is. */
+export type CardNote = {
   id: string;
   note: string;
   createdAt: string;
   initials?: string;
-  /** In a pool: whose it is, for their face (0018). */
+  /** In a group: whose it is, for their face (0018). */
   authorId?: string;
-  /** In a pool: their name, written out in labels (review). */
+  /** In a group: their name, written out in labels (review). */
   authorName?: string;
-  /** Written by me (H63): only these ripples' words and photos reach a shared image. Absent is someone else's. */
+  /** Written by me (H63): only these notes' words and photos reach a shared image. Absent is someone else's. */
   byMe?: boolean;
 };
 
-/** What a card names as its lane: an emoji and a name. */
-export type CardLane = { icon: string | null; name: string };
+/** What a card names as its category: an emoji and a name. */
+export type CardCategory = { icon: string | null; name: string };
 
 /**
- * A joint splash's surface — its band and its Date-view pill: white at 20%
+ * A joint page's surface — its band and its Date-view pill: white at 20%
  * over the water, as one solid colour (review). Solid, so the faces stacked
  * on it can wear a ring of the same colour that separates them unseen; over
  * a translucent fill that ring showed as a line.
  */
 export const JOINT_SURFACE = 'var(--color-joint)';
 
-/** A joint splash's ripple, as a branch off its band: the column it drops into, and whose it is. */
+/** A joint page's note, as a branch off its band: the column it drops into, and whose it is. */
 export type Branch = { id: string; column: string; initials: string; authorId?: string };
 
-/** A column of the grid: a lane of mine on Home, a pool lane or a member in a pool. */
+/** A column of the grid: a category of mine on Home, a group category or a member in a group. */
 export type GridColumn = {
   id: string;
   name: string;
@@ -202,13 +202,13 @@ export type GridColumn = {
   /** A member's column shows their initials on a disc instead of an emoji. */
   avatar?: string;
   /**
-   * A pool's column on Home (0014): its monogram tile instead of an emoji —
-   * the pool's name, or '' for a neutral tile (a pool I left).
+   * A group's column on Home (0014): its monogram tile instead of an emoji —
+   * the group's name, or '' for a neutral tile (a group I left).
    */
   monogram?: string;
-  /** That pool's photo (0024), in the monogram's place; none for a pool I left. */
+  /** That group's photo (0024), in the monogram's place; none for a group I left. */
   photo?: string | null;
-  /** Where the header goes: a lane's page on Home; null for no link. */
+  /** Where the header goes: a category's page on Home; null for no link. */
   href?: string | null;
 };
 
@@ -220,30 +220,28 @@ export type GridColumn = {
  * received something, so the grid and the stack read the same key.
  */
 export function placeCard(
-  splash: SplashSummary,
+  page: PageSummary,
   body: string,
   timeZone: string,
-  ripples: CardRipple[] = body
-    ? [{ id: splash.id, note: body, createdAt: splash.latestCreatedAt }]
-    : [],
+  notes: CardNote[] = body ? [{ id: page.id, note: body, createdAt: page.latestCreatedAt }] : [],
 ): Card {
   // The author's own day, stored (0013): no reader's zone moves the row.
-  const day = splash.range?.end ?? splash.writtenOn;
-  const onDay = splash.blocks.filter((block) => block.day === day);
+  const day = page.range?.end ?? page.writtenOn;
+  const onDay = page.blocks.filter((block) => block.day === day);
   const instant =
-    onDay.length > 0 ? onDay[onDay.length - 1].instant : Date.parse(splash.latestCreatedAt);
-  return { splash, day, instant, body, ripples };
+    onDay.length > 0 ? onDay[onDay.length - 1].instant : Date.parse(page.latestCreatedAt);
+  return { page, day, instant, body, notes };
 }
 
 /**
- * The pools a card names on Home (H78): a pool's own record its pool, else
- * every pool my record is shared to. Empty is Only me, which carries no
+ * The groups a card names on Home (H78): a group's own record its group, else
+ * every group my record is shared to. Empty is Only me, which carries no
  * marker: private is the default, so only sharing is drawn.
  */
-export function shownPools(card: Card): { name: string; photo: string | null }[] {
-  if (card.pools?.[0] !== undefined)
-    return [{ name: card.pools[0], photo: card.poolPhoto ?? null }];
-  return card.sharedPools ?? [];
+export function shownGroups(card: Card): { name: string; photo: string | null }[] {
+  if (card.groups?.[0] !== undefined)
+    return [{ name: card.groups[0], photo: card.groupPhoto ?? null }];
+  return card.sharedGroups ?? [];
 }
 
 /** Newest first: the later day, then the later moment, then the later-made post. */
@@ -251,56 +249,60 @@ export function byNewest(a: Card, b: Card): number {
   return (
     b.day.localeCompare(a.day) ||
     b.instant - a.instant ||
-    b.splash.createdAt.localeCompare(a.splash.createdAt)
+    b.page.createdAt.localeCompare(a.page.createdAt)
   );
 }
 
-/** The glyph a post shows as (0008): its own icon when set, else its lane's emoji. */
+/** The glyph a post shows as (0008): its own icon when set, else its category's emoji. */
 export function postIcon(
-  splash: Pick<SplashSummary, 'icon'>,
-  lane: Pick<CardLane, 'icon'> | null,
+  page: Pick<PageSummary, 'icon'>,
+  category: Pick<CardCategory, 'icon'> | null,
 ): string | null {
-  return splash.icon ?? lane?.icon ?? null;
+  return page.icon ?? category?.icon ?? null;
 }
 
-/** The lane a post's mark sits under: its own (H24), else a lone block's. */
-export function cardLane(splash: SplashSummary): string | null {
-  return splash.declaredLaneId ?? representativeLane(splash);
+/** The category a post's mark sits under: its own (H24), else a lone block's. */
+export function cardCategory(page: PageSummary): string | null {
+  return page.declaredCategoryId ?? representativeCategory(page);
 }
 
-/** Home's column for my pool records and joint records in one pool (0014, 0033). */
-export function ownPoolColumn(poolId: string): string {
-  return `pool:${poolId}`;
+/** Home's column for my group records and joint records in one group (0014, 0033). */
+export function ownGroupColumn(groupId: string): string {
+  return `group:${groupId}`;
 }
 
 /**
- * My ripple on a joint splash of a pool I left (0041): shown alone, in that
- * pool's column, never laneless (H24 release 2 leaves it no lane of its own).
+ * My note on a joint page of a group I left (0041): shown alone, in that
+ * group's column, never uncategorized (H24 release 2 leaves it no category of its own).
  */
-export function inLeftPool(card: Card, poolId: string): Card {
-  return { ...card, column: ownPoolColumn(poolId), lane: { icon: null, name: 'A group you left' } };
+export function inLeftGroup(card: Card, groupId: string): Card {
+  return {
+    ...card,
+    column: ownGroupColumn(groupId),
+    category: { icon: null, name: 'A group you left' },
+  };
 }
 
-/** True when the card sits in a pool's column on Home: no lane of mine names it. */
-export function inPoolColumn(card: Card): boolean {
-  return cardColumn(card)?.startsWith('pool:') ?? false;
+/** True when the card sits in a group's column on Home: no category of mine names it. */
+export function inGroupColumn(card: Card): boolean {
+  return cardColumn(card)?.startsWith('group:') ?? false;
 }
 
-/** The column a mark sits in: the pool's choice where there is one (H23), else its lane. */
+/** The column a mark sits in: the group's choice where there is one (H23), else its category. */
 export function cardColumn(card: Card): string | null {
   if (card.column) return card.column;
-  // My pool record: no lane of mine, so its pool's column on Home (0014).
-  if (card.splash.ownPoolId) return ownPoolColumn(card.splash.ownPoolId);
-  return cardLane(card.splash);
+  // My group record: no category of mine, so its group's column on Home (0014).
+  if (card.page.ownGroupId) return ownGroupColumn(card.page.ownGroupId);
+  return cardCategory(card.page);
 }
 
-/** What a card names as its lane: its own (a pool lane), else one of mine. */
-export function laneOfCard(
+/** What a card names as its category: its own (a group category), else one of mine. */
+export function categoryOfCard(
   card: Card,
   categories: Pick<MyCategory, 'id' | 'icon' | 'name'>[],
-): CardLane | null {
-  if (card.lane !== undefined) return card.lane;
-  const id = cardLane(card.splash);
+): CardCategory | null {
+  if (card.category !== undefined) return card.category;
+  const id = cardCategory(card.page);
   return categories.find((c) => c.id === id) ?? null;
 }
 
@@ -393,7 +395,7 @@ export function newestIn(cards: Card[], month: string): Card | null {
 
 /**
  * Cards with the edits made a moment ago laid over them (review): the title,
- * icon and declared lane show at once, before the re-read lands.
+ * icon and declared category show at once, before the re-read lands.
  */
 export function withEdits(
   cards: Card[],
@@ -402,44 +404,46 @@ export function withEdits(
     {
       title: string;
       icon: string | null;
-      declaredLaneId?: string | null;
-      poolLane?: { id: string; icon: string | null; name: string };
+      declaredCategoryId?: string | null;
+      groupCategory?: { id: string; icon: string | null; name: string };
       kind?: 'mine' | 'own' | 'joint';
-      homeColumn?: { column: string; lane: { icon: string | null; name: string } | null };
+      homeColumn?: { column: string; category: { icon: string | null; name: string } | null };
     }
   >,
-  /** Home's own (H45): a filing moves a mark there, never in a pool. */
+  /** Home's own (H45): a filing moves a mark there, never in a group. */
   { home = true }: { home?: boolean } = {},
 ): Card[] {
   if (Object.keys(edits).length === 0) return cards;
   return cards.map((card) => {
-    const edit = edits[card.splash.id];
+    const edit = edits[card.page.id];
     if (!edit) return card;
     return {
       ...card,
-      splash: {
-        ...card.splash,
+      page: {
+        ...card.page,
         title: edit.title,
         icon: edit.icon,
-        ...(edit.declaredLaneId !== undefined ? { declaredLaneId: edit.declaredLaneId } : {}),
-        ...(edit.kind === 'mine' ? { ownPoolId: null } : {}),
+        ...(edit.declaredCategoryId !== undefined
+          ? { declaredCategoryId: edit.declaredCategoryId }
+          : {}),
+        ...(edit.kind === 'mine' ? { ownGroupId: null } : {}),
       },
-      // Moved to another pool lane (0020): where a mark in its pool's column
-      // on Home borrows the pool lane's emoji, it borrows the new one at once.
-      ...(edit.poolLane && card.lane && cardColumn(card)?.startsWith('pool:')
-        ? { lane: { ...card.lane, icon: edit.poolLane.icon } }
+      // Moved to another group category (0020): where a mark in its group's column
+      // on Home borrows the group category's emoji, it borrows the new one at once.
+      ...(edit.groupCategory && card.category && cardColumn(card)?.startsWith('group:')
+        ? { category: { ...card.category, icon: edit.groupCategory.icon } }
         : {}),
       // Filed on Home (H45): its mark moves at once, the record unchanged.
       ...(edit.homeColumn && home
-        ? { column: edit.homeColumn.column, lane: edit.homeColumn.lane ?? undefined }
+        ? { column: edit.homeColumn.column, category: edit.homeColumn.category ?? undefined }
         : {}),
-      // Kept in my lane (H45): on Home it leaves its pool's column and badge
-      // for the lane it now declares.
+      // Kept in my category (H45): on Home it leaves its group's column and badge
+      // for the category it now declares.
       ...(edit.kind === 'mine' && !card.branches
         ? {
             column: undefined,
-            lane: undefined,
-            pools: undefined,
+            category: undefined,
+            groups: undefined,
             joint: false,
             href: undefined,
             menu: undefined,

@@ -26,7 +26,7 @@ function silentUntil(watch: Watch, from: number, to: number): { watch: Watch; st
 }
 
 const beat = (watch: Watch, now: number): Watch =>
-  hear(watch, { type: 'beat', route: '/pool/[id]', from: '/', navigatedAt: now - 300 }, now);
+  hear(watch, { type: 'beat', route: '/group/[id]', from: '/', navigatedAt: now - 300 }, now);
 
 describe('the main thread watchdog (lib/watchdog.ts)', () => {
   it('reports a page silent for five seconds, once per stall', () => {
@@ -63,23 +63,23 @@ describe('the main thread watchdog (lib/watchdog.ts)', () => {
   });
 
   it('sends the route pattern and timings, never an id or a path', () => {
-    const pool = '/pool/P3TxKv9YLYpbrwUwiJ9ydE?settings=pool';
-    const splash = '/splash/8a8046d5-5b9c-4598-9550-ffff4fd9cdd5';
-    const navigation = { route: scrubName(pool), from: scrubName(splash), at: 9_000 };
+    const group = '/group/P3TxKv9YLYpbrwUwiJ9ydE?settings=group';
+    const page = '/page/8a8046d5-5b9c-4598-9550-ffff4fd9cdd5';
+    const navigation = { route: scrubName(group), from: scrubName(page), at: 9_000 };
     const event = stallEvent(navigation, 5_200, 10_000, 'a'.repeat(32), 'production', 'abc');
     const sent = envelope(SENTRY_DSN, event, 10_000);
     expect(sent).not.toMatch(/P3TxKv9YLYpbrwUwiJ9ydE|8a8046d5|settings=/);
     const [, item, body] = sent.split('\n');
     expect(JSON.parse(item)).toEqual({ type: 'event' });
     const parsed = JSON.parse(body);
-    expect(parsed.transaction).toBe('/pool/[id]');
+    expect(parsed.transaction).toBe('/group/[id]');
     expect(parsed.contexts.watchdog).toEqual({
       stalled_ms: 5_200,
-      route: '/pool/[id]',
-      navigated_from: '/splash/[id]',
+      route: '/group/[id]',
+      navigated_from: '/page/[id]',
       navigated_ms_before: 1_000,
     });
-    expect(parsed.fingerprint).toEqual(['main-thread-stall', '/pool/[id]']);
+    expect(parsed.fingerprint).toEqual(['main-thread-stall', '/group/[id]']);
   });
 
   it('posts to the project’s envelope endpoint, keyed by the public key', () => {
@@ -90,20 +90,20 @@ describe('the main thread watchdog (lib/watchdog.ts)', () => {
   });
 
   it('reports a blank page with the stall’s fields, one issue per route and step', () => {
-    const navigation = { route: '/pool/[id]', from: '/', at: 9_000 };
+    const navigation = { route: '/group/[id]', from: '/', at: 9_000 };
     expect(blankReport(navigation, 3_004, 10_000, 'refresh')).toEqual({
       message: 'Page rendered nothing for 3s',
-      tags: { watchdog: 'blank', route: '/pool/[id]' },
+      tags: { watchdog: 'blank', route: '/group/[id]' },
       contexts: {
         watchdog: {
           blank_ms: 3_004,
           recovery: 'refresh',
-          route: '/pool/[id]',
+          route: '/group/[id]',
           navigated_from: '/',
           navigated_ms_before: 1_000,
         },
       },
-      fingerprint: ['blank-page', 'refresh', '/pool/[id]'],
+      fingerprint: ['blank-page', 'refresh', '/group/[id]'],
     });
     expect(blankReport(navigation, 6_100, 13_000, 'reload').message).toBe(
       'Page still rendered nothing after a refresh, 6s',

@@ -4,27 +4,27 @@ import Link from 'next/link';
 import { Users } from 'lucide-react';
 
 import { OutlineChip } from '@/components/ui/chips/category-chip';
-import { splashHref } from '@/features/home/scope';
-import { RippleThread } from '@/features/splash/ripple-thread';
-import { cardRange, DETAIL_TITLE_CLASS } from '@/features/splash/splash-header';
-import { AuthorFace } from '@/features/splash/splash-authors';
+import { pageHref } from '@/features/home/scope';
+import { NoteThread } from '@/features/page/note-thread';
+import { cardRange, DETAIL_TITLE_CLASS } from '@/features/page/page-header';
+import { AuthorFace } from '@/features/page/page-authors';
 import { Monogram } from '@/components/ui/monogram';
 import { useSignedPhotos } from '@/features/month-board/use-board-photos';
 import { usePeople } from '@/features/people/people-provider';
 import { CardResponses } from '@/features/responses/card-responses';
-import type { RippleResponsesValue } from '@/features/responses/model';
+import type { NoteResponsesValue } from '@/features/responses/model';
 import { isUnseen, useSeen } from '@/features/responses/seen';
-import { useRippleResponses } from '@/features/responses/use-ripple-responses';
+import { useNoteResponses } from '@/features/responses/use-note-responses';
 
 import { CardPhotos } from './card-photos';
 import { CardPreview, CardResponseLine } from './card-preview';
 import {
   cardDate,
-  inPoolColumn,
+  inGroupColumn,
   postIcon,
-  shownPools,
+  shownGroups,
   type Card,
-  type CardLane,
+  type CardCategory,
   type CardPhoto,
 } from './grid';
 import { LinkedText } from '@/components/ui/linked-text';
@@ -51,7 +51,7 @@ export const CARD_FADE_PX = 32;
 const UP_WORDS = { color: 'var(--up-title, currentColor)' } as const;
 const INK_FADE = { opacity: 'var(--ink-opacity, 0.6)' } as const;
 
-const NO_RESPONSES: RippleResponsesValue = { reactions: [], replies: [] };
+const NO_RESPONSES: NoteResponsesValue = { reactions: [], replies: [] };
 const NO_PHOTOS: CardPhoto[] = [];
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
@@ -71,7 +71,7 @@ export function face(tint: number, base = themeHex(DEFAULT_THEME.color)): string
 /**
  * What a card reads (H22, review): on the top card, the emoji with the
  * title in blue at the detail title's size, then the date with its weekday
- * and the lane as an outline chip, the author's initials, and the body —
+ * and the category as an outline chip, the author's initials, and the body —
  * every block's words oldest first, each with its photos under it and, on
  * a post others can read, its reactions and first replies (H25, review).
  * The card keeps its height: what does not fit fades into the face's own
@@ -82,7 +82,7 @@ export function face(tint: number, base = themeHex(DEFAULT_THEME.color)): string
  */
 export function CardFace({
   card,
-  lane,
+  category,
   initials,
   edge,
   ink = 'blue',
@@ -91,7 +91,7 @@ export function CardFace({
   compact = false,
 }: {
   card: Card;
-  lane: CardLane | null;
+  category: CardCategory | null;
   initials: string;
   /** Everything, or the title line on the edge that shows: a top or bottom band, or a left or right spine. */
   edge: 'full' | 'top' | 'bottom' | 'left' | 'right';
@@ -106,16 +106,16 @@ export function CardFace({
   const { me } = usePeople();
   const seen = useSeen();
   // Reacting on the top card is optimistic, as on the page (CLAUDE.md, the principle).
-  // Written into the pool the card is shown in (0053), none on Home.
-  const answered = useRippleResponses(
+  // Written into the group the card is shown in (0053), none on Home.
+  const answered = useNoteResponses(
     card.responded?.value ?? NO_RESPONSES,
-    card.responded?.pool ?? null,
+    card.responded?.group ?? null,
   );
   // Only the full card shows photos: a peeking edge signs none.
   const signed = useSignedPhotos(edge === 'full' ? (card.photos ?? NO_PHOTOS) : NO_PHOTOS);
-  const title = card.splash.title.trim() || card.splash.ghostTitle || 'Untitled';
-  // The post's own icon, else its lane's emoji (0008).
-  const glyph = postIcon(card.splash, lane);
+  const title = card.page.title.trim() || card.page.ghostTitle || 'Untitled';
+  // The post's own icon, else its category's emoji (0008).
+  const glyph = postIcon(card.page, category);
   const inkClass = ink === 'white' ? 'text-white' : 'text-main-900';
   if (edge === 'left' || edge === 'right') {
     // A book spine: the emoji at the top, the title written downward and
@@ -140,7 +140,7 @@ export function CardFace({
         <span
           data-card-title
           className={`mt-2 min-h-0 flex-1 overflow-hidden text-sm/none font-semibold text-ellipsis whitespace-nowrap ${
-            card.splash.title.trim() ? '' : 'opacity-40'
+            card.page.title.trim() ? '' : 'opacity-40'
           }`}
           style={{
             writingMode: 'vertical-rl',
@@ -173,7 +173,7 @@ export function CardFace({
           {glyph}
         </span>
       ) : null}
-      <span className={`truncate ${card.splash.title.trim() ? '' : 'opacity-40'}`}>{title}</span>
+      <span className={`truncate ${card.page.title.trim() ? '' : 'opacity-40'}`}>{title}</span>
     </span>
   );
   if (edge !== 'full') {
@@ -188,12 +188,12 @@ export function CardFace({
       </span>
     );
   }
-  const target = href ?? card.href ?? splashHref(card.splash.id);
+  const target = href ?? card.href ?? pageHref(card.page.id);
   const respond = card.responded;
   // The page's skeleton (H80, tenth pass): date row, title row, meta row,
   // then the notes; the sheet a card opens reads as the card opened.
-  const range = card.splash.range;
-  const diaries = shownPools(card);
+  const range = card.page.range;
+  const diaries = shownGroups(card);
   const dateRow = (
     // Clear of the menu's `…`, which sits over this row's right end.
     <span data-card-date-row className="flex min-w-0 shrink-0 items-center gap-2 pr-8">
@@ -204,7 +204,7 @@ export function CardFace({
         {range && range.end > range.start ? cardRange(range) : cardDate(card.day)}
       </span>
       {/* Where it is shared, the page's outline chip; private carries no marker (H78d). */}
-      {diaries.length > 0 ? <CardDiaryChip pools={diaries} /> : null}
+      {diaries.length > 0 ? <CardDiaryChip groups={diaries} /> : null}
     </span>
   );
   const author = card.authorId ?? me;
@@ -223,17 +223,17 @@ export function CardFace({
           />
         ) : null}
       </span>
-      {/* A record written in a pool and not filed in a lane of mine has no
-        category here: its pool's column stands in, and no chip names it. */}
-      {chip && lane && !inPoolColumn(card) ? (
-        <OutlineChip icon={lane.icon} name={lane.name} />
+      {/* A record written in a group and not filed in a category of mine has no
+        category here: its group's column stands in, and no chip names it. */}
+      {chip && category && !inGroupColumn(card) ? (
+        <OutlineChip icon={category.icon} name={category.name} />
       ) : null}
     </span>
   );
-  // Gone from its pool: said where the old place line said it.
+  // Gone from its group: said where the old place line said it.
   const gone = (card.origins ?? []).includes('No longer shared');
   // Every note the author's: no avatar beside them, the face once on the meta row.
-  const solo = card.ripples.every((r) => !r.authorId || r.authorId === author);
+  const solo = card.notes.every((r) => !r.authorId || r.authorId === author);
   const fade = (
     <span
       aria-hidden
@@ -252,7 +252,7 @@ export function CardFace({
       <span className="relative flex h-full flex-col">
         <Link
           href={target}
-          data-card-link={card.splash.id}
+          data-card-link={card.page.id}
           aria-label={title}
           onClickCapture={onClickCapture}
           draggable={false}
@@ -274,7 +274,7 @@ export function CardFace({
             {fade}
           </span>
           {/* Pinned under the fade, never faded: the responses in one line. */}
-          {respond && card.ripples.length > 0 ? (
+          {respond && card.notes.length > 0 ? (
             <CardResponseLine value={answered.value} href={target} />
           ) : null}
         </span>
@@ -287,7 +287,7 @@ export function CardFace({
           the replies over it stay taps of their own, not links in a link. */}
       <Link
         href={target}
-        data-card-link={card.splash.id}
+        data-card-link={card.page.id}
         aria-label={title}
         onClickCapture={onClickCapture}
         draggable={false}
@@ -301,15 +301,15 @@ export function CardFace({
         {titleLine}
         {metaRow(true)}
         {gone ? (
-          <span data-card-gone className="text-pool-500 text-[10px]/tight">
+          <span data-card-gone className="text-[10px]/tight text-gray-500">
             No longer shared
           </span>
         ) : null}
         {card.sides && card.sides.length > 0 ? (
-          // Each pool's side on my record, in one line (0035).
+          // Each group's side on my record, in one line (0035).
           <span
             data-card-sides
-            className="text-pool-500 flex flex-wrap items-center gap-x-2 text-[10px]/tight"
+            className="flex flex-wrap items-center gap-x-2 text-[10px]/tight text-gray-500"
           >
             {card.sides.map((side, at) => (
               <span
@@ -326,51 +326,50 @@ export function CardFace({
         ) : null}
         {/* Fixed height, no inner scroll: what does not fit fades out (review). */}
         <span data-card-body className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-          {/* Each ripple an entry of its own, threaded avatar to avatar (round 3);
+          {/* Each note an entry of its own, threaded avatar to avatar (round 3);
             the author's alone, plain under the meta row's face. */}
-          <RippleThread
+          <NoteThread
             initials={card.author ?? initials}
             authorId={card.authorId ?? me}
             plain={solo}
-            entries={(card.ripples.length > 0
-              ? card.ripples
+            entries={(card.notes.length > 0
+              ? card.notes
               : [
                   {
-                    id: card.splash.id,
+                    id: card.page.id,
                     note: card.body,
                     createdAt: '',
                     initials: card.author,
                     authorId: card.authorId,
                   },
                 ]
-            ).map((ripple) => ({
-              id: ripple.id,
-              initials: ripple.initials,
-              authorId: ripple.authorId,
-              // New reactions or replies on my ripple since I last opened it, on this device (H25).
+            ).map((note) => ({
+              id: note.id,
+              initials: note.initials,
+              authorId: note.authorId,
+              // New reactions or replies on my note since I last opened it, on this device (H25).
               dot:
-                seen !== null &&
-                isUnseen(card.respondedAt?.[ripple.id], seen[card.splash.id] ?? null),
+                seen !== null && isUnseen(card.respondedAt?.[note.id], seen[card.page.id] ?? null),
               body: (
-                <span data-card-ripple={ripple.id} className="flex flex-col">
-                  {ripple.note ? (
+                <span data-card-note={note.id} className="flex flex-col">
+                  {note.note ? (
                     <span className="text-ink/80 text-[13px]/relaxed whitespace-pre-wrap">
-                      <LinkedText text={ripple.note} />
+                      <LinkedText text={note.note} />
                     </span>
                   ) : null}
                   <CardPhotos
-                    photos={(card.photos ?? NO_PHOTOS).filter((p) => p.rippleId === ripple.id)}
+                    photos={(card.photos ?? NO_PHOTOS).filter((p) => p.noteId === note.id)}
                     signed={signed}
                   />
-                  {/* The stand-in for a post with no ripples is the post itself:
+                  {/* The stand-in for a post with no notes is the post itself:
                       nothing there to react to (review). */}
-                  {respond && card.ripples.length > 0 ? (
+                  {respond && card.notes.length > 0 ? (
                     <CardResponses
-                      rippleId={ripple.id}
+                      noteId={note.id}
                       value={answered.value}
-                      canReact={!respond.locked.includes(ripple.id)}
+                      canReact={!respond.locked.includes(note.id)}
                       href={target}
-                      onReact={(emoji) => answered.react(ripple.id, emoji)}
+                      onReact={(emoji) => answered.react(note.id, emoji)}
                       labels={respond.labels}
                     />
                   ) : null}
@@ -390,13 +389,13 @@ export function CardFace({
  * card's size — one diary by its monogram and name, *N diaries* from two.
  * Private draws nothing (H78d).
  */
-function CardDiaryChip({ pools }: { pools: { name: string; photo: string | null }[] }) {
-  const one = pools.length === 1 ? pools[0] : null;
+function CardDiaryChip({ groups }: { groups: { name: string; photo: string | null }[] }) {
+  const one = groups.length === 1 ? groups[0] : null;
   return (
     <span
       data-card-diary-chip
       // Plain words on the card, not a chip: the category's chip stays one.
-      className="text-pool-500 inline-flex h-5 max-w-[11rem] shrink-0 items-center gap-1 text-[10px]"
+      className="inline-flex h-5 max-w-[11rem] shrink-0 items-center gap-1 text-[10px] text-gray-500"
     >
       {one ? (
         <>
@@ -406,7 +405,7 @@ function CardDiaryChip({ pools }: { pools: { name: string; photo: string | null 
       ) : (
         <>
           <Users aria-hidden size={10} className="shrink-0 opacity-70" />
-          <span className="truncate">{pools.length} groups</span>
+          <span className="truncate">{groups.length} groups</span>
         </>
       )}
     </span>

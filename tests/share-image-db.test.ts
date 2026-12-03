@@ -26,13 +26,13 @@ import { MEDIA_BUCKET } from '@/lib/media-bucket';
  * A shared image signs my photos alone (H63). Ana's record is shared to
  * Crew, and Ben writes a side on it there with a photo: Ana may see Ben's
  * photo on her board, but an export asked for it gets nothing — the check is
- * who wrote the ripple, on the server, whatever the browser asks.
+ * who wrote the note, on the server, whatever the browser asks.
  *
  * Needs the local stack; excluded from the CI config like every DB test.
  */
 
 const people: string[] = [];
-const pools: string[] = [];
+const groups: string[] = [];
 const objects: string[] = [];
 
 const PNG = Buffer.from(
@@ -68,7 +68,7 @@ afterAll(async () => {
   const admin = asAdmin();
   if (objects.length > 0) await admin.storage.from(MEDIA_BUCKET).remove(objects);
   await admin.from('notes').delete().in('author_id', people);
-  for (const id of pools) await admin.from('groups').delete().eq('id', id);
+  for (const id of groups) await admin.from('groups').delete().eq('id', id);
   for (const id of people) {
     await admin.from('pages').delete().eq('owner_id', id);
     await admin.auth.admin.deleteUser(id);
@@ -86,7 +86,7 @@ async function world() {
   });
   if (made.error) throw made.error;
   const crew = made.data!;
-  pools.push(crew);
+  groups.push(crew);
   const token = (await asUser(ana).rpc('create_invite', { p_group: crew })).data![0].token;
   const joined = await asUser(ben).rpc('join_group', {
     p_token: token,
@@ -94,24 +94,24 @@ async function world() {
     p_include_history: false,
   });
   if (joined.error) throw joined.error;
-  const poolLane = (
+  const groupCategory = (
     await asUser(ana).from('group_categories').select('id').eq('group_id', crew).single()
   ).data!.id;
-  const lane = (await asAdmin().from('my_categories').select('id').eq('user_id', ana).single())
+  const category = (await asAdmin().from('my_categories').select('id').eq('user_id', ana).single())
     .data!.id;
 
   const record = crypto.randomUUID();
-  const splash = await asUser(ana).from('pages').insert({
+  const page = await asUser(ana).from('pages').insert({
     id: record,
     owner_id: ana,
     title: 'Tofino',
     declared_start: '2026-10-03',
-    declared_category_id: lane,
+    declared_category_id: category,
   });
-  if (splash.error) throw splash.error;
+  if (page.error) throw page.error;
   const placed = await asUser(ana)
     .from('page_placements')
-    .insert({ page_id: record, group_id: crew, group_category_id: poolLane });
+    .insert({ page_id: record, group_id: crew, group_category_id: groupCategory });
   if (placed.error) throw placed.error;
   // With Ben (0035): his side can be written.
   const together = await asUser(ana).rpc('set_placement_together', {
@@ -124,7 +124,7 @@ async function world() {
 
   const anaPath = await photo(ana);
   const benPath = await photo(ben);
-  const anaRipple = await asUser(ana)
+  const anaNote = await asUser(ana)
     .from('notes')
     .insert({
       author_id: ana,
@@ -134,8 +134,8 @@ async function world() {
     })
     .select('id')
     .single();
-  if (anaRipple.error) throw anaRipple.error;
-  const benRipple = await asUser(ben)
+  if (anaNote.error) throw anaNote.error;
+  const benNote = await asUser(ben)
     .from('notes')
     .insert({
       author_id: ben,
@@ -146,15 +146,15 @@ async function world() {
     })
     .select('id')
     .single();
-  if (benRipple.error) throw benRipple.error;
+  if (benNote.error) throw benNote.error;
 
   return {
     ana,
     ben,
     anaPath,
     benPath,
-    anaRipple: anaRipple.data.id,
-    benRipple: benRipple.data.id,
+    anaNote: anaNote.data.id,
+    benNote: benNote.data.id,
   };
 }
 
@@ -192,10 +192,10 @@ const yt = (id: string): string => `yt:${id}`;
 
 describe('signExportMedia (H63)', () => {
   it('signs my photo and refuses a member’s on my own record, though my board may show it', async () => {
-    const { ana, ben, anaPath, benPath, anaRipple, benRipple } = await world();
+    const { ana, ben, anaPath, benPath, anaNote, benNote } = await world();
     const both = [
-      { rippleId: anaRipple, path: anaPath },
-      { rippleId: benRipple, path: benPath },
+      { noteId: anaNote, path: anaPath },
+      { noteId: benNote, path: benPath },
     ];
     as.user = ana;
     // Ana's board sees both: Ben's side is on her record.
@@ -206,8 +206,8 @@ describe('signExportMedia (H63)', () => {
     const exported = await signExportMedia(both);
     expect(exported[anaPath]).toBeTruthy();
     expect(exported[benPath]).toBeNull();
-    // A path claimed on her own ripple that the ripple does not carry is refused too.
-    const claimed = await signExportMedia([{ rippleId: anaRipple, path: benPath }]);
+    // A path claimed on her own note that the note does not carry is refused too.
+    const claimed = await signExportMedia([{ noteId: anaNote, path: benPath }]);
     expect(claimed[benPath]).toBeNull();
 
     // And Ben's export of the same record: his photo, never Ana's.
@@ -218,31 +218,31 @@ describe('signExportMedia (H63)', () => {
   });
 
   it('fetches my video’s thumbnail on the server, from the URL its id makes, as a data URL', async () => {
-    const { ana, anaRipple } = await world();
+    const { ana, anaNote } = await world();
     as.user = ana;
-    const out = await signExportMedia([{ rippleId: anaRipple, path: yt(ANA_VIDEO) }]);
+    const out = await signExportMedia([{ noteId: anaNote, path: yt(ANA_VIDEO) }]);
     expect(out[yt(ANA_VIDEO)]).toBe('data:image/jpeg;base64,/9j/');
     expect(thumbs.asked).toEqual([`https://i.ytimg.com/vi/${ANA_VIDEO}/hqdefault.jpg`]);
   });
 
-  it('refuses a video on someone else’s ripple, and one my words do not link to, fetching nothing', async () => {
-    const { ana, anaRipple, benRipple } = await world();
+  it('refuses a video on someone else’s note, and one my words do not link to, fetching nothing', async () => {
+    const { ana, anaNote, benNote } = await world();
     as.user = ana;
     const out = await signExportMedia([
       // Ben's video, on his side of her record: hers to see, not hers to share.
-      { rippleId: benRipple, path: yt(BEN_VIDEO) },
-      // Ben's video claimed on her own ripple, whose words never link to it.
-      { rippleId: anaRipple, path: yt(BEN_VIDEO) },
+      { noteId: benNote, path: yt(BEN_VIDEO) },
+      // Ben's video claimed on her own note, whose words never link to it.
+      { noteId: anaNote, path: yt(BEN_VIDEO) },
     ]);
     expect(out[yt(BEN_VIDEO)]).toBeNull();
     expect(thumbs.asked).toEqual([]);
   });
 
   it('refuses a malformed id, whatever it names, fetching nothing', async () => {
-    const { ana, anaRipple } = await world();
+    const { ana, anaNote } = await world();
     as.user = ana;
     const bad = ['yt:short', 'yt:AnaVideo1234', 'yt:../../x/y.jpg', 'yt:a@evil.com/xx', 'yt:'];
-    const out = await signExportMedia(bad.map((path) => ({ rippleId: anaRipple, path })));
+    const out = await signExportMedia(bad.map((path) => ({ noteId: anaNote, path })));
     for (const path of bad) expect(out[path]).toBeNull();
     expect(thumbs.asked).toEqual([]);
   });
@@ -250,12 +250,12 @@ describe('signExportMedia (H63)', () => {
   it.each(['404', 'throw', 'html'] as const)(
     'draws the plain tile when the thumbnail cannot be had (%s)',
     async (answer) => {
-      const { ana, anaRipple, anaPath } = await world();
+      const { ana, anaNote, anaPath } = await world();
       thumbs.answer = answer;
       as.user = ana;
       const out = await signExportMedia([
-        { rippleId: anaRipple, path: yt(ANA_VIDEO) },
-        { rippleId: anaRipple, path: anaPath },
+        { noteId: anaNote, path: yt(ANA_VIDEO) },
+        { noteId: anaNote, path: anaPath },
       ]);
       expect(out[yt(ANA_VIDEO)]).toBeNull();
       // The photo beside it is signed regardless.

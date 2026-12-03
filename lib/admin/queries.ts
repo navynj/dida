@@ -5,13 +5,13 @@ import type { AdminDb } from './access';
 /**
  * Everything the dashboard reads (H71), each through an admin_* function
  * (0071). No table is named here, and none of these rows has a content
- * column to carry: ids, kinds, times, counts, a pool's name, a member's
+ * column to carry: ids, kinds, times, counts, a group's name, a member's
  * display name, a photo as a boolean.
  */
 type Fn = Database['public']['Functions'];
 /** Generated types read every returned column as present; these may be null. */
 type Nullable<T, K extends keyof T> = Omit<T, K> & { [P in K]: T[P] | null };
-export type PoolRow = Nullable<Fn['admin_groups']['Returns'][number], 'owner_id'>;
+export type GroupRow = Nullable<Fn['admin_groups']['Returns'][number], 'owner_id'>;
 export type PersonRow = Nullable<
   Fn['admin_group_people']['Returns'][number],
   'joined_at' | 'left_at' | 'invited_at'
@@ -54,25 +54,25 @@ export async function trackingStart(db: AdminDb): Promise<string | null> {
   return data;
 }
 
-export function pools(db: AdminDb): Promise<PoolRow[]> {
+export function groups(db: AdminDb): Promise<GroupRow[]> {
   return everyRow((from, to) => db.rpc('admin_groups').order('group_id').range(from, to));
 }
 
-export function people(db: AdminDb, pool: string | null = null): Promise<PersonRow[]> {
+export function people(db: AdminDb, group: string | null = null): Promise<PersonRow[]> {
   return everyRow((from, to) =>
     db
-      .rpc('admin_group_people', pool ? { p_group: pool } : {})
+      .rpc('admin_group_people', group ? { p_group: group } : {})
       .order('group_id')
       .order('user_id')
       .range(from, to),
   );
 }
 
-export function events(db: AdminDb, pool: string | null = null): Promise<EventRow[]> {
+export function events(db: AdminDb, group: string | null = null): Promise<EventRow[]> {
   // Every column in the order, so no row falls between two pages.
   return everyRow((from, to) =>
     db
-      .rpc('admin_group_events', pool ? { p_group: pool } : {})
+      .rpc('admin_group_events', group ? { p_group: group } : {})
       .order('at')
       .order('group_id')
       .order('user_id')

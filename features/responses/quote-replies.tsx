@@ -39,7 +39,7 @@ function placeOf(mark: HTMLElement): Place | null {
 export function QuoteCard({
   markId,
   replies,
-  rippleAuthor,
+  noteAuthor,
   on,
   writing,
   onWrite,
@@ -49,7 +49,7 @@ export function QuoteCard({
   /** The mark it hangs from, found by a reply it holds (or `pending`) each time it moves. */
   markId: string;
   replies: ReplyRow[];
-  rippleAuthor: string;
+  noteAuthor: string;
   on: ReplyHandlers;
   /** The field is open. */
   writing: boolean;
@@ -133,7 +133,7 @@ export function QuoteCard({
       }}
     >
       {replies.length > 0 ? (
-        <ReplyList replies={replies} rippleAuthor={rippleAuthor} on={on} inQuote />
+        <ReplyList replies={replies} noteAuthor={noteAuthor} on={on} inQuote />
       ) : null}
       {writing ? (
         <div data-quote-field>
@@ -144,7 +144,7 @@ export function QuoteCard({
           type="button"
           data-quote-reply-again
           onClick={onWrite}
-          className="text-pool-500 self-start pl-6 text-xs font-medium"
+          className="self-start pl-6 text-xs font-medium text-gray-500"
         >
           Reply
         </button>

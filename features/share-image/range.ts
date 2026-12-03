@@ -78,8 +78,8 @@ export function monthShareTitle(month: string): string {
  */
 export function inRange(cards: Card[], range: Pick<ShareRange, 'first' | 'last'>): Card[] {
   return cards.filter((card) => {
-    const start = card.splash.range?.start ?? card.day;
-    const end = card.splash.range?.end ?? card.day;
+    const start = card.page.range?.start ?? card.day;
+    const end = card.page.range?.end ?? card.day;
     return start <= range.last && end >= range.first;
   });
 }

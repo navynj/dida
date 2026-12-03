@@ -2237,7 +2237,7 @@ export type Database = {
       visible_group_photos: { Args: { pids: string[] }; Returns: string[] }
     }
     Enums: {
-      audience_target: "list" | "pool" | "lock"
+      audience_target: "list" | "group" | "lock"
       group_kind:
         | "couple_diary"
         | "study"
@@ -2378,7 +2378,7 @@ export const Constants = {
   },
   public: {
     Enums: {
-      audience_target: ["list", "pool", "lock"],
+      audience_target: ["list", "group", "lock"],
       group_kind: [
         "couple_diary",
         "study",

@@ -1,7 +1,7 @@
 import { config } from 'dotenv';
 import { expect, test, type Page } from '@playwright/test';
 
-import { splashPath } from '@/lib/routes';
+import { pagePath } from '@/lib/routes';
 
 import { asAdmin } from '../tests/as-user';
 
@@ -38,21 +38,21 @@ test.beforeAll(async () => {
     user: made.data.user,
   };
   me = { id, cookie: 'base64-' + Buffer.from(JSON.stringify(session)).toString('base64url') };
-  const lane = await admin
+  const category = await admin
     .from('my_categories')
     .insert({ user_id: id, name: 'Day', icon: '🌊' })
     .select('id')
     .single();
-  if (lane.error) throw lane.error;
+  if (category.error) throw category.error;
   page_ = crypto.randomUUID();
-  const splash = await admin.from('pages').insert({
+  const page = await admin.from('pages').insert({
     id: page_,
     owner_id: id,
     title: 'A quiet morning',
     declared_start: '2026-11-13',
-    declared_category_id: lane.data.id,
+    declared_category_id: category.data.id,
   });
-  if (splash.error) throw splash.error;
+  if (page.error) throw page.error;
   const note = await admin
     .from('notes')
     .insert({ author_id: id, body: 'Coffee by the window.', page_id: page_ });
@@ -111,7 +111,7 @@ test('the composer’s title and content draw no ring under keyboard selection; 
   }).toPass({ timeout: 60_000 });
   if (info.project.name === 'phone') {
     await expect(
-      page.locator('[data-splash-modal] [data-compose-sheet] [data-draft-card]'),
+      page.locator('[data-page-modal] [data-compose-sheet] [data-draft-card]'),
     ).toBeVisible();
   }
   await draft.getByLabel('Content').click();
@@ -141,14 +141,14 @@ test('a page’s add row and block editor draw no ring under keyboard selection'
 }) => {
   test.setTimeout(120_000);
   await signIn(page, baseURL!);
-  await page.goto(splashPath(page_));
-  const add = page.locator('[data-splash-sheet] [data-add-field]');
+  await page.goto(pagePath(page_));
+  const add = page.locator('[data-page-sheet] [data-add-field]');
   await expect(add).toBeVisible({ timeout: 90_000 });
   await add.click();
   await selectByKey(page, 'later, rain');
   await page.keyboard.press('Escape');
-  await page.locator('[data-splash-sheet] button[data-block]').first().click();
-  const block = page.locator('[data-splash-sheet] [data-block-field]');
+  await page.locator('[data-page-sheet] button[data-block]').first().click();
+  const block = page.locator('[data-page-sheet] [data-block-field]');
   await expect(block).toBeFocused();
   await page.keyboard.press('End');
   await selectByKey(page, ' and toast');

@@ -3,10 +3,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { asAdmin, asUser } from './as-user';
 
 /**
- * A record's lane through the edit sheet's save (0033), against the real
+ * A record's category through the edit sheet's save (0033), against the real
  * schema with throwaway users. Ana opens Sarang (Word, Free) and Study
  * (Play); Ben joins Sarang. Nothing converts a record's kind any more
- * (H45): a lane change moves no placement.
+ * (H45): a category change moves no placement.
  *
  * Needs the local stack; excluded from the CI config like every DB test.
  */
@@ -26,7 +26,7 @@ vi.mock('@/lib/supabase/server', async () => {
   };
 });
 
-import { saveSplashEdit } from '@/features/splash-sheet/edit-actions';
+import { savePageEdit } from '@/features/page-sheet/edit-actions';
 
 const CHURCH = crypto.randomUUID();
 const DAY = crypto.randomUUID();
@@ -34,7 +34,7 @@ let ana: string;
 let ben: string;
 let sarang: string;
 let study: string;
-const lane: Record<string, string> = {};
+const category: Record<string, string> = {};
 
 async function person(name: string): Promise<string> {
   const { data, error } = await asAdmin().auth.admin.createUser({
@@ -48,7 +48,7 @@ async function person(name: string): Promise<string> {
   return data.user.id;
 }
 
-/** A splash of Ana's in Church with one ripple, shared to the pools given. */
+/** A page of Ana's in Church with one note, shared to the groups given. */
 async function anas(shareTo: [string, string][], pinned = false): Promise<string> {
   const id = crypto.randomUUID();
   await asUser(ana)
@@ -61,10 +61,10 @@ async function anas(shareTo: [string, string][], pinned = false): Promise<string
       pinned_at: pinned ? new Date().toISOString() : null,
     });
   await asUser(ana).from('notes').insert({ author_id: ana, body: 'Ana wrote', page_id: id });
-  for (const [pool, poolLane] of shareTo) {
+  for (const [group, groupCategory] of shareTo) {
     const { error } = await asUser(ana)
       .from('page_placements')
-      .insert({ page_id: id, group_id: pool, group_category_id: poolLane });
+      .insert({ page_id: id, group_id: group, group_category_id: groupCategory });
     if (error) throw error;
   }
   return id;
@@ -75,10 +75,10 @@ const base = {
   icon: null,
   declaredStart: null,
   declaredEnd: null,
-  declaredLaneId: null,
+  declaredCategoryId: null,
   share: [],
   block: null,
-  poolLaneId: null,
+  groupCategoryId: null,
 };
 
 beforeAll(async () => {
@@ -112,7 +112,7 @@ beforeAll(async () => {
   for (const row of (
     await asUser(ana).from('group_categories').select('id, name').in('group_id', [sarang, study])
   ).data!) {
-    lane[row.name] = row.id;
+    category[row.name] = row.id;
   }
   const token = (await asUser(ana).rpc('create_invite', { p_group: sarang })).data![0].token;
   const joined = await asUser(ben).rpc('join_group', {
@@ -146,27 +146,27 @@ const placementsOf = async (id: string) =>
       .eq('page_id', id)
   ).data!;
 
-describe('my shared record changes lane from Home', () => {
-  it('moves no placement: every pool keeps it where it was (0033)', async () => {
+describe('my shared record changes category from Home', () => {
+  it('moves no placement: every group keeps it where it was (0033)', async () => {
     as.user = ana;
     const id = await anas([
-      [sarang, lane.Word],
-      [study, lane.Play],
+      [sarang, category.Word],
+      [study, category.Play],
     ]);
-    const done = await saveSplashEdit({
+    const done = await savePageEdit({
       ...base,
       id,
       kind: 'mine',
-      declaredLaneId: DAY,
-      poolId: null,
-      conversion: { op: 'set_lane', myLaneId: DAY, placeOn: null },
+      declaredCategoryId: DAY,
+      groupId: null,
+      conversion: { op: 'set_category', myCategoryId: DAY, placeOn: null },
     });
     expect(done).toEqual({ ok: true });
     const placed = await placementsOf(id);
     expect(placed.sort((a, b) => a.group_id.localeCompare(b.group_id))).toEqual(
       [
-        { group_id: sarang, group_category_id: lane.Word, shared: true },
-        { group_id: study, group_category_id: lane.Play, shared: true },
+        { group_id: sarang, group_category_id: category.Word, shared: true },
+        { group_id: study, group_category_id: category.Play, shared: true },
       ].sort((a, b) => a.group_id.localeCompare(b.group_id)),
     );
     expect((await row(id)).declared_category_id).toBe(DAY);

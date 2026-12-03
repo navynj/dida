@@ -5,7 +5,7 @@ import { formatAt, ZONES, type Zone } from '@/lib/admin/zones';
 
 const PAGES = [
   { href: '/admin', label: 'Overview' },
-  { href: '/admin/pools', label: 'Groups' },
+  { href: '/admin/groups', label: 'Groups' },
   { href: '/admin/users', label: 'Users' },
   { href: '/admin/notifications', label: 'Notifications' },
 ] as const;
@@ -31,14 +31,14 @@ export function AdminFrame({
     `${href}?${new URLSearchParams({ ...(href === path ? query : {}), tz: z })}`;
   return (
     <div className="text-ink min-h-dvh bg-white px-6 py-6 text-sm">
-      <header className="border-pool-200 mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-b pb-3">
+      <header className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-gray-200 pb-3">
         <span className="font-semibold">Dida admin</span>
         <nav className="flex gap-4">
           {PAGES.map((p) => (
             <Link
               key={p.href}
               href={withZone(p.href)}
-              className={p.href === path ? 'font-semibold underline' : 'text-pool-500'}
+              className={p.href === path ? 'font-semibold underline' : 'text-gray-500'}
             >
               {p.label}
             </Link>
@@ -50,14 +50,14 @@ export function AdminFrame({
             <Link
               key={z.id}
               href={withZone(path, z.id)}
-              className={z.id === zone ? 'font-semibold underline' : 'text-pool-500'}
+              className={z.id === zone ? 'font-semibold underline' : 'text-gray-500'}
             >
               {z.label}
             </Link>
           ))}
         </span>
       </header>
-      <p className="bg-pool-100 text-pool-500 mb-6 rounded px-3 py-2">
+      <p className="mb-6 rounded bg-gray-100 px-3 py-2 text-gray-500">
         Pages, notes, replies, reactions and joins are read from their own timestamps, back to each
         group&apos;s start. App opens, notification sends and taps, and invite link opens are
         recorded only from {formatAt(trackingStart, zone)}; before that they show as zero or —.
@@ -95,9 +95,9 @@ export function Table({
                 <th
                   key={i}
                   colSpan={g.span}
-                  className={`text-pool-500 px-2 pt-1 text-xs font-normal tracking-wide uppercase ${
-                    g.label ? 'border-pool-200 border-b' : ''
-                  } ${i > 0 ? 'border-pool-200 border-l' : ''}`}
+                  className={`px-2 pt-1 text-xs font-normal tracking-wide text-gray-500 uppercase ${
+                    g.label ? 'border-b border-gray-200' : ''
+                  } ${i > 0 ? 'border-l border-gray-200' : ''}`}
                 >
                   {g.label}
                 </th>
@@ -109,7 +109,7 @@ export function Table({
               <th
                 // Grouped tables repeat a label (Strict under Day 3 and Day 7).
                 key={`${j}-${h}`}
-                className={`border-pool-200 border-b px-2 py-1 font-semibold whitespace-nowrap ${
+                className={`border-b border-gray-200 px-2 py-1 font-semibold whitespace-nowrap ${
                   groups && groupStarts(groups).has(j) ? 'border-l' : ''
                 }`}
               >
@@ -120,12 +120,12 @@ export function Table({
         </thead>
         <tbody>
           {rows.map((row, i) => (
-            <tr key={i} className={rowClass?.(i) ?? 'odd:bg-pool-100'}>
+            <tr key={i} className={rowClass?.(i) ?? 'odd:bg-gray-100'}>
               {row.map((cell, j) => (
                 <td
                   key={j}
                   className={`px-2 py-1 whitespace-nowrap ${
-                    groups && groupStarts(groups).has(j) ? 'border-pool-200 border-l' : ''
+                    groups && groupStarts(groups).has(j) ? 'border-l border-gray-200' : ''
                   }`}
                 >
                   {cell}
@@ -135,7 +135,7 @@ export function Table({
           ))}
         </tbody>
       </table>
-      {rows.length === 0 ? <p className="text-pool-500 px-2 py-3">Nothing yet.</p> : null}
+      {rows.length === 0 ? <p className="px-2 py-3 text-gray-500">Nothing yet.</p> : null}
     </div>
   );
 }
@@ -163,7 +163,7 @@ export function Section({
   return (
     <section className="mb-8">
       <h2 className="mb-1 text-base font-semibold">{title}</h2>
-      {note ? <p className="text-pool-500 mb-2">{note}</p> : null}
+      {note ? <p className="mb-2 text-gray-500">{note}</p> : null}
       {children}
     </section>
   );

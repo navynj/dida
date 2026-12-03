@@ -8,7 +8,7 @@ import { isTimeZone } from '@/lib/time';
 import { NEXT_COOKIE, siteUrl, TIMEZONE_COOKIE } from '@/lib/site';
 import { createClient } from '@/lib/supabase/server';
 import { WELCOME_HOME } from '@/features/notifications/welcome';
-import { plantWelcomeSplash } from '@/features/auth/welcome-splash';
+import { plantWelcomePage } from '@/features/auth/welcome-page';
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const code = request.nextUrl.searchParams.get('code');
@@ -50,14 +50,14 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       .eq('id', user.id);
   }
 
-  // After the zone is set, so the welcome splash lands on the signup day as
+  // After the zone is set, so the welcome page lands on the signup day as
   // the device lives it (H58). Once per account; the flag says so.
-  await plantWelcomeSplash(supabase, user.id);
+  await plantWelcomePage(supabase, user.id);
 
   const to = safeNext(next ? decodeURIComponent(next) : null);
   // A first sign-in that lands on Home stays on Home, greeted with the
-  // notifications card; the welcome splash waits there on top of the board,
-  // unopened (2026-10-29). One that came through an invite gets the pool's.
+  // notifications card; the welcome page waits there on top of the board,
+  // unopened (2026-10-29). One that came through an invite gets the group's.
   const response = NextResponse.redirect(`${home}${first && to === '/' ? WELCOME_HOME : to}`);
   response.cookies.delete(TIMEZONE_COOKIE);
   response.cookies.delete(NEXT_COOKIE);

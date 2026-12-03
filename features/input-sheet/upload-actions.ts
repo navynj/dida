@@ -78,7 +78,7 @@ const Discarded = z.array(z.string().min(1).max(200)).max(16);
  * those left its objects behind — stored, and named by no row, which is a
  * delete that never happened (CLAUDE.md).
  *
- * Only my own folder, and only what no ripple names: a path a row holds,
+ * Only my own folder, and only what no note names: a path a row holds,
  * whoever's row, is a record's photo and stays; the check runs with the
  * service role because a row I cannot read (a handed-over record) still
  * counts. The display copy and thumbnail go with each photo.

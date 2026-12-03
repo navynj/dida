@@ -46,9 +46,9 @@ enabled = false
 port = 54329
 # Specifies when a server connection can be reused by other clients.
 # Configure one of the supported pooler modes: `transaction`, `session`.
-pool_mode = "transaction"
+group_mode = "transaction"
 # How many server connections to allow per user/database pair.
-default_pool_size = 20
+default_group_size = 20
 # Maximum number of client connections allowed.
 max_client_conn = 100
 
@@ -367,8 +367,8 @@ enabled = false
 # Use AWS Cognito (Amplify) as a third-party provider alongside Supabase Auth.
 [auth.third_party.aws_cognito]
 enabled = false
-# user_pool_id = "my-user-pool-id"
-# user_pool_region = "us-east-1"
+# user_group_id = "my-user-group-id"
+# user_group_region = "us-east-1"
 
 # Use Clerk as a third-party provider alongside Supabase Auth.
 [auth.third_party.clerk]

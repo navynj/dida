@@ -51,11 +51,11 @@ export function TurnOnNotifications({ inSheet = false }: { inSheet?: boolean }) 
           Notifications are on for this device.
         </p>
       ) : state === 'blocked' ? (
-        <p className="text-pool-500 text-sm">
+        <p className="text-sm text-gray-500">
           Notifications are blocked for Dida in this browser’s settings.
         </p>
       ) : state === 'unsupported' ? (
-        <p className="text-pool-500 text-sm">
+        <p className="text-sm text-gray-500">
           This browser can’t show notifications. The bell still collects them.
         </p>
       ) : guide ? (
@@ -72,7 +72,7 @@ export function TurnOnNotifications({ inSheet = false }: { inSheet?: boolean }) 
         </button>
       )}
       {message ? (
-        <p role="alert" className="text-pool-500 text-sm">
+        <p role="alert" className="text-sm text-gray-500">
           {message}
         </p>
       ) : null}

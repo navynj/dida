@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { DraftShare, layoutLine } from '@/features/home/draft-share';
-import type { AudiencePick } from '@/features/pool/audience';
-import type { AudiencePool } from '@/features/pool/audience-sheet';
+import type { AudiencePick } from '@/features/group/audience';
+import type { AudienceGroup } from '@/features/group/audience-sheet';
 
 afterEach(cleanup);
 
@@ -25,7 +25,7 @@ function media(wide: boolean): void {
 
 /**
  * jsdom lays nothing out: a line `room` wide, each chip 80px (120 with its
- * lane chip), "+N" 30. Undone after each test.
+ * category chip), "+N" 30. Undone after each test.
  */
 function layOut(room: number): () => void {
   const proto = HTMLElement.prototype;
@@ -43,7 +43,7 @@ function layOut(room: number): () => void {
       if (this.hasAttribute('data-ruler-more')) return 30;
       if (this.hasAttribute('data-ruler-compact')) return 80;
       if (this.hasAttribute('data-ruler-full'))
-        return this.querySelector('[data-share-lane]') ? 120 : 80;
+        return this.querySelector('[data-share-category]') ? 120 : 80;
       return 0;
     },
   });
@@ -58,38 +58,40 @@ function layOut(room: number): () => void {
   };
 }
 
-const lane = (id: string, name: string, icon: string) => ({ id, name, icon });
-const POOLS: AudiencePool[] = [
+const category = (id: string, name: string, icon: string) => ({ id, name, icon });
+const GROUPS: AudienceGroup[] = [
   {
     id: 'p-ours',
-    name: 'Our Pool',
-    lanes: [lane('pl-trips', 'Trips', '🏕'), lane('pl-food', 'Food', '🍜')],
+    name: 'Our Group',
+    categories: [category('pl-trips', 'Trips', '🏕'), category('pl-food', 'Food', '🍜')],
   },
-  { id: 'p-crew', name: 'Crew', lanes: [lane('cr-out', 'Outings', '🚲')] },
-  { id: 'p-test', name: 'test', lanes: [lane('te-a', 'A', '🅰')] },
-  { id: 'p-fam', name: 'Family', lanes: [lane('fa-a', 'Home', '🏠')] },
-  { id: 'p-club', name: 'Book club', lanes: [lane('bc-a', 'Books', '📚')] },
-  { id: 'p-work', name: 'Work friends', lanes: [lane('wf-a', 'Lunch', '🥪')] },
+  { id: 'p-crew', name: 'Crew', categories: [category('cr-out', 'Outings', '🚲')] },
+  { id: 'p-test', name: 'test', categories: [category('te-a', 'A', '🅰')] },
+  { id: 'p-fam', name: 'Family', categories: [category('fa-a', 'Home', '🏠')] },
+  { id: 'p-club', name: 'Book club', categories: [category('bc-a', 'Books', '📚')] },
+  { id: 'p-work', name: 'Work friends', categories: [category('wf-a', 'Lunch', '🥪')] },
 ];
 
 /** The row as the draft card holds it (H80), the composer's rules standing in. */
-function Row({ pools = POOLS }: { pools?: AudiencePool[] }) {
+function Row({ groups = GROUPS }: { groups?: AudienceGroup[] }) {
   const [shared, setShared] = useState<AudiencePick[]>([]);
   return (
     <div>
       <DraftShare
-        pools={pools}
+        groups={groups}
         shared={shared}
-        startLane={(poolId) => pools.find((p) => p.id === poolId)?.lanes[0]?.id ?? null}
-        onTurn={(poolId, poolLaneId) =>
+        startCategory={(groupId) => groups.find((p) => p.id === groupId)?.categories[0]?.id ?? null}
+        onTurn={(groupId, groupCategoryId) =>
           setShared((was) =>
-            poolLaneId
-              ? [...was.filter((p) => p.poolId !== poolId), { poolId, poolLaneId }]
-              : was.filter((p) => p.poolId !== poolId),
+            groupCategoryId
+              ? [...was.filter((p) => p.groupId !== groupId), { groupId, groupCategoryId }]
+              : was.filter((p) => p.groupId !== groupId),
           )
         }
-        onPick={(poolId, poolLaneId) =>
-          setShared((was) => was.map((p) => (p.poolId === poolId ? { poolId, poolLaneId } : p)))
+        onPick={(groupId, groupCategoryId) =>
+          setShared((was) =>
+            was.map((p) => (p.groupId === groupId ? { groupId, groupCategoryId } : p)),
+          )
         }
       />
       <output data-shared>{JSON.stringify(shared)}</output>
@@ -100,14 +102,14 @@ function Row({ pools = POOLS }: { pools?: AudiencePool[] }) {
 const line = (c: HTMLElement) => c.querySelector<HTMLElement>('[data-share-line]')!;
 /** The chips on the line, in order: not the hidden ruler's. */
 const onLine = (c: HTMLElement) =>
-  [...line(c).querySelectorAll<HTMLElement>('[data-share-pool]')].map((el) =>
-    el.getAttribute('data-share-pool'),
+  [...line(c).querySelectorAll<HTMLElement>('[data-share-group]')].map((el) =>
+    el.getAttribute('data-share-group'),
   );
 const lineChip = (c: HTMLElement, id: string) =>
-  line(c).querySelector<HTMLElement>(`[data-share-pool="${id}"]`)!;
+  line(c).querySelector<HTMLElement>(`[data-share-group="${id}"]`)!;
 const picker = () => document.querySelector<HTMLElement>('[data-share-picker]');
 const pickerChip = (id: string) =>
-  picker()!.querySelector<HTMLElement>(`[data-share-pool="${id}"]`)!;
+  picker()!.querySelector<HTMLElement>(`[data-share-group="${id}"]`)!;
 const shared = (c: HTMLElement): AudiencePick[] =>
   JSON.parse(c.querySelector('[data-shared]')!.textContent!);
 
@@ -125,10 +127,10 @@ describe('Share to on the draft card: the diaries on one line (H80, H75)', () =>
     expect(row.firstElementChild!.textContent).toBe('Share to');
     expect(line(container).className).toContain('flex-nowrap');
     expect(line(container).className).not.toContain('flex-wrap');
-    expect(onLine(container)).toEqual(POOLS.map((p) => p.id));
+    expect(onLine(container)).toEqual(GROUPS.map((p) => p.id));
     const crew = lineChip(container, 'p-crew');
     expect(crew.textContent).toBe('+CRCrew');
-    expect(crew.className).toContain('bg-pool-100');
+    expect(crew.className).toContain('bg-gray-100');
     expect(crew.className).toContain('text-(--text-inactive)');
     expect(crew.getAttribute('aria-pressed')).toBe('false');
     // The "+" says it is not shared yet: no sentence beside it.
@@ -136,19 +138,19 @@ describe('Share to on the draft card: the diaries on one line (H80, H75)', () =>
     expect(row.querySelector('[data-share-private]')).toBeNull();
   });
 
-  it('turns a diary on from the line: ink, no "+", its lane chip with the chevron, and first on the line', () => {
+  it('turns a diary on from the line: ink, no "+", its category chip with the chevron, and first on the line', () => {
     const { container } = render(<Row />);
     fireEvent.click(lineChip(container, 'p-fam'));
-    expect(shared(container)).toEqual([{ poolId: 'p-fam', poolLaneId: 'fa-a' }]);
+    expect(shared(container)).toEqual([{ groupId: 'p-fam', groupCategoryId: 'fa-a' }]);
     const fam = lineChip(container, 'p-fam');
     expect(fam.hasAttribute('data-on')).toBe(true);
     expect(fam.className).toContain('bg-ink');
     expect(fam.textContent).not.toContain('+');
-    expect(fam.querySelector('[data-share-lane="fa-a"] svg')).not.toBeNull();
+    expect(fam.querySelector('[data-share-category="fa-a"] svg')).not.toBeNull();
     expect(onLine(container)[0]).toBe('p-fam');
     // Off again, back to its "+" in its own place.
     fireEvent.click(fam.querySelector('[aria-pressed="true"]')!);
-    expect(onLine(container)).toEqual(POOLS.map((p) => p.id));
+    expect(onLine(container)).toEqual(GROUPS.map((p) => p.id));
     expect(lineChip(container, 'p-fam').textContent).toBe('+FAFamily');
   });
 
@@ -163,7 +165,7 @@ describe('Share to on the draft card: the diaries on one line (H80, H75)', () =>
     fireEvent.click(more);
     const p = picker()!;
     expect(p.querySelector('[aria-label="Search"]')).not.toBeNull();
-    expect(p.querySelectorAll('[data-share-pool]')).toHaveLength(POOLS.length);
+    expect(p.querySelectorAll('[data-share-group]')).toHaveLength(GROUPS.length);
   });
 
   it('puts what is on first, so a diary turned on in the picker is never behind "+N"', () => {
@@ -171,43 +173,43 @@ describe('Share to on the draft card: the diaries on one line (H80, H75)', () =>
     const { container } = render(<Row />);
     fireEvent.click(line(container).querySelector('[data-share-more]')!);
     fireEvent.click(pickerChip('p-work'));
-    // The one on with its lane, 120, then +5: 120 + 6 + 30 fits, and one more (+ 86) does not.
+    // The one on with its category, 120, then +5: 120 + 6 + 30 fits, and one more (+ 86) does not.
     expect(onLine(container)).toEqual(['p-work']);
-    expect(lineChip(container, 'p-work').querySelector('[data-share-lane]')).not.toBeNull();
+    expect(lineChip(container, 'p-work').querySelector('[data-share-category]')).not.toBeNull();
     expect(line(container).querySelector('[data-share-more]')!.textContent).toBe('+5');
   });
 
-  it('keeps only the small chevron on the diaries on when they do not fit with their lanes', () => {
+  it('keeps only the small chevron on the diaries on when they do not fit with their categories', () => {
     undo = layOut(210);
     const { container } = render(<Row />);
     fireEvent.click(line(container).querySelector('[data-share-more]')!);
     fireEvent.click(pickerChip('p-work'));
     fireEvent.click(pickerChip('p-club'));
-    // With lanes 120 + 6 + 120 > 210; without, 80 + 6 + 80 + 6 + 30 = 202.
+    // With categories 120 + 6 + 120 > 210; without, 80 + 6 + 80 + 6 + 30 = 202.
     expect(onLine(container)).toEqual(['p-club', 'p-work']);
     const work = lineChip(container, 'p-work');
     expect(work.className).toContain('bg-ink');
-    // The lane's name goes; its chevron stays, and opens the picker on its lanes.
+    // The category's name goes; its chevron stays, and opens the picker on its categories.
     expect(work.textContent).not.toContain('Lunch');
-    const chevron = work.querySelector<HTMLElement>('[data-share-lane="wf-a"]')!;
+    const chevron = work.querySelector<HTMLElement>('[data-share-category="wf-a"]')!;
     expect(chevron.querySelector('svg')).not.toBeNull();
     expect(chevron.getAttribute('aria-label')).toBe('Category in Work friends: Lunch. Change it');
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(picker()).toBeNull();
     fireEvent.click(chevron);
-    expect(picker()!.querySelector('[data-share-lanes="p-work"]')).not.toBeNull();
+    expect(picker()!.querySelector('[data-share-categories="p-work"]')).not.toBeNull();
   });
 
-  it('opens the picker on that diary’s lanes from a lane chip on the line, and a lane picked moves it', () => {
+  it('opens the picker on that diary’s categories from a category chip on the line, and a category picked moves it', () => {
     const { container } = render(<Row />);
     fireEvent.click(lineChip(container, 'p-ours'));
-    fireEvent.click(lineChip(container, 'p-ours').querySelector('[data-share-lane]')!);
-    const lanes = picker()!.querySelector('[data-share-lanes="p-ours"]')!;
-    expect(lanes.textContent).toContain('Category in Our Pool');
+    fireEvent.click(lineChip(container, 'p-ours').querySelector('[data-share-category]')!);
+    const categories = picker()!.querySelector('[data-share-categories="p-ours"]')!;
+    expect(categories.textContent).toContain('Category in Our Group');
     fireEvent.click(
-      [...lanes.querySelectorAll('button')].find((b) => b.textContent?.includes('Food'))!,
+      [...categories.querySelectorAll('button')].find((b) => b.textContent?.includes('Food'))!,
     );
-    expect(shared(container)).toEqual([{ poolId: 'p-ours', poolLaneId: 'pl-food' }]);
+    expect(shared(container)).toEqual([{ groupId: 'p-ours', groupCategoryId: 'pl-food' }]);
   });
 
   it('closes the picker on Esc without the Esc reaching the draft under it', () => {
@@ -229,7 +231,7 @@ describe('Share to on the draft card: the diaries on one line (H80, H75)', () =>
   it('opens the picker on a phone as a bottom sheet, the search field always on top', () => {
     media(false);
     undo = layOut(210);
-    const { container } = render(<Row pools={POOLS.slice(0, 3)} />);
+    const { container } = render(<Row groups={GROUPS.slice(0, 3)} />);
     fireEvent.click(line(container).querySelector('[data-share-more]')!);
     const p = picker()!;
     expect(p.closest('[data-sheet-frame]')).not.toBeNull();
@@ -237,14 +239,14 @@ describe('Share to on the draft card: the diaries on one line (H80, H75)', () =>
     expect(p.firstElementChild!.querySelector('[aria-label="Search"]')).not.toBeNull();
     fireEvent.change(p.querySelector('[aria-label="Search"]')!, { target: { value: 'CR' } });
     expect(
-      [...p.querySelectorAll('[data-share-pool]')].map((c) => c.getAttribute('data-share-pool')),
+      [...p.querySelectorAll('[data-share-group]')].map((c) => c.getAttribute('data-share-group')),
     ).toEqual(['p-crew']);
   });
 
   it('opens Audience’s popover on a wide screen: over the foot, a switch per diary, Escape back to +N', () => {
     media(true);
     undo = layOut(210);
-    const { container, getByRole } = render(<Row pools={POOLS.slice(0, 3)} />);
+    const { container, getByRole } = render(<Row groups={GROUPS.slice(0, 3)} />);
     const more = line(container).querySelector<HTMLElement>('[data-share-more]')!;
     fireEvent.click(more);
     const pop = container.querySelector('[data-audience-popover]')!;
@@ -253,7 +255,7 @@ describe('Share to on the draft card: the diaries on one line (H80, H75)', () =>
     expect(container.querySelector('[data-share-picker]')).toBeNull();
     fireEvent.click(getByRole('switch', { name: 'Shared to Crew' }));
     expect(JSON.parse(container.querySelector('[data-shared]')!.textContent!)).toEqual([
-      { poolId: 'p-crew', poolLaneId: 'cr-out' },
+      { groupId: 'p-crew', groupCategoryId: 'cr-out' },
     ]);
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     expect(container.querySelector('[data-audience-popover]')).toBeNull();
@@ -261,7 +263,7 @@ describe('Share to on the draft card: the diaries on one line (H80, H75)', () =>
   });
 
   it('with no diary to share to, draws no row at all: no choice, no private marker (H78d)', () => {
-    const { container } = render(<Row pools={[]} />);
+    const { container } = render(<Row groups={[]} />);
     expect(container.querySelector('[data-share-to]')).toBeNull();
     expect(container.querySelector('[data-share-private]')).toBeNull();
     expect(container.textContent).not.toContain('Only you can see this');
@@ -270,22 +272,25 @@ describe('Share to on the draft card: the diaries on one line (H80, H75)', () =>
 
 describe('layoutLine: the one line', () => {
   // 6px between chips; "+N" 30px.
-  it('shows them all, with their lanes, when they fit', () => {
-    expect(layoutLine([120, 80], [80, 80], 1, 206, 30)).toEqual({ shown: 2, lanes: true });
+  it('shows them all, with their categories, when they fit', () => {
+    expect(layoutLine([120, 80], [80, 80], 1, 206, 30)).toEqual({ shown: 2, categories: true });
   });
   it('keeps the last slot for +N when they do not', () => {
     expect(layoutLine([80, 80, 80], [80, 80, 80], 0, 210, 30)).toEqual({
       shown: 2,
-      lanes: true,
+      categories: true,
     });
-    expect(layoutLine([80, 80, 80], [80, 80, 80], 0, 20, 30)).toEqual({ shown: 0, lanes: true });
+    expect(layoutLine([80, 80, 80], [80, 80, 80], 0, 20, 30)).toEqual({
+      shown: 0,
+      categories: true,
+    });
   });
-  it('drops the lanes’ names before it hides a diary that is on', () => {
+  it('drops the categories’ names before it hides a diary that is on', () => {
     expect(layoutLine([120, 120, 80], [80, 80, 80], 2, 210, 30)).toEqual({
       shown: 2,
-      lanes: false,
+      categories: false,
     });
-    // Without their lanes' names both fit, no +N: what is on is never hidden to make room.
-    expect(layoutLine([200, 80], [80, 80], 1, 170, 30)).toEqual({ shown: 2, lanes: false });
+    // Without their categories' names both fit, no +N: what is on is never hidden to make room.
+    expect(layoutLine([200, 80], [80, 80], 1, 170, 30)).toEqual({ shown: 2, categories: false });
   });
 });

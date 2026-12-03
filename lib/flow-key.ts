@@ -1,5 +1,5 @@
-import type { Ripple } from '@/lib/queries/ripples';
-import { wallClockToInstant } from '@/lib/ripple-kind';
+import type { Note } from '@/lib/queries/notes';
+import { wallClockToInstant } from '@/lib/note-kind';
 import { todayIn, type IsoDate } from '@/lib/time';
 
 /**
@@ -12,9 +12,9 @@ import { todayIn, type IsoDate } from '@/lib/time';
  * declaration is a default, never an override. Computed where it is read,
  * never stored: the sort_key plan was cancelled unbuilt.
  */
-export type FlowKeyed = Pick<Ripple, 'occurred_on' | 'occurred_time' | 'created_at'> & {
+export type FlowKeyed = Pick<Note, 'occurred_on' | 'occurred_time' | 'created_at'> & {
   /** The post this block composes, where the query joined it. */
-  splash?: { declared_start: string | null } | null;
+  page?: { declared_start: string | null } | null;
   /**
    * The author's local date when it was written (0013), fixed at insert.
    * Optional only for a block made in the browser a moment ago.
@@ -31,8 +31,8 @@ const RESTING_MS = 2 * 24 * 60 * 60 * 1000 - 1;
 export const END_OF_DAY = '23:59:59.999';
 
 /** The date a block rests on without an annotation: its post's declared date. */
-function restingDate(ripple: FlowKeyed): IsoDate | null {
-  return ripple.occurred_on ?? ripple.splash?.declared_start ?? null;
+function restingDate(note: FlowKeyed): IsoDate | null {
+  return note.occurred_on ?? note.page?.declared_start ?? null;
 }
 
 /**
@@ -44,14 +44,14 @@ function restingDate(ripple: FlowKeyed): IsoDate | null {
  * move it past a real instant. Only meaningful between blocks of one day:
  * compare across days with `compareFlow`, which reads the day first.
  */
-export function flowInstant(ripple: FlowKeyed, timeZone: string): number {
-  const date = restingDate(ripple);
-  if (date === null) return Date.parse(ripple.created_at);
-  if (ripple.occurred_on === null || ripple.occurred_time === null) {
+export function flowInstant(note: FlowKeyed, timeZone: string): number {
+  const date = restingDate(note);
+  if (date === null) return Date.parse(note.created_at);
+  if (note.occurred_on === null || note.occurred_time === null) {
     return restingInstant(date);
   }
-  if (ripple.started_at) return Date.parse(ripple.started_at);
-  return wallClockToInstant(date, ripple.occurred_time, timeZone).getTime();
+  if (note.started_at) return Date.parse(note.started_at);
+  return wallClockToInstant(date, note.occurred_time, timeZone).getTime();
 }
 
 /** Where a resting (date-only) block sits within its date: above every real instant of it. */
@@ -75,8 +75,8 @@ export function compareNewestFirst(a: FlowKeyed, b: FlowKeyed, timeZone: string)
   return compareFlow(b, a, timeZone);
 }
 
-export function sortNewestFirst<T extends FlowKeyed>(ripples: T[], timeZone: string): T[] {
-  return [...ripples].sort((a, b) => compareNewestFirst(a, b, timeZone));
+export function sortNewestFirst<T extends FlowKeyed>(notes: T[], timeZone: string): T[] {
+  return [...notes].sort((a, b) => compareNewestFirst(a, b, timeZone));
 }
 
 /**
@@ -85,16 +85,16 @@ export function sortNewestFirst<T extends FlowKeyed>(ripples: T[], timeZone: str
  * was written — stored, so no reader's zone moves it. `timeZone` cuts the
  * day only for a block made in the browser a moment ago, which is mine.
  */
-export function dayOf(ripple: FlowKeyed, timeZone: string): IsoDate {
-  return restingDate(ripple) ?? ripple.written_on ?? todayIn(timeZone, new Date(ripple.created_at));
+export function dayOf(note: FlowKeyed, timeZone: string): IsoDate {
+  return restingDate(note) ?? note.written_on ?? todayIn(timeZone, new Date(note.created_at));
 }
 
 /** `2026-08`: the month of the block's day. */
-export function monthOf(ripple: FlowKeyed, timeZone: string): string {
-  return dayOf(ripple, timeZone).slice(0, 7);
+export function monthOf(note: FlowKeyed, timeZone: string): string {
+  return dayOf(note, timeZone).slice(0, 7);
 }
 
 /** True when the block is placed on a day that has not happened yet. */
-export function isFutureDated(ripple: FlowKeyed, timeZone: string, today: IsoDate): boolean {
-  return ripple.occurred_on !== null && ripple.occurred_on > today;
+export function isFutureDated(note: FlowKeyed, timeZone: string, today: IsoDate): boolean {
+  return note.occurred_on !== null && note.occurred_on > today;
 }

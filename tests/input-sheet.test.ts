@@ -6,7 +6,7 @@ import {
   draftFrom,
   spanIsEmpty,
   emptyDraft,
-  laneRule,
+  categoryRule,
   resolveCategory,
   residualCategory,
   type Annotation,
@@ -28,55 +28,55 @@ function category(over: Partial<MyCategory> = {}): MyCategory {
   };
 }
 
-const LANES = [
+const CATEGORIES = [
   category(),
   category({ id: 'c-mood', name: 'Mood', position: 1 }),
   category({ id: 'c-day', name: 'Day', position: 5 }),
 ];
 
 describe('the draft on first paint', () => {
-  it('is a plain posted fragment: no lane, no annotation, no board', () => {
+  it('is a plain posted fragment: no category, no annotation, no board', () => {
     const d = emptyDraft({});
 
     expect(d.categoryId).toBeNull();
     expect(d.annotation).toBeNull();
-    expect(d.splashId).toBeNull();
+    expect(d.pageId).toBeNull();
     expect(d.note).toBe('');
   });
 
   it('takes a prefill from whichever entry point opened it', () => {
     expect(emptyDraft({ categoryId: 'c-mood' }).categoryId).toBe('c-mood');
-    expect(emptyDraft({ splashId: 's1' }).splashId).toBe('s1');
+    expect(emptyDraft({ pageId: 's1' }).pageId).toBe('s1');
   });
 });
 
-describe('no lane means the residual lane (H20i)', () => {
+describe('no category means the residual category (H20i)', () => {
   it('falls into Day', () => {
-    expect(residualCategory(LANES)?.id).toBe('c-day');
-    expect(resolveCategory(null, { kind: 'free' }, LANES)).toBe('c-day');
+    expect(residualCategory(CATEGORIES)?.id).toBe('c-day');
+    expect(resolveCategory(null, { kind: 'free' }, CATEGORIES)).toBe('c-day');
   });
 
-  it('keeps a chosen lane when the board says nothing', () => {
-    expect(resolveCategory('c-mood', { kind: 'free' }, LANES)).toBe('c-mood');
+  it('keeps a chosen category when the board says nothing', () => {
+    expect(resolveCategory('c-mood', { kind: 'free' }, CATEGORIES)).toBe('c-mood');
   });
 });
 
-describe('a declared lane is a default, never an override (H21f)', () => {
-  it('takes the declared lane when nothing is chosen', () => {
-    const rule = laneRule({ declaredLaneId: 'c-place' });
+describe('a declared category is a default, never an override (H21f)', () => {
+  it('takes the declared category when nothing is chosen', () => {
+    const rule = categoryRule({ declaredCategoryId: 'c-place' });
     expect(rule).toEqual({ kind: 'default', categoryId: 'c-place' });
-    expect(resolveCategory(null, rule, LANES)).toBe('c-place');
+    expect(resolveCategory(null, rule, CATEGORIES)).toBe('c-place');
   });
 
-  it('keeps a chosen lane over the declared one: accumulation, not rejection', () => {
-    const rule = laneRule({ declaredLaneId: 'c-place' });
-    expect(resolveCategory('c-mood', rule, LANES)).toBe('c-mood');
+  it('keeps a chosen category over the declared one: accumulation, not rejection', () => {
+    const rule = categoryRule({ declaredCategoryId: 'c-place' });
+    expect(resolveCategory('c-mood', rule, CATEGORIES)).toBe('c-mood');
   });
 
-  it('no declared lane leaves the choice free, the residual lane behind it', () => {
-    expect(laneRule({ declaredLaneId: null })).toEqual({ kind: 'free' });
-    expect(laneRule(null)).toEqual({ kind: 'free' });
-    expect(resolveCategory(null, { kind: 'free' }, LANES)).toBe('c-day');
+  it('no declared category leaves the choice free, the residual category behind it', () => {
+    expect(categoryRule({ declaredCategoryId: null })).toEqual({ kind: 'free' });
+    expect(categoryRule(null)).toEqual({ kind: 'free' });
+    expect(resolveCategory(null, { kind: 'free' }, CATEGORIES)).toBe('c-day');
   });
 });
 
@@ -180,7 +180,7 @@ describe('the draft that edits a record', () => {
       endDate: '2026-09-24',
       endTime: '21:00',
     });
-    expect(d.splashId).toBe('s1');
+    expect(d.pageId).toBe('s1');
   });
 
   it('reads a span by dates alone back as dates with no clock', () => {

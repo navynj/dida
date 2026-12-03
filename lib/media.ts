@@ -11,7 +11,7 @@ import {
   isStoragePath,
   isVideoPath,
   mediaMetaOf,
-  rippleMedia,
+  noteMedia,
   variantPath,
   videoIdOf,
   type MediaMeta,
@@ -60,45 +60,42 @@ function reportSigningFailure(error: unknown): void {
 }
 
 /**
- * Signs the media on a Ripple, after checking that the viewer may see the
- * Ripple at all.
+ * Signs the media on a Note, after checking that the viewer may see the
+ * Note at all.
  *
  * The check is the point. A path-prefix read policy — `<owner>/…` — can only
- * answer "is this mine", which S0 rejected: a pool member must be able to see
- * media on a Ripple they are allowed to see, and must still be refused a
- * locked one (Link retired in 0023; pools are the one way to share). So the
+ * answer "is this mine", which S0 rejected: a group member must be able to see
+ * media on a Note they are allowed to see, and must still be refused a
+ * locked one (Link retired in 0023; groups are the one way to share). So the
  * visibility check runs through the viewer's own session (RLS answers it),
  * and only then does the service role sign. The same code path serves the
- * owner and a pool member without changing.
+ * owner and a group member without changing.
  *
  * Keyed by the path the record names, so a caller lines each URL up with
  * its path (and the browser's cache can keep it by path). Fallible per item
- * and never throwing: what could not be signed is `null`, and a Ripple the
+ * and never throwing: what could not be signed is `null`, and a Note the
  * viewer may not see comes back empty.
  */
-export async function signRippleMedia(
-  rippleId: string,
-  variant: MediaVariant,
-): Promise<SignedMedia> {
+export async function signNoteMedia(noteId: string, variant: MediaVariant): Promise<SignedMedia> {
   try {
     const supabase = await createClient();
 
-    // RLS decides. A Ripple the viewer may not see simply is not returned.
-    const { data: ripple } = await supabase
+    // RLS decides. A Note the viewer may not see simply is not returned.
+    const { data: note } = await supabase
       .from('notes')
       .select('media, media_meta')
-      .eq('id', rippleId)
+      .eq('id', noteId)
       .maybeSingle();
 
-    if (!ripple || ripple.media.length === 0) return {};
+    if (!note || note.media.length === 0) return {};
 
     // An app asset (H58) needs no signing.
-    const stored = ripple.media.filter(isStoragePath);
+    const stored = note.media.filter(isStoragePath);
     const signed =
       stored.length > 0
-        ? await signVariants(stored, mediaMetaOf(ripple.media_meta), variant)
+        ? await signVariants(stored, mediaMetaOf(note.media_meta), variant)
         : new Map<string, string>();
-    return { ...unsignedMedia(ripple.media), ...Object.fromEntries(signed) };
+    return { ...unsignedMedia(note.media), ...Object.fromEntries(signed) };
   } catch (error) {
     reportSigningFailure(error);
     return {};
@@ -106,7 +103,7 @@ export async function signRippleMedia(
 }
 
 /**
- * Removes objects for a Ripple and everything inside it, each photo's
+ * Removes objects for a Note and everything inside it, each photo's
  * display copy with it.
  *
  * Deletes are hard and include storage (CLAUDE.md): a row that is gone while
@@ -114,7 +111,7 @@ export async function signRippleMedia(
  * privacy problem attached. This one is allowed to throw: a delete that
  * cannot reach storage should fail loudly, with the variable named.
  */
-export async function removeRippleMedia(paths: string[]): Promise<void> {
+export async function removeNoteMedia(paths: string[]): Promise<void> {
   // An app asset (H58) is every account's one copy: never the record's to remove.
   const stored = paths.filter(isStoragePath);
   if (stored.length === 0) return;
@@ -132,8 +129,8 @@ export async function removeRippleMedia(paths: string[]): Promise<void> {
  *
  * Owner-only by construction: only paths under the caller's own folder are
  * signed, so this cannot be used to reach a record the visibility check on
- * `signRippleMedia` would refuse. P2's friend-visible rows go through that
- * one, per Ripple, where the check lives.
+ * `signNoteMedia` would refuse. P2's friend-visible rows go through that
+ * one, per Note, where the check lives.
  *
  * Every requested path comes back: signed, or `null` when it could not be —
  * a path that is not mine, an entry storage refused, a batch that failed, a
@@ -170,16 +167,16 @@ const BOARD_VARIANTS: readonly MediaVariant[] = ['thumb', 'display'];
 
 /**
  * Signs the Board view's thumbnails in one round trip, keyed by path: each
- * path with the Ripple it hangs on, on Home and in a pool. Every list that
+ * path with the Note it hangs on, on Home and in a group. Every list that
  * shows photos asks through here, batched (lib/media-url-cache.ts).
  *
- * The same check as `signRippleMedia`, batched: the viewer's own session asks
- * for the Ripples, so RLS answers which may be seen, and a path is signed only
- * when a Ripple that came back carries it. Anything refused, missing or
+ * The same check as `signNoteMedia`, batched: the viewer's own session asks
+ * for the Notes, so RLS answers which may be seen, and a path is signed only
+ * when a Note that came back carries it. Anything refused, missing or
  * unsigned comes back `null`.
  */
 export async function signBoardPhotos(
-  photos: { rippleId: string; path: string }[],
+  photos: { noteId: string; path: string }[],
   variant: MediaVariant = 'thumb',
 ): Promise<SignedMedia> {
   const unsigned = unsignedMedia(photos.map((p) => p.path));
@@ -192,7 +189,7 @@ export async function signBoardPhotos(
     const { data: rows } = await supabase
       .from('notes')
       .select('id, media, media_meta')
-      .in('id', [...new Set(photos.map((p) => p.rippleId))]);
+      .in('id', [...new Set(photos.map((p) => p.noteId))]);
     const mediaOf = new Map((rows ?? []).map((row) => [row.id, row.media]));
     // Which copy exists is read from the rows, never from the browser's ask.
     const meta: MediaMeta = Object.assign(
@@ -202,7 +199,7 @@ export async function signBoardPhotos(
     const visible = [
       ...new Set(
         photos.flatMap((p) =>
-          isStoragePath(p.path) && mediaOf.get(p.rippleId)?.includes(p.path) ? [p.path] : [],
+          isStoragePath(p.path) && mediaOf.get(p.noteId)?.includes(p.path) ? [p.path] : [],
         ),
       ),
     ];
@@ -224,17 +221,17 @@ const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 /**
  * The media a shared image draws (H63): mine alone. The same check as
  * `signBoardPhotos`, through the viewer's own session, and one more — the
- * ripple an item hangs on must be written by the viewer. Someone else's
+ * note an item hangs on must be written by the viewer. Someone else's
  * photo or video is never signed or fetched for an export, whatever the
  * browser asks: the image keeps others' records as shapes, and this is
  * where that cannot be got round. Photos are signed here, not taken from
  * the board's own URLs, so the check above is the one that decides; a video (`yt:<id>`) must be one the
- * ripple's own words link to, its id YouTube's eleven characters, and its
+ * note's own words link to, its id YouTube's eleven characters, and its
  * thumbnail is fetched here from a URL built here — never one the browser
  * names — and returned as a data URL; `null` draws the plain tile.
  */
 export async function signExportMedia(
-  items: { rippleId: string; path: string }[],
+  items: { noteId: string; path: string }[],
 ): Promise<SignedMedia> {
   const unsigned = unsignedMedia(items.map((p) => p.path));
   if (items.length === 0) return unsigned;
@@ -246,14 +243,14 @@ export async function signExportMedia(
     const { data: rows } = await supabase
       .from('notes')
       .select('id, media, media_meta, body, video_previews, author_id')
-      .in('id', [...new Set(items.map((p) => p.rippleId))])
+      .in('id', [...new Set(items.map((p) => p.noteId))])
       .eq('author_id', user.id);
-    // Each ripple's own items, read from its row: photos it stores, videos its words link to.
+    // Each note's own items, read from its row: photos it stores, videos its words link to.
     const itemsOf = new Map(
-      (rows ?? []).map((row) => [row.id, new Set(rippleMedia(row).map((m) => m.path))]),
+      (rows ?? []).map((row) => [row.id, new Set(noteMedia(row).map((m) => m.path))]),
     );
-    const carried = (p: { rippleId: string; path: string }): boolean =>
-      itemsOf.get(p.rippleId)?.has(p.path) === true;
+    const carried = (p: { noteId: string; path: string }): boolean =>
+      itemsOf.get(p.noteId)?.has(p.path) === true;
     const meta: MediaMeta = Object.assign(
       {},
       ...(rows ?? []).map((r) => mediaMetaOf(r.media_meta)),

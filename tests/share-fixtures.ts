@@ -1,12 +1,12 @@
-import { placeCard, type Card, type CardRipple } from '@/features/home/grid';
-import { summarizeSplash, type Splash } from '@/features/splash/summary';
+import { placeCard, type Card, type CardNote } from '@/features/home/grid';
+import { summarizePage, type Page } from '@/features/page/summary';
 
 import { written } from './written-on';
 
 /**
  * Records for a shared image's privacy tests (H63): mine, and others' with
  * every field that could carry them — title, icon, words, photos, names,
- * initials, faces, the pool's name and photo — each holding a sentinel that
+ * initials, faces, the group's name and photo — each holding a sentinel that
  * must never reach the image.
  */
 export const ME = 'u-me';
@@ -23,8 +23,8 @@ export const SENTINELS = [
   'SENTINEL-JOINT',
   'SENTINEL-RANGE',
   'SENTINEL-UNFLAGGED',
-  'SENTINEL-POOL',
-  'SENTINEL-POOLPHOTO',
+  'SENTINEL-GROUP',
+  'SENTINEL-GROUPPHOTO',
   'SENTINEL-GHOST',
   'SENTINEL-DESC',
   'Mina Kim',
@@ -40,12 +40,12 @@ export const MY_PHOTOS = {
   [`${ME}/side.webp`]: 'data:image/png;base64,TUlORS1zaWRl',
 };
 
-function splash(
+function page(
   id: string,
   title: string,
   day: string,
-  over: Partial<Splash> = {},
-): Parameters<typeof summarizeSplash>[0] {
+  over: Partial<Page> = {},
+): Parameters<typeof summarizePage>[0] {
   return written({
     id,
     owner_id: ME,
@@ -75,12 +75,12 @@ function card(
   id: string,
   title: string,
   day: string,
-  ripples: (CardRipple & { media?: string[] })[],
-  over: Partial<Splash> = {},
+  notes: (CardNote & { media?: string[] })[],
+  over: Partial<Page> = {},
 ): Card {
-  const summary = summarizeSplash(
-    splash(id, title, day, over),
-    ripples.map((r) => ({
+  const summary = summarizePage(
+    page(id, title, day, over),
+    notes.map((r) => ({
       id: r.id,
       body: r.note,
       occurred_on: day,
@@ -90,13 +90,13 @@ function card(
     TZ,
     NOW,
   );
-  const placed = placeCard(summary, ripples.map((r) => r.note).join('\n\n'), TZ, ripples);
+  const placed = placeCard(summary, notes.map((r) => r.note).join('\n\n'), TZ, notes);
   // A `yt:` item is a video its words link to (part 5), drawn as its thumbnail.
-  const photos = ripples.flatMap((r) =>
+  const photos = notes.flatMap((r) =>
     (r.media ?? []).map((path) =>
       path.startsWith('yt:')
-        ? { rippleId: r.id, path, video: { id: path.slice(3), start: null, short: false } }
-        : { rippleId: r.id, path },
+        ? { noteId: r.id, path, video: { id: path.slice(3), start: null, short: false } }
+        : { noteId: r.id, path },
     ),
   );
   return photos.length > 0 ? { ...placed, photos } : placed;
@@ -105,7 +105,7 @@ function card(
 const at = (day: string): string => `${day}T19:00:00.000Z`;
 
 /**
- * The week of Oct 25–31, 2026, as a pool's Calendar draws it: my record,
+ * The week of Oct 25–31, 2026, as a group's Calendar draws it: my record,
  * my record with Mina's side on it, Mina's record, Mina's joint record I
  * wrote on, Mina's ranged record, and a record no builder flagged.
  */
@@ -156,10 +156,10 @@ export function shareCards(): Card[] {
       { authorId: ME, initials: 'ME' },
       { authorId: MINA, initials: 'MK' },
     ],
-    pools: ['SENTINEL-POOL'],
-    poolPhoto: 'https://img/SENTINEL-POOLPHOTO.png',
-    sides: [{ label: 'SENTINEL-POOL', count: 1 }],
-    origins: ['SENTINEL-POOL · 🦄 Trips'],
+    groups: ['SENTINEL-GROUP'],
+    groupPhoto: 'https://img/SENTINEL-GROUPPHOTO.png',
+    sides: [{ label: 'SENTINEL-GROUP', count: 1 }],
+    origins: ['SENTINEL-GROUP · 🦄 Trips'],
   };
   const theirs = {
     ...card(
@@ -184,8 +184,8 @@ export function shareCards(): Card[] {
     authorId: MINA,
     author: 'MK',
     authorName: 'Mina Kim',
-    lane: { icon: '🦄', name: 'SENTINEL-POOL lane' },
-    href: '/pool/SENTINEL-POOL',
+    category: { icon: '🦄', name: 'SENTINEL-GROUP category' },
+    href: '/group/SENTINEL-GROUP',
   };
   const joint = {
     ...card(
@@ -217,7 +217,7 @@ export function shareCards(): Card[] {
     together: true,
     waitsForMe: true,
     writers: [{ authorId: MINA, initials: 'MK' }],
-    branches: [{ id: 'joint-mina', column: 'lane', initials: 'MK', authorId: MINA }],
+    branches: [{ id: 'joint-mina', column: 'category', initials: 'MK', authorId: MINA }],
   };
   const ranged = {
     ...card(

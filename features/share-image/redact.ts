@@ -1,23 +1,23 @@
-import type { Card, CardRipple } from '@/features/home/grid';
+import type { Card, CardNote } from '@/features/home/grid';
 import type { BoardLayoutJson } from '@/features/month-board/board-layout';
-import type { SplashSummary } from '@/features/splash/summary';
+import type { PageSummary } from '@/features/page/summary';
 
 /**
  * What a shared image may say (H63). My own records are drawn as they are;
  * anyone else's is a shape in its label's colour, with no words, photos,
  * faces or names. The rule for a record with others on it: the title follows
  * who made the record, each photo who posted it — so someone's record I
- * wrote on is my photos there with no label, or nothing when I posted none. The pool's name and its
+ * wrote on is my photos there with no label, or nothing when I posted none. The group's name and its
  * members' faces show only with the switch on.
  */
 export type ExportOptions = {
-  /** "Show pool name and faces": off by default. */
+  /** "Show group name and faces": off by default. */
   faces: boolean;
 };
 
 export type Redacted = {
   cards: Card[];
-  /** The records drawn as shapes, by splash id. */
+  /** The records drawn as shapes, by page id. */
   shapes: ReadonlySet<string>;
 };
 
@@ -36,24 +36,24 @@ export function redactForExport(cards: Card[], { faces }: ExportOptions): Redact
   const shapes = new Set<string>();
   const out = cards.flatMap((card) => {
     if (card.madeByMe === true) return [mineCard(card, faces)];
-    if (card.ripples.some((r) => r.byMe === true)) {
+    if (card.notes.some((r) => r.byMe === true)) {
       const side = mySideCard(card);
       return side ? [side] : [];
     }
-    shapes.add(card.splash.id);
+    shapes.add(card.page.id);
     return [shapeCard(card)];
   });
   return { cards: out, shapes };
 }
 
-/** Where a card sits and how its label is filled, around the splash given: nothing it says. */
-function placement(card: Card, splash: SplashSummary): Card {
+/** Where a card sits and how its label is filled, around the page given: nothing it says. */
+function placement(card: Card, page: PageSummary): Card {
   return {
-    splash,
+    page,
     day: card.day,
     instant: card.instant,
     body: '',
-    ripples: [],
+    notes: [],
     ...(card.column !== undefined ? { column: card.column } : {}),
     ...(card.joint ? { joint: true } : {}),
     ...(card.together ? { together: true } : {}),
@@ -65,35 +65,35 @@ function placement(card: Card, splash: SplashSummary): Card {
 }
 
 function mineCard(card: Card, faces: boolean): Card {
-  const ripples: CardRipple[] = card.ripples
+  const notes: CardNote[] = card.notes
     .filter((r) => r.byMe === true)
     .map((r) => ({ id: r.id, note: r.note, createdAt: r.createdAt, byMe: true }));
-  const own = new Set(ripples.map((r) => r.id));
+  const own = new Set(notes.map((r) => r.id));
   // My photos and videos only: the server checks again, and fetches a video's thumbnail itself.
-  const photos = (card.photos ?? []).filter((p) => own.has(p.rippleId));
+  const photos = (card.photos ?? []).filter((p) => own.has(p.noteId));
   // An untitled record reads its first words: mine only when the first words are.
-  const firstWords = card.ripples.find((r) => r.note.trim() !== '');
-  const splash: SplashSummary = {
-    ...card.splash,
-    ghostTitle: firstWords?.byMe === true ? card.splash.ghostTitle : null,
+  const firstWords = card.notes.find((r) => r.note.trim() !== '');
+  const page: PageSummary = {
+    ...card.page,
+    ghostTitle: firstWords?.byMe === true ? card.page.ghostTitle : null,
     description: null,
   };
   return {
-    ...placement(card, splash),
-    body: ripples.flatMap((r) => (r.note ? [r.note] : [])).join('\n\n'),
-    ripples,
+    ...placement(card, page),
+    body: notes.flatMap((r) => (r.note ? [r.note] : [])).join('\n\n'),
+    notes,
     madeByMe: true,
-    ...(card.lane !== undefined ? { lane: card.lane } : {}),
+    ...(card.category !== undefined ? { category: card.category } : {}),
     ...(photos.length > 0 ? { photos } : {}),
-    // My own face after my title in a pool: mine to show.
+    // My own face after my title in a group: mine to show.
     ...(card.authorFace && card.authorId ? { authorFace: true, authorId: card.authorId } : {}),
     ...(faces
       ? {
           ...(card.writers ? { writers: card.writers } : {}),
           ...(card.branches ? { branches: card.branches } : {}),
-          ...(card.pools ? { pools: card.pools } : {}),
-          ...(card.poolPhoto !== undefined ? { poolPhoto: card.poolPhoto } : {}),
-          ...(card.sharedPools ? { sharedPools: card.sharedPools } : {}),
+          ...(card.groups ? { groups: card.groups } : {}),
+          ...(card.groupPhoto !== undefined ? { groupPhoto: card.groupPhoto } : {}),
+          ...(card.sharedGroups ? { sharedGroups: card.sharedGroups } : {}),
         }
       : {}),
   };
@@ -105,8 +105,8 @@ function mineCard(card: Card, faces: boolean): Card {
  * day, a ranged one too, since a band has no photos to carry.
  */
 function mySideCard(card: Card): Card | null {
-  const own = new Set(card.ripples.filter((r) => r.byMe === true).map((r) => r.id));
-  const photos = (card.photos ?? []).filter((p) => own.has(p.rippleId));
+  const own = new Set(card.notes.filter((r) => r.byMe === true).map((r) => r.id));
+  const photos = (card.photos ?? []).filter((p) => own.has(p.noteId));
   if (photos.length === 0) return null;
   const day = { start: card.day, end: card.day };
   const shape = shapeCard(card);
@@ -125,30 +125,30 @@ function mySideCard(card: Card): Card | null {
   if (ownVideos) layout.videos = ownVideos;
   return {
     ...shape,
-    splash: { ...shape.splash, declaredRange: day, range: day },
+    page: { ...shape.page, declaredRange: day, range: day },
     photos,
     layout,
   };
 }
 
 function shapeCard(card: Card): Card {
-  const s = card.splash;
-  // Only what places it: its days and when it was made. No title, icon or lane.
-  const splash: SplashSummary = {
+  const s = card.page;
+  // Only what places it: its days and when it was made. No title, icon or category.
+  const page: PageSummary = {
     id: s.id,
     title: SHAPE_WORDS,
     ghostTitle: null,
     description: null,
-    declaredLaneId: null,
+    declaredCategoryId: null,
     icon: null,
-    laneIds: [],
+    categoryIds: [],
     declaredRange: s.declaredRange,
     range: s.range,
     count: 0,
     blocks: s.blocks,
     latestCreatedAt: s.latestCreatedAt,
     writtenOn: s.writtenOn,
-    ownPoolId: null,
+    ownGroupId: null,
     open: false,
     createdAt: s.createdAt,
     pinnedAt: null,
@@ -162,8 +162,8 @@ function shapeCard(card: Card): Card {
       ) as BoardLayoutJson)
     : undefined;
   return {
-    ...placement(card, splash),
-    lane: null,
+    ...placement(card, page),
+    category: null,
     ...(layout ? { layout } : {}),
   };
 }

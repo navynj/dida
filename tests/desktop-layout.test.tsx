@@ -13,16 +13,16 @@ vi.mock('next/navigation', () => ({
     prefetch: () => {},
   }),
 }));
-vi.mock('@/features/splash/actions', () => ({}));
-vi.mock('@/features/pool/actions', () => ({}));
-vi.mock('@/features/lanes/actions', () => ({}));
-vi.mock('@/features/ripple-sheet/actions', () => ({}));
+vi.mock('@/features/page/actions', () => ({}));
+vi.mock('@/features/group/actions', () => ({}));
+vi.mock('@/features/categories/actions', () => ({}));
+vi.mock('@/features/note-sheet/actions', () => ({}));
 
 import { HomeGround } from '@/features/home/home-ground';
 import { InputSheetProvider } from '@/features/input-sheet/sheet-provider';
-import { LanePage } from '@/features/lanes/lane-page';
-import { PoolGround } from '@/features/pool/pool-ground';
-import type { PoolView } from '@/lib/queries/pools';
+import { CategoryPage } from '@/features/categories/category-page';
+import { GroupGround } from '@/features/group/group-ground';
+import type { GroupView } from '@/lib/queries/groups';
 
 /**
  * Every view keeps the desktop layout (review): the grid or list left, the
@@ -32,7 +32,7 @@ import type { PoolView } from '@/lib/queries/pools';
  * breakpoint classes that turn it into columns at 1280px — and the
  * headless-Chrome screenshots at 1280px check where things actually land.
  */
-const LANE = {
+const CATEGORY = {
   id: 'c-place',
   user_id: 'u',
   name: 'Place',
@@ -41,8 +41,8 @@ const LANE = {
   position: 0,
   created_at: '2026-01-01T00:00:00Z',
 };
-const VIEW: PoolView = {
-  pool: { id: 'p', name: 'Our Pool', ownerId: 'u' },
+const VIEW: GroupView = {
+  group: { id: 'p', name: 'Our Group', ownerId: 'u' },
   members: [
     {
       userId: 'u',
@@ -53,10 +53,12 @@ const VIEW: PoolView = {
       timeZone: 'UTC',
     },
   ],
-  lanes: [{ id: 'l', group_id: 'p', name: 'Food', icon: '🍽️', description: null, position: 0 }],
+  categories: [
+    { id: 'l', group_id: 'p', name: 'Food', icon: '🍽️', description: null, position: 0 },
+  ],
   placements: [],
-  splashes: [],
-  ripples: [],
+  pages: [],
+  notes: [],
   invites: [],
 };
 
@@ -102,7 +104,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('desktop layout at 1280px', () => {
-  for (const view of ['lane', 'date'] as const) {
+  for (const view of ['category', 'date'] as const) {
     it(`Home, ${view} view`, () => {
       const { container } = render(
         <InputSheetProvider>
@@ -110,7 +112,7 @@ describe('desktop layout at 1280px', () => {
             initialView={view}
             cards={[]}
             pinned={[]}
-            categories={[LANE]}
+            categories={[CATEGORY]}
             today="2026-10-23"
             timeZone="UTC"
             initials="YO"
@@ -122,21 +124,27 @@ describe('desktop layout at 1280px', () => {
     });
   }
 
-  for (const view of ['lane', 'members', 'date'] as const) {
-    it(`Pool, ${view} view`, () => {
+  for (const view of ['category', 'members', 'date'] as const) {
+    it(`Group, ${view} view`, () => {
       const { container } = render(
         <InputSheetProvider>
-          <PoolGround view={VIEW} me="u" today="2026-10-23" timeZone="UTC" initialView={view} />
+          <GroupGround view={VIEW} me="u" today="2026-10-23" timeZone="UTC" initialView={view} />
         </InputSheetProvider>,
       );
       expectDesktopRow(container);
     });
   }
 
-  it('the lane page', () => {
+  it('the category page', () => {
     const { container } = render(
       <InputSheetProvider>
-        <LanePage lane={LANE} cards={[]} categories={[LANE]} initials="YO" topParam={null} />
+        <CategoryPage
+          category={CATEGORY}
+          cards={[]}
+          categories={[CATEGORY]}
+          initials="YO"
+          topParam={null}
+        />
       </InputSheetProvider>,
     );
     expectDesktopRow(container);

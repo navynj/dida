@@ -44,12 +44,12 @@ test.beforeAll(async () => {
   if (made.error) throw made.error;
   user = made.data.user.id;
   await admin.from('profiles').insert({ id: user, display_name: 'Writer', timezone: ZONE });
-  const lane = await admin
+  const category = await admin
     .from('my_categories')
     .insert({ user_id: user, name: 'Walks', icon: '🚶' })
     .select('id')
     .single();
-  if (lane.error) throw lane.error;
+  if (category.error) throw category.error;
   for (const [name, back] of [
     ['one', 1],
     ['two', 2],
@@ -64,7 +64,7 @@ test.beforeAll(async () => {
         created_by: user,
         title: name,
         declared_start: daysAgo(back),
-        declared_category_id: lane.data.id,
+        declared_category_id: category.data.id,
       })
       .select('id')
       .single();

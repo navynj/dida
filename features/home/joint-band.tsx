@@ -13,13 +13,13 @@ const MAX_FACES = 4;
 const RING_PX = 96;
 
 /**
- * A joint splash on the grid (H23; `_docs/mockups/pool-swimmers.png`): a
+ * A joint page on the grid (H23; `_docs/mockups/pool-swimmers.png`): a
  * horizontal band across every column at its day — its icon, its title, a
  * translucent fill at the card's radius — and at its right end how many
- * ripples it holds and who wrote them, four faces then "+n" (review: no
- * branches; a ripple is never drawn on the grid, only counted).
+ * notes it holds and who wrote them, four faces then "+n" (review: no
+ * branches; a note is never drawn on the grid, only counted).
  *
- * The band is the joint splash's mark (`data-mark`): the ring plays on it,
+ * The band is the joint page's mark (`data-mark`): the ring plays on it,
  * and a tap brings its card to the top.
  */
 export function JointBand({
@@ -40,25 +40,25 @@ export function JointBand({
   ring: number | null;
   onPick: (id: string) => void;
 }) {
-  const title = card.splash.title.trim() || card.splash.ghostTitle || 'Untitled';
+  const title = card.page.title.trim() || card.page.ghostTitle || 'Untitled';
   const branches = card.branches ?? [];
   // Each writer once, in the order they first wrote.
   return (
     <>
       <Rail day={day} label={label} />
       <div
-        data-joint-row={card.splash.id}
+        data-joint-row={card.page.id}
         className="relative flex items-center py-1.5 pr-3"
         style={{ gridColumn: '2 / -1' }}
       >
         <button
           type="button"
-          data-mark={card.splash.id}
-          data-joint-band={card.splash.id}
+          data-mark={card.page.id}
+          data-joint-band={card.page.id}
           data-dived={dived ? '' : undefined}
           data-ring={ring !== null ? '' : undefined}
           aria-label={title}
-          onClick={() => onPick(card.splash.id)}
+          onClick={() => onPick(card.page.id)}
           // On top of the stack (review): white, its words in blue, as the
           // top card reads; otherwise the solid joint surface, sitting back.
           className={`flex w-full min-w-0 items-center gap-2.5 rounded-[28px] pr-4 pl-1.5 text-left ${
@@ -119,7 +119,7 @@ function Rail({ day, label }: { day: IsoDate; label: { monthChanges: boolean } |
   );
 }
 
-/** "3 ripples": how many a joint splash holds, on its band and its Date-view row. */
+/** "3 notes": how many a joint page holds, on its band and its Date-view row. */
 export function JointCount({
   count,
   on = 'water',
@@ -141,7 +141,7 @@ export function JointCount({
 }
 
 /**
- * Who wrote a joint splash's ripples (review): each writer once, in the order
+ * Who wrote a joint page's notes (review): each writer once, in the order
  * they first wrote, stacked, four faces then "+n". Solid discs, so a face
  * never shows the one beneath it.
  */

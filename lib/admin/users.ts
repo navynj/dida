@@ -11,22 +11,22 @@ import type {
 
 /**
  * The per-user view's arithmetic (H71), on metadata rows alone. Home counts
- * here include locked ripples, as time and kind: they are the person's own
- * writing. Pool views leave them out.
+ * here include locked notes, as time and kind: they are the person's own
+ * writing. Group views leave them out.
  */
 const ms = (at: string): number => Date.parse(at);
 const latest = (times: number[]): number | null => (times.length ? Math.max(...times) : null);
 const earliest = (times: number[]): number | null => (times.length ? Math.min(...times) : null);
 
-export type RecordSplit = { total: number; home: number; onePool: number; manyPools: number };
+export type RecordSplit = { total: number; home: number; oneGroup: number; manyGroups: number };
 
-/** Home-only: on Home and in no pool. Then by how many pools show it. */
+/** Home-only: on Home and in no group. Then by how many groups show it. */
 export function recordSplit(records: UserRecordRow[]): RecordSplit {
   return {
     total: records.length,
     home: records.filter((r) => r.is_home && r.group_count === 0).length,
-    onePool: records.filter((r) => r.group_count === 1).length,
-    manyPools: records.filter((r) => r.group_count >= 2).length,
+    oneGroup: records.filter((r) => r.group_count === 1).length,
+    manyGroups: records.filter((r) => r.group_count >= 2).length,
   };
 }
 
@@ -56,8 +56,8 @@ export type UserListRow = {
   user: UserRow;
   lastSeen: number | null;
   lastWrite: number | null;
-  /** Pools they are in now. */
-  pools: number;
+  /** Groups they are in now. */
+  groups: number;
   records: RecordSplit;
   push: PushState;
 };
@@ -82,9 +82,9 @@ export function userListRows(input: {
   const opens = group(input.opens, (o) => o.user_id);
   const push = new Map(input.push.map((p) => [p.user_id, p.subscriptions]));
   const permission = new Map(input.permissions.map((p) => [p.user_id, p.permission]));
-  const pools = new Map<string, number>();
+  const groups = new Map<string, number>();
   for (const p of input.people) {
-    if (p.joined_at && !p.left_at) pools.set(p.user_id, (pools.get(p.user_id) ?? 0) + 1);
+    if (p.joined_at && !p.left_at) groups.set(p.user_id, (groups.get(p.user_id) ?? 0) + 1);
   }
 
   return input.users
@@ -92,7 +92,7 @@ export function userListRows(input: {
       user,
       lastSeen: latest((opens.get(user.user_id) ?? []).map((o) => ms(o.started_at))),
       lastWrite: latest((events.get(user.user_id) ?? []).map((e) => ms(e.at))),
-      pools: pools.get(user.user_id) ?? 0,
+      groups: groups.get(user.user_id) ?? 0,
       records: recordSplit(records.get(user.user_id) ?? []),
       push: {
         subscriptions: push.get(user.user_id) ?? 0,
@@ -109,7 +109,7 @@ export function userListRows(input: {
 export type Returned = { strict: boolean | null; retained: boolean | null };
 
 /**
- * Back on day 3 and day 7 from sign-up (not per pool), the funnel's two
+ * Back on day 3 and day 7 from sign-up (not per group), the funnel's two
  * ways: any write anywhere, or any open, in the 24 hours from day N
  * (strict), or at any point from day N on (retained).
  */
@@ -129,7 +129,7 @@ export function signupRetention(
 export type UserTiming = {
   signedUp: number;
   firstRecord: number | null;
-  firstPoolJoin: number | null;
+  firstGroupJoin: number | null;
   signupToFirstRecord: number | null;
   lastSeen: number | null;
   lastWrite: number | null;
@@ -147,7 +147,7 @@ export function userTiming(input: {
   return {
     signedUp,
     firstRecord,
-    firstPoolJoin: earliest(
+    firstGroupJoin: earliest(
       input.memberships.flatMap((m) => (m.joined_at ? [ms(m.joined_at)] : [])),
     ),
     signupToFirstRecord: firstRecord === null ? null : Math.max(0, firstRecord - signedUp),
@@ -156,8 +156,8 @@ export function userTiming(input: {
   };
 }
 
-export type UserPoolRow = {
-  poolId: string;
+export type UserGroupRow = {
+  groupId: string;
   name: string;
   joinedAt: string;
   leftAt: string | null;
@@ -165,12 +165,12 @@ export type UserPoolRow = {
   counts: Record<WriteKind, number>;
 };
 
-/** Each pool they joined, in join order, with their writes there. */
-export function userPoolRows(
+/** Each group they joined, in join order, with their writes there. */
+export function userGroupRows(
   memberships: PersonRow[],
-  poolNames: Map<string, string>,
+  groupNames: Map<string, string>,
   events: UserEventRow[],
-): UserPoolRow[] {
+): UserGroupRow[] {
   return memberships
     .filter((m) => m.joined_at)
     .sort((a, b) => a.joined_at!.localeCompare(b.joined_at!))
@@ -182,8 +182,8 @@ export function userPoolRows(
       >;
       for (const e of here) if (e.kind in counts) counts[e.kind as WriteKind] += 1;
       return {
-        poolId: m.group_id,
-        name: poolNames.get(m.group_id) ?? m.group_id,
+        groupId: m.group_id,
+        name: groupNames.get(m.group_id) ?? m.group_id,
         joinedAt: m.joined_at!,
         leftAt: m.left_at,
         lastWrite: latest(here.map((e) => ms(e.at))),

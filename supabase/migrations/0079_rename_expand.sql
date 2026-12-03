@@ -34,7 +34,7 @@
 --     a column (home_filing, joint_invitees, notifications, ...) are read
 --     through private.<table>_0079 views with the old columns, and the
 --     internal helpers whose body changed through <helper>_0079 copies.
--- The contract (0080) drops all of it once the renamed app is deployed.
+-- The contract (0081) drops all of it once the renamed app is deployed.
 -- Not covered, because only their results change and PostgREST could not
 -- tell an old call from a new one: invite_preview, the account deletion
 -- pair and the admin_* functions below; and the app reading a renamed

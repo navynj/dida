@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from 'vitest';
  * them, by full name, as broken on purpose.
  */
 const SCRIPT = join(__dirname, '..', 'scripts', 'compat-expected.mjs');
-const RANGES = 'a pool layout > refuses values outside the ranges';
+const RANGES = 'a group layout > refuses values outside the ranges';
 let dirs: string[] = [];
 
 type Test = { ancestorTitles: string[]; title: string; status: 'passed' | 'failed' };
@@ -96,7 +96,7 @@ describe('the compatibility check’s expected failures', () => {
 
   it('fails when a listed test does not exist: names match exactly', () => {
     const { code, out } = judge([test(RANGES, 'failed')], {
-      '0050_wider.sql': BLOCK('a pool layout > refuses values'),
+      '0050_wider.sql': BLOCK('a group layout > refuses values'),
     });
     expect(code).toBe(1);
     expect(out).toContain('no such test');

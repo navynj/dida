@@ -1,11 +1,11 @@
 /**
- * YouTube links in a ripple's words (part 5, review): each video becomes a
- * media item of the ripple, beside its photos; the link text stays where it
+ * YouTube links in a note's words (part 5, review): each video becomes a
+ * media item of the note, beside its photos; the link text stays where it
  * was written. Nothing here reaches YouTube: a thumbnail is fetched only
  * when drawn, and the player only once play is pressed.
  */
 
-/** A video in a ripple: its id, where a link said to start, and whether it is a Short (9:16). */
+/** A video in a note: its id, where a link said to start, and whether it is a Short (9:16). */
 export type YouTubeVideo = { id: string; start: number | null; short: boolean };
 
 const ID = /^[A-Za-z0-9_-]{11}$/;

@@ -38,7 +38,11 @@ export function useLayoutHistory() {
   );
   // One recorder per view, the same each render, for the drafts hooks.
   const recorders = useMemo(
-    () => ({ calendar: record('calendar'), lane: record('lane'), members: record('members') }),
+    () => ({
+      calendar: record('calendar'),
+      category: record('category'),
+      members: record('members'),
+    }),
     [record],
   );
   const last = useCallback(
@@ -125,7 +129,7 @@ export function useBoardEditing({
   view: BoardView;
   /** The stack's top card. */
   topId: string | null;
-  /** A pool's current member, or Home, where every edit is mine. */
+  /** A group's current member, or Home, where every edit is mine. */
   canEdit: boolean;
   /** Brings a record's card to the top of the stack. */
   onPick: (id: string) => void;
@@ -237,9 +241,9 @@ export function useBoardEditing({
         return;
       }
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      const card = d.drawn.find((c) => c.splash.id === id);
+      const card = d.drawn.find((c) => c.page.id === id);
       // A band along its days moves nowhere by hand (the panel's own rule).
-      if (!card || isPeriod(card.splash)) return;
+      if (!card || isPeriod(card.page)) return;
       const next = nudged(partValues(d.shown(id).layout, selected), event.key, event.shiftKey);
       // The whole piece moves, never turns.
       if (!next || (selected.kind === 'piece' && next.tilt !== undefined)) return;

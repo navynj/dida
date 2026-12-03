@@ -20,7 +20,7 @@ export function CropFrame({
   image: HTMLImageElement;
   view: CropView;
   onChange: (view: CropView) => void;
-  /** The face it will become: a person's circle, or a pool's rounded square (0024). */
+  /** The face it will become: a person's circle, or a group's rounded square (0024). */
   shape?: 'circle' | 'square';
 }) {
   const drag = useRef<{ x: number; y: number; from: CropView } | null>(null);

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from '
 import { KIND_COLOR, KIND_LABEL, WRITE_KIND_ORDER } from './kinds';
 
 /**
- * Activity per day, drawn (H71): a pool's members, or one person's places.
+ * Activity per day, drawn (H71): a group's members, or one person's places.
  * The server reads and counts; this gets the counts alone — per series and
  * day, a name and a colour, no id — and draws them in plain SVG, with one
  * hover shared by every chart: a day's column shows a guide and an aligned
@@ -32,8 +32,8 @@ export type ActivitySeries = {
   /** Drawn as a small multiple of stacked bars. */
   bars: boolean;
   /**
-   * Per day, how many of this series' splashes are records written on Home
-   * on an earlier day and shared in that day: the gap between a pool's
+   * Per day, how many of this series' pages are records written on Home
+   * on an earlier day and shared in that day: the gap between a group's
    * line and the unique one, said in the hover table.
    */
   sharedFromHome?: number[];
@@ -282,7 +282,7 @@ export function ActivityCharts({ data }: { data: ActivityData }) {
 
       {barred.length > 0 ? (
         <>
-          <p className="text-pool-500 mt-6 mb-2">{data.barsLabel}</p>
+          <p className="mt-6 mb-2 text-gray-500">{data.barsLabel}</p>
           <div className="overflow-x-auto">
             <svg width={svgW} height={multH} role="img" aria-label="Actions by kind">
               {barred.map((s, row) => {
@@ -366,7 +366,7 @@ function Legend({
           {KIND_LABEL[kind]}
         </span>
       ))}
-      <span className="text-pool-500">
+      <span className="text-gray-500">
         {bars ? 'Kind colours are for the bars below. ' : 'Kind colours are for the hover table. '}
         Lines are one per{' '}
         {series.some((s) => s.hasOpens && s.style === 'solid') ? 'person' : 'place'}
@@ -399,21 +399,21 @@ function DayTooltip({ data, hover }: { data: ActivityData; hover: Hover }) {
   // Off the pointer, and to its left near the right edge.
   const left = typeof window !== 'undefined' && hover.x > window.innerWidth - 380;
   const cell = (n: number): ReactNode => (
-    <td className={`px-1.5 text-right tabular-nums ${n === 0 ? 'text-pool-500' : ''}`}>{n}</td>
+    <td className={`px-1.5 text-right tabular-nums ${n === 0 ? 'text-gray-500' : ''}`}>{n}</td>
   );
-  const none = <td className="text-pool-500 px-1.5 text-right">—</td>;
+  const none = <td className="px-1.5 text-right text-gray-500">—</td>;
   // "1 (+1 shared from Home)": written here, and brought in from Home.
-  const splashCell = (n: number, shared: number): ReactNode =>
+  const pageCell = (n: number, shared: number): ReactNode =>
     shared > 0 ? (
       <td className="px-1.5 text-right whitespace-nowrap tabular-nums">
-        {n - shared} <span className="text-pool-500">(+{shared} shared from Home)</span>
+        {n - shared} <span className="text-gray-500">(+{shared} shared from Home)</span>
       </td>
     ) : (
       cell(n)
     );
   return (
     <div
-      className="border-pool-200 pointer-events-none fixed z-10 rounded border bg-white px-3 py-2 text-xs shadow-md"
+      className="pointer-events-none fixed z-10 rounded border border-gray-200 bg-white px-3 py-2 text-xs shadow-md"
       style={{
         top: hover.y + 14,
         left: left ? undefined : hover.x + 14,
@@ -422,11 +422,11 @@ function DayTooltip({ data, hover }: { data: ActivityData; hover: Hover }) {
     >
       <p className="mb-1 font-semibold">{longDay(days[day])}</p>
       {here.length === 0 ? (
-        <p className="text-pool-500">Nothing had started yet.</p>
+        <p className="text-gray-500">Nothing had started yet.</p>
       ) : (
         <table className="border-collapse">
           <thead>
-            <tr className="text-pool-500">
+            <tr className="text-gray-500">
               <th className="pr-3 text-left font-normal">{data.rowLabel}</th>
               {[...WRITE_KIND_ORDER, 'opens' as const].map((kind) => (
                 <th key={kind} className="px-1.5 text-right font-normal">
@@ -445,9 +445,9 @@ function DayTooltip({ data, hover }: { data: ActivityData; hover: Hover }) {
                     <span className="font-semibold" style={{ color: s.color }}>
                       {s.name}
                     </span>
-                    {quiet ? <span className="text-pool-500"> · no activity</span> : null}
+                    {quiet ? <span className="text-gray-500"> · no activity</span> : null}
                   </td>
-                  {splashCell(c[0], s.sharedFromHome?.[day] ?? 0)}
+                  {pageCell(c[0], s.sharedFromHome?.[day] ?? 0)}
                   {cell(c[1])}
                   {cell(c[2])}
                   {cell(c[3])}
@@ -459,7 +459,7 @@ function DayTooltip({ data, hover }: { data: ActivityData; hover: Hover }) {
         </table>
       )}
       {!opensKnown && here.some((s) => s.hasOpens) ? (
-        <p className="text-pool-500 mt-1">Opens are not recorded for this day.</p>
+        <p className="mt-1 text-gray-500">Opens are not recorded for this day.</p>
       ) : null}
     </div>
   );

@@ -11,8 +11,8 @@ import { todayIn } from '@/lib/time';
 config({ path: '.env.local', quiet: true });
 
 /**
- * Switching pools as fast as a thumb can (2026-10-29: a white screen that
- * took no scroll and no tap, with nothing in Sentry). Four pools, each in
+ * Switching groups as fast as a thumb can (2026-10-29: a white screen that
+ * took no scroll and no tap, with nothing in Sentry). Four groups, each in
  * its own colour and mode, each with records that carry a photo and a
  * title long enough to wrap — what the board measures — tapped one after
  * another with no wait for 30s, at full speed and at a quarter; then the
@@ -31,7 +31,7 @@ test.use({ hasTouch: true });
 const TZ = 'America/Vancouver';
 const PHOTO = readFileSync('public/dida-icon-512.png');
 const WIDE = widePng(300, 100);
-const POOLS: { name: string; color: ThemeColor; mode: ThemeMode }[] = [
+const GROUPS: { name: string; color: ThemeColor; mode: ThemeMode }[] = [
   { name: 'Swims', color: 'pink', mode: 'light' },
   { name: 'Trips', color: 'sky', mode: 'dark' },
   { name: 'Books', color: 'blue', mode: 'pastel' },
@@ -73,10 +73,16 @@ function widePng(w: number, h: number): Buffer {
 
 let me = '';
 let cookie = '';
-const pools: string[] = [];
+const groups: string[] = [];
 const objects: string[] = [];
 
-async function record(pool: string, poolLane: string, lane: string, title: string, photo: Buffer) {
+async function record(
+  group: string,
+  groupCategory: string,
+  category: string,
+  title: string,
+  photo: Buffer,
+) {
   const path = `${me}/${crypto.randomUUID()}.png`;
   const stored = await admin.storage
     .from(MEDIA_BUCKET)
@@ -86,15 +92,21 @@ async function record(pool: string, poolLane: string, lane: string, title: strin
   const id = crypto.randomUUID();
   const made = await asUser(me)
     .from('pages')
-    .insert({ id, owner_id: me, title, declared_start: todayIn(TZ), declared_category_id: lane });
+    .insert({
+      id,
+      owner_id: me,
+      title,
+      declared_start: todayIn(TZ),
+      declared_category_id: category,
+    });
   if (made.error) throw made.error;
-  const ripple = await asUser(me)
+  const note = await asUser(me)
     .from('notes')
     .insert({ author_id: me, media: [path], body: 'A note', page_id: id });
-  if (ripple.error) throw ripple.error;
+  if (note.error) throw note.error;
   const placed = await asUser(me)
     .from('page_placements')
-    .insert({ page_id: id, group_id: pool, group_category_id: poolLane });
+    .insert({ page_id: id, group_id: group, group_category_id: groupCategory });
   if (placed.error) throw placed.error;
 }
 
@@ -105,14 +117,14 @@ test.beforeAll(async () => {
   if (made.error) throw made.error;
   me = made.data.user.id;
   await admin.from('profiles').insert({ id: me, display_name: 'Quick', timezone: TZ });
-  const lane = (
+  const category = (
     await admin
       .from('my_categories')
       .insert({ user_id: me, name: 'Day', icon: '🌊' })
       .select('id')
       .single()
   ).data!.id;
-  for (const [i, p] of POOLS.entries()) {
+  for (const [i, p] of GROUPS.entries()) {
     const created = await asUser(me).rpc('create_group', {
       p_name: p.name,
       p_kind: null as unknown as 'friends',
@@ -120,16 +132,22 @@ test.beforeAll(async () => {
       p_include_history: false,
     });
     if (created.error) throw created.error;
-    const pool = created.data!;
-    pools.push(pool);
+    const group = created.data!;
+    groups.push(group);
     await asUser(me)
       .from('member_group_settings')
-      .upsert({ group_id: pool, user_id: me, theme: p.color, theme_mode: p.mode });
-    const poolLane = (
-      await asUser(me).from('group_categories').select('id').eq('group_id', pool).single()
+      .upsert({ group_id: group, user_id: me, theme: p.color, theme_mode: p.mode });
+    const groupCategory = (
+      await asUser(me).from('group_categories').select('id').eq('group_id', group).single()
     ).data!.id;
-    await record(pool, poolLane, lane, `A title long enough to wrap on the board ${i}`, PHOTO);
-    await record(pool, poolLane, lane, `Short ${i}`, WIDE);
+    await record(
+      group,
+      groupCategory,
+      category,
+      `A title long enough to wrap on the board ${i}`,
+      PHOTO,
+    );
+    await record(group, groupCategory, category, `Short ${i}`, WIDE);
   }
 
   const link = await admin.auth.admin.generateLink({ type: 'magiclink', email });
@@ -153,7 +171,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   if (objects.length > 0) await admin.storage.from(MEDIA_BUCKET).remove(objects);
   if (me) await admin.from('notes').delete().eq('author_id', me);
-  if (pools.length > 0) await admin.from('groups').delete().in('id', pools);
+  if (groups.length > 0) await admin.from('groups').delete().in('id', groups);
   if (me) {
     await admin.from('pages').delete().eq('owner_id', me);
     await admin.auth.admin.deleteUser(me);
@@ -234,22 +252,22 @@ async function signIn(page: Page, baseURL: string): Promise<void> {
 }
 
 for (const rate of [1, 4]) {
-  test(`switching pools as fast as possible for ${SECONDS}s leaves a page that answers and draws (CPU ×${rate})`, async ({
+  test(`switching groups as fast as possible for ${SECONDS}s leaves a page that answers and draws (CPU ×${rate})`, async ({
     page,
     baseURL,
   }) => {
     test.setTimeout((SECONDS + 120) * 1_000);
     await signIn(page, baseURL!);
     await page.goto('/');
-    const strip = (id: string) => page.locator(`[data-strip-pool="${id}"]:visible`).first();
-    await expect(strip(pools[0])).toBeVisible({ timeout: 60_000 });
+    const strip = (id: string) => page.locator(`[data-strip-group="${id}"]:visible`).first();
+    await expect(strip(groups[0])).toBeVisible({ timeout: 60_000 });
 
     // The strip's places, measured once: taps then go to the screen, never
     // waiting on the page to say a link is ready.
     await page.waitForLoadState('networkidle');
     const at = await page.evaluate((ids) => {
       const visible = (id: string) =>
-        [...document.querySelectorAll(`[data-strip-pool="${id}"]`)].find(
+        [...document.querySelectorAll(`[data-strip-group="${id}"]`)].find(
           (el) => el.getBoundingClientRect().width > 0,
         )!;
       return ids.map((id) => {
@@ -257,7 +275,7 @@ for (const rate of [1, 4]) {
         const r = visible(id).getBoundingClientRect();
         return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
       });
-    }, pools);
+    }, groups);
 
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Debugger.enable');
@@ -285,15 +303,15 @@ for (const rate of [1, 4]) {
     if (rate > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
     // A place is drawn, and the strip still takes a tap.
     const drawn = await page
-      .locator('[data-pool-ground]:visible')
+      .locator('[data-group-ground]:visible')
       .first()
       .waitFor({ timeout: 30_000 })
       .then(() => true)
       .catch(() => false);
     if (!drawn) await page.screenshot({ path: test.info().outputPath('blank.png') });
     expect(drawn, drawn ? '' : (await blankReport(page)).join('\n')).toBe(true);
-    await strip(pools[0]).click({ timeout: 10_000 });
-    await expect(page.locator(`[data-pool-ground="${pools[0]}"]`)).toBeVisible({
+    await strip(groups[0]).click({ timeout: 10_000 });
+    await expect(page.locator(`[data-group-ground="${groups[0]}"]`)).toBeVisible({
       timeout: 30_000,
     });
   });
@@ -311,7 +329,7 @@ test('a blank page, forced, is reported, refreshed, and never left white', async
     document.addEventListener(
       'pointerdown',
       (e) => {
-        const link = (e.target as Element).closest('a[data-strip-pool]');
+        const link = (e.target as Element).closest('a[data-strip-group]');
         const router = (
           window as { next?: { router?: { prefetch: (h: string, o: object) => void } } }
         ).next?.router;
@@ -326,20 +344,20 @@ test('a blank page, forced, is reported, refreshed, and never left white', async
   });
   await signIn(page, baseURL!);
   await page.goto('/');
-  await expect(page.locator(`[data-strip-pool="${pools[0]}"]:visible`).first()).toBeVisible({
+  await expect(page.locator(`[data-strip-group="${groups[0]}"]:visible`).first()).toBeVisible({
     timeout: 60_000,
   });
   await page.waitForLoadState('networkidle');
   const at = await page.evaluate((ids) => {
     const visible = (id: string) =>
-      [...document.querySelectorAll(`[data-strip-pool="${id}"]`)].find(
+      [...document.querySelectorAll(`[data-strip-group="${id}"]`)].find(
         (el) => el.getBoundingClientRect().width > 0,
       )!;
     return ids.map((id) => {
       const r = visible(id).getBoundingClientRect();
       return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
     });
-  }, pools);
+  }, groups);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
 
@@ -351,16 +369,16 @@ test('a blank page, forced, is reported, refreshed, and never left white', async
   }
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   expect(reports[0], 'no blank page could be forced').toMatch(
-    /^\[watchdog\] Page rendered nothing for 3s at \/pool\/\[id\] \(refresh\)$/,
+    /^\[watchdog\] Page rendered nothing for 3s at \/group\/\[id\] \(refresh\)$/,
   );
 
   // Recovered by the refresh, or Reload offered: never left white.
-  const ground = page.locator('[data-pool-ground]:visible').first();
+  const ground = page.locator('[data-group-ground]:visible').first();
   const lost = page.locator('[data-page-lost]');
   await expect(ground.or(lost)).toBeVisible({ timeout: 20_000 });
   if (await lost.isVisible()) {
     expect(reports[1]).toMatch(
-      /^\[watchdog\] Page still rendered nothing after a refresh, \d+s at \/pool\/\[id\] \(reload\)$/,
+      /^\[watchdog\] Page still rendered nothing after a refresh, \d+s at \/group\/\[id\] \(reload\)$/,
     );
     await lost.getByRole('button', { name: 'Reload' }).click();
     await expect(ground).toBeVisible({ timeout: 60_000 });
@@ -378,11 +396,11 @@ test('a main thread stuck for seven seconds is reported by the watchdog’s work
   test.setTimeout(120_000);
   await signIn(page, baseURL!);
   await page.goto('/');
-  await expect(page.locator(`[data-strip-pool="${pools[0]}"]:visible`).first()).toBeVisible({
+  await expect(page.locator(`[data-strip-group="${groups[0]}"]:visible`).first()).toBeVisible({
     timeout: 60_000,
   });
-  await page.locator(`[data-strip-pool="${pools[0]}"]:visible`).first().click();
-  await expect(page.locator(`[data-pool-ground="${pools[0]}"]`)).toBeVisible({ timeout: 60_000 });
+  await page.locator(`[data-strip-group="${groups[0]}"]:visible`).first().click();
+  await expect(page.locator(`[data-group-ground="${groups[0]}"]`)).toBeVisible({ timeout: 60_000 });
   // A local build sends nothing to Sentry; its worker says so in the console.
   const reported = page.waitForEvent('console', {
     predicate: (m) => m.text().startsWith('[watchdog]'),
@@ -394,8 +412,8 @@ test('a main thread stuck for seven seconds is reported by the watchdog’s work
       // The loop the watchdog is for.
     }
   });
-  // The route as a pattern: never the pool's id.
+  // The route as a pattern: never the group's id.
   expect((await reported).text()).toMatch(
-    /^\[watchdog\] Main thread stalled for \d+s at \/pool\/\[id\]$/,
+    /^\[watchdog\] Main thread stalled for \d+s at \/group\/\[id\]$/,
   );
 });

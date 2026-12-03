@@ -1,14 +1,14 @@
 import { createClient as createServiceClient } from '@supabase/supabase-js';
 
 import { AVATAR_BUCKET, avatarPath } from '@/lib/avatar-bucket';
-import { POOL_PHOTO_BUCKET } from '@/lib/pool-photo-bucket';
+import { GROUP_PHOTO_BUCKET } from '@/lib/group-photo-bucket';
 import type { Database } from '@/lib/database.types';
 import { supabaseServiceRoleKey, supabaseUrl } from '@/lib/env';
 import type { DuringClient } from '@/lib/queries/profile';
 import { storage, type Bucket } from '@/lib/storage';
 
 /**
- * A week, as ripple media's (2026-10-30, H68): a face is drawn on every
+ * A week, as note media's (2026-10-30, H68): a face is drawn on every
  * screen, and a URL that changes each render would defeat the browser's
  * cache. A photo change bumps the version, so a long-lived URL never
  * outlives the photo it shows.
@@ -43,7 +43,7 @@ type PhotoKind = {
 /**
  * Signed photo URLs by id, for the ids the viewer may see: the visibility
  * check runs through the viewer's own session, and only then does the
- * service role sign — the pattern ripple media uses. An id without a photo,
+ * service role sign — the pattern note media uses. An id without a photo,
  * or one the viewer may not see, comes back null and is drawn as its
  * fallback (initials, a monogram). Never throws: a photo that could not sign
  * is its fallback, not a failed page.
@@ -111,7 +111,7 @@ const AVATARS: PhotoKind = {
   },
 };
 
-/** Faces (0018): mine, and those of current members of a pool I am in. */
+/** Faces (0018): mine, and those of current members of a group I am in. */
 export function signAvatars(
   supabase: DuringClient,
   people: AvatarRef[],
@@ -119,10 +119,10 @@ export function signAvatars(
   return signPhotos(AVATARS, supabase, people);
 }
 
-const POOL_PHOTOS: PhotoKind = {
-  bucket: POOL_PHOTO_BUCKET,
+const GROUP_PHOTOS: PhotoKind = {
+  bucket: GROUP_PHOTO_BUCKET,
   path: (id) => id,
-  label: 'pool photo',
+  label: 'group photo',
   visible: async (supabase, ids) => {
     const { data, error } = await supabase.rpc('visible_group_photos', { pids: ids });
     if (error) throw error;
@@ -130,16 +130,16 @@ const POOL_PHOTOS: PhotoKind = {
   },
 };
 
-/** Pools' photos (0024): the pools I am in now. A pool I left is its neutral tile. */
-export function signPoolPhotos(
+/** Groups' photos (0024): the groups I am in now. A group I left is its neutral tile. */
+export function signGroupPhotos(
   supabase: DuringClient,
-  pools: AvatarRef[],
+  groups: AvatarRef[],
 ): Promise<Record<string, string | null>> {
-  return signPhotos(POOL_PHOTOS, supabase, pools);
+  return signPhotos(GROUP_PHOTOS, supabase, groups);
 }
 
 /**
- * The photo of the pool a valid invite opens (0024): the server asks with
+ * The photo of the group a valid invite opens (0024): the server asks with
  * the service role (invite_photo checks the token as invite_preview does)
  * and signs a short-lived URL for the join screen. Null when there is none,
  * or the invite is not valid.
@@ -154,7 +154,7 @@ export async function signInvitePhoto(token: string): Promise<string | null> {
     const row = data?.[0];
     if (!row?.photo_path) return null;
     const urls = await storage().signedReadUrls(
-      POOL_PHOTO_BUCKET,
+      GROUP_PHOTO_BUCKET,
       [row.photo_path],
       INVITE_PHOTO_TTL_SECONDS,
     );
@@ -173,10 +173,10 @@ export const INVITE_PHOTO_TTL_SECONDS = 10 * 60;
 export type InviteMember = { name: string; photo: string | null };
 
 /**
- * Who is in the pool a valid invite opens (0067): each current member's name
+ * Who is in the group a valid invite opens (0067): each current member's name
  * and photo, in the order they joined. The service role asks (invite_members
  * checks the token as invite_preview does) and signs each photo for as long
- * as the pool's own. Empty when the invite is not valid; a photo that could
+ * as the group's own. Empty when the invite is not valid; a photo that could
  * not sign is the member's initials.
  */
 export async function signInviteMembers(token: string): Promise<InviteMember[]> {

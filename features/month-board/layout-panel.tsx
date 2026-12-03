@@ -36,12 +36,12 @@ export function LayoutPopover({
   ...controls
 }: LayoutControlsProps & {
   /** Which view it edits (0045): its title says so, "Layout · Category". */
-  view?: 'calendar' | 'lane' | 'members';
+  view?: 'calendar' | 'category' | 'members';
   onClose: () => void;
 }) {
   const box = useRef<HTMLElement>(null);
   const [seat, setSeat] = useState<Seat | null>(null);
-  const id = controls.card.splash.id;
+  const id = controls.card.page.id;
 
   const place = useCallback((): void => {
     const bar = document.querySelector('[data-edit-toolbar]')?.getBoundingClientRect();
@@ -164,8 +164,8 @@ export function LayoutPopover({
 }
 
 /** "Layout · Calendar", "Layout · Category", "Layout · Members". */
-export function layoutTitle(view: 'calendar' | 'lane' | 'members'): string {
-  return view === 'lane'
+export function layoutTitle(view: 'calendar' | 'category' | 'members'): string {
+  return view === 'category'
     ? 'Layout · Category'
     : view === 'members'
       ? 'Layout · Members'

@@ -10,7 +10,7 @@ import { getAuthUser } from '@/lib/queries/profile';
 import { THEME_COLORS, THEME_MODES, type ThemeColor, type ThemeMode } from '@/lib/theme';
 
 import { displayName } from './name';
-import { poolPath } from '@/lib/routes';
+import { groupPath } from '@/lib/routes';
 
 const input = z.object({
   name: displayName,
@@ -95,13 +95,13 @@ export async function saveProfile(raw: ProfileSave): Promise<ProfileSaved> {
 const themeInput = z.object({
   home: z.enum(THEME_COLORS as [ThemeColor, ...ThemeColor[]]),
   mode: z.enum(['dark', 'light', 'pastel']),
-  /** My Home colour over every pool's, unless I chose one there (0059). */
+  /** My Home colour over every group's, unless I chose one there (0059). */
   everywhere: z.boolean(),
 });
 
 /**
  * Saves my theme (0059): my Home colour, my mode and whether it applies in
- * every pool, in settings nobody else reads. Written to my profile too
+ * every group, in settings nobody else reads. Written to my profile too
  * (0032) until the app that reads only the settings has replaced the one
  * that read the profile; a later contract drops those columns.
  */
@@ -123,21 +123,21 @@ export async function saveTheme(raw: z.input<typeof themeInput>): Promise<Profil
   return { ok: true };
 }
 
-const poolColor = z.enum(THEME_COLORS as [ThemeColor, ...ThemeColor[]]).nullable();
-const poolMode = z.enum(THEME_MODES as [ThemeMode, ...ThemeMode[]]).nullable();
-const poolTheme = z.object({ poolId: z.uuid(), color: poolColor, mode: poolMode });
+const groupColor = z.enum(THEME_COLORS as [ThemeColor, ...ThemeColor[]]).nullable();
+const groupMode = z.enum(THEME_MODES as [ThemeMode, ...ThemeMode[]]).nullable();
+const groupTheme = z.object({ groupId: z.uuid(), color: groupColor, mode: groupMode });
 
-/** A pool's colour and its mode (0059, 0062): any current member sets or clears them. */
-export async function setPoolTheme(
-  poolId: string,
+/** A group's colour and its mode (0059, 0062): any current member sets or clears them. */
+export async function setGroupTheme(
+  groupId: string,
   color: ThemeColor | null,
   mode: ThemeMode | null,
 ): Promise<ProfileSaved> {
-  const parsed = poolTheme.safeParse({ poolId, color, mode });
+  const parsed = groupTheme.safeParse({ groupId, color, mode });
   if (!parsed.success) return { ok: false, message: 'That colour is not one of the twelve.' };
   const supabase = await createClient();
   const { error } = await supabase.rpc('set_group_theme', {
-    p_group: parsed.data.poolId,
+    p_group: parsed.data.groupId,
     p_theme: parsed.data.color as string,
     p_mode: parsed.data.mode as string,
   });
@@ -150,23 +150,23 @@ export async function setPoolTheme(
           : error.message,
     };
   }
-  revalidatePath(poolPath(parsed.data.poolId));
+  revalidatePath(groupPath(parsed.data.groupId));
   return { ok: true };
 }
 
-/** My colour in one pool and its mode (0059, 0062), over every other for me there; null uses the pool's. */
-export async function setMyPoolTheme(
-  poolId: string,
+/** My colour in one group and its mode (0059, 0062), over every other for me there; null uses the group's. */
+export async function setMyGroupTheme(
+  groupId: string,
   color: ThemeColor | null,
   mode: ThemeMode | null,
 ): Promise<ProfileSaved> {
-  const parsed = poolTheme.safeParse({ poolId, color, mode });
+  const parsed = groupTheme.safeParse({ groupId, color, mode });
   if (!parsed.success) return { ok: false, message: 'That colour is not one of the twelve.' };
   const supabase = await createClient();
   const user = await getAuthUser(supabase);
   if (!user) return { ok: false, message: 'Sign in again to save your colour.' };
   const { error } = await supabase.from('member_group_settings').upsert({
-    group_id: parsed.data.poolId,
+    group_id: parsed.data.groupId,
     user_id: user.id,
     theme: parsed.data.color,
     // Cleared, the colour takes its mode with it.

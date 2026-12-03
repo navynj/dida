@@ -5,7 +5,7 @@ import { redactForExport, SHAPE_WORDS } from '@/features/share-image/redact';
 import { ME, MINA, MY_VIDEO, SENTINELS, shareCards } from './share-fixtures';
 
 const byId = (cards: ReturnType<typeof shareCards>) =>
-  Object.fromEntries(cards.map((c) => [c.splash.id, c]));
+  Object.fromEntries(cards.map((c) => [c.page.id, c]));
 
 describe('a shared image’s records (H63)', () => {
   it('keeps nothing of anyone else’s, in any field, whatever the switch', () => {
@@ -16,11 +16,11 @@ describe('a shared image’s records (H63)', () => {
         expect(shapes.has(id)).toBe(true);
         const json = JSON.stringify(of[id]);
         for (const s of SENTINELS) expect(json).not.toContain(s);
-        expect(of[id].splash.title).toBe(SHAPE_WORDS);
-        expect(of[id].ripples).toEqual([]);
+        expect(of[id].page.title).toBe(SHAPE_WORDS);
+        expect(of[id].notes).toEqual([]);
         expect(of[id].photos).toBeUndefined();
-        expect(of[id].lane).toBeNull();
-        expect(of[id].splash.icon).toBeNull();
+        expect(of[id].category).toBeNull();
+        expect(of[id].page.icon).toBeNull();
       }
     }
   });
@@ -29,29 +29,29 @@ describe('a shared image’s records (H63)', () => {
     const { cards, shapes } = redactForExport(shareCards(), { faces: false });
     const mine = byId(cards).mine;
     expect(shapes.has('mine')).toBe(false);
-    expect(mine.splash.title).toBe('Morning swim');
+    expect(mine.page.title).toBe('Morning swim');
     // My photo and the video my words link to.
     expect(mine.photos?.map((p) => p.path)).toEqual([`${ME}/swim.webp`, `yt:${MY_VIDEO}`]);
-    // My own face after my title, in a pool.
+    // My own face after my title, in a group.
     expect(mine.authorFace).toBe(true);
   });
 
   it('keeps my title and my photos on my record with a side, never the side’s', () => {
     const { cards } = redactForExport(shareCards(), { faces: false });
     const side = byId(cards)['with-side'];
-    expect(side.splash.title).toBe('Dinner at home');
+    expect(side.page.title).toBe('Dinner at home');
     expect(side.photos?.map((p) => p.path)).toEqual([`${ME}/side.webp`]);
-    expect(side.ripples.map((r) => r.id)).toEqual(['side-me']);
+    expect(side.notes.map((r) => r.id)).toEqual(['side-me']);
     const json = JSON.stringify(side);
     for (const s of SENTINELS) expect(json).not.toContain(s);
   });
 
-  it('shows the pool and its faces on my records only with the switch on', () => {
+  it('shows the group and its faces on my records only with the switch on', () => {
     const on = byId(redactForExport(shareCards(), { faces: true }).cards)['with-side'];
-    expect(on.pools).toEqual(['SENTINEL-POOL']);
+    expect(on.groups).toEqual(['SENTINEL-GROUP']);
     expect(on.writers?.map((w) => w.authorId)).toEqual([ME, MINA]);
     // Still never her words, photo, or the record's other tags.
-    expect(on.ripples.map((r) => r.id)).toEqual(['side-me']);
+    expect(on.notes.map((r) => r.id)).toEqual(['side-me']);
     expect(on.sides).toBeUndefined();
     expect(on.origins).toBeUndefined();
   });
@@ -64,7 +64,7 @@ describe('a shared image’s records (H63)', () => {
       expect(joint.photos?.map((p) => p.path)).toEqual([`${ME}/side.webp`]);
       expect(joint.layout?.label?.hidden).toBe(true);
       expect(joint.layout?.icon?.hidden).toBe(true);
-      expect(joint.ripples).toEqual([]);
+      expect(joint.notes).toEqual([]);
       expect(joint.waitsForMe).toBeUndefined();
       const json = JSON.stringify(joint);
       for (const s of SENTINELS) expect(json).not.toContain(s);
@@ -72,7 +72,7 @@ describe('a shared image’s records (H63)', () => {
   });
 
   it('leaves out someone’s record I wrote on with no photo of mine', () => {
-    const joint = shareCards().find((c) => c.splash.id === 'joint')!;
+    const joint = shareCards().find((c) => c.page.id === 'joint')!;
     const wordsOnly = { ...joint, photos: [] };
     const { cards, shapes } = redactForExport([wordsOnly], { faces: false });
     expect(cards).toEqual([]);
@@ -83,24 +83,24 @@ describe('a shared image’s records (H63)', () => {
     const [mine] = shareCards();
     const untitled = {
       ...mine,
-      splash: { ...mine.splash, title: '', ghostTitle: 'SENTINEL-GHOST' },
-      ripples: [
+      page: { ...mine.page, title: '', ghostTitle: 'SENTINEL-GHOST' },
+      notes: [
         {
           id: 'x',
           note: 'SENTINEL-GHOST theirs',
-          createdAt: mine.splash.createdAt,
+          createdAt: mine.page.createdAt,
           authorId: MINA,
         },
-        ...mine.ripples,
+        ...mine.notes,
       ],
     };
     const [out] = redactForExport([untitled], { faces: false }).cards;
-    expect(out.splash.ghostTitle).toBeNull();
+    expect(out.page.ghostTitle).toBeNull();
     const own = {
       ...untitled,
-      ripples: mine.ripples,
-      splash: { ...untitled.splash, ghostTitle: 'Cold water' },
+      notes: mine.notes,
+      page: { ...untitled.page, ghostTitle: 'Cold water' },
     };
-    expect(redactForExport([own], { faces: false }).cards[0].splash.ghostTitle).toBe('Cold water');
+    expect(redactForExport([own], { faces: false }).cards[0].page.ghostTitle).toBe('Cold water');
   });
 });

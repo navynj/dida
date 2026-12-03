@@ -9,13 +9,13 @@ import { DEEP_SCALE, WaveLine } from '@/components/ui/waves';
 import { StopControl } from '@/features/home-daily/stop-control';
 import { formatStopwatch, useElapsedSeconds } from '@/features/home-daily/use-elapsed';
 import { InputSheet, type SheetContext } from '@/features/input-sheet/input-sheet';
-import type { RippleWithSplash } from '@/lib/queries/ripples';
+import type { NoteWithPage } from '@/lib/queries/notes';
 
 import { endBreak, startBreak } from './break';
 
 /**
  * DORMANT (H20b). The running-record focus screen has no route and no entry
- * point since the Splash pivot; it stays, with its tests, for P3's Swim.
+ * point since the Page pivot; it stays, with its tests, for P3's Swim.
  */
 /**
  * H15a: a running timed, at full size. A solid #0507C9 surface — which law 5
@@ -32,7 +32,7 @@ import { endBreak, startBreak } from './break';
  * not exported.
  */
 export function FocusScreen({
-  ripple,
+  note,
   startedAt,
   initialSeconds,
   openBreak,
@@ -40,7 +40,7 @@ export function FocusScreen({
   breakInitialSeconds,
   sheetContext,
 }: {
-  ripple: RippleWithSplash;
+  note: NoteWithPage;
   startedAt: string;
   initialSeconds: number;
   /** The break running inside this session, if one is (H15a2). */
@@ -54,7 +54,7 @@ export function FocusScreen({
   const [pending, startTransition] = useTransition();
   const [addingInner, setAddingInner] = useState(false);
   const seconds = useElapsedSeconds(startedAt, initialSeconds);
-  // A ripple has no lane of its own since 0042 (H24): the session's name.
+  // A note has no category of its own since 0042 (H24): the session's name.
   const category = 'Focus';
   const onBreak = Boolean(openBreak);
 
@@ -69,7 +69,7 @@ export function FocusScreen({
         <span className="flex max-w-[60%] items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-sm text-white">
           <span className="truncate">
             {category}
-            {ripple.body ? ` · ${ripple.body}` : ''}
+            {note.body ? ` · ${note.body}` : ''}
           </span>
         </span>
       </header>
@@ -110,14 +110,14 @@ export function FocusScreen({
           onClick={() =>
             startTransition(async () => {
               if (onBreak && openBreak) await endBreak(openBreak);
-              else await startBreak(ripple.id);
+              else await startBreak(note.id);
               router.refresh();
             })
           }
         />
 
         <StopControl
-          rippleId={ripple.id}
+          noteId={note.id}
           since={startedAt}
           initialMinutes={Math.round(seconds / 60)}
           tone="on-live"

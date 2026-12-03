@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { PeopleProvider } from '@/features/people/people-provider';
-import { WithFace } from '@/features/pool/with-face';
+import { WithFace } from '@/features/group/with-face';
 
 afterEach(cleanup);
 

@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { PeopleProvider } from '@/features/people/people-provider';
-import type { AudiencePick } from '@/features/pool/audience';
-import { AudienceChip, type AudiencePool } from '@/features/pool/audience-sheet';
+import type { AudiencePick } from '@/features/group/audience';
+import { AudienceChip, type AudienceGroup } from '@/features/group/audience-sheet';
 
 afterEach(cleanup);
 
@@ -22,46 +22,52 @@ function media(wide: boolean): void {
   });
 }
 
-const pool = (id: string, name: string): AudiencePool => ({
+const group = (id: string, name: string): AudienceGroup => ({
   id,
   name,
-  lanes: [
+  categories: [
     { id: `${id}-a`, name: 'Days', icon: '☀' },
     { id: `${id}-b`, name: 'Trips', icon: '🏕' },
   ],
 });
 const FOUR = [
-  pool('p1', 'Crew'),
-  pool('p2', 'Family'),
-  pool('p3', 'Book club'),
-  pool('p4', 'Work'),
+  group('p1', 'Crew'),
+  group('p2', 'Family'),
+  group('p3', 'Book club'),
+  group('p4', 'Work'),
 ];
 const NINE = [
   ...FOUR,
-  pool('p5', 'Climbing'),
-  pool('p6', 'Choir'),
-  pool('p7', 'Neighbours'),
-  pool('p8', 'School'),
-  pool('p9', 'Tennis'),
+  group('p5', 'Climbing'),
+  group('p6', 'Choir'),
+  group('p7', 'Neighbours'),
+  group('p8', 'School'),
+  group('p9', 'Tennis'),
 ];
 
 /** A record's chip on its header, the record's rules standing in. */
-function Header({ pools = FOUR, start = [] }: { pools?: AudiencePool[]; start?: AudiencePick[] }) {
+function Header({
+  groups = FOUR,
+  start = [],
+}: {
+  groups?: AudienceGroup[];
+  start?: AudiencePick[];
+}) {
   const [shared, setShared] = useState<AudiencePick[]>(start);
   return (
     <PeopleProvider me="u-me" people={{}}>
       <div data-panel>
         <AudienceChip
           shared={shared}
-          pools={pools}
+          groups={groups}
           invite
           outline
-          preselect={(id) => pools.find((p) => p.id === id)!.lanes[0].id}
-          onChange={(poolId, poolLaneId) =>
+          preselect={(id) => groups.find((p) => p.id === id)!.categories[0].id}
+          onChange={(groupId, groupCategoryId) =>
             setShared((was) =>
-              poolLaneId
-                ? [...was.filter((p) => p.poolId !== poolId), { poolId, poolLaneId }]
-                : was.filter((p) => p.poolId !== poolId),
+              groupCategoryId
+                ? [...was.filter((p) => p.groupId !== groupId), { groupId, groupCategoryId }]
+                : was.filter((p) => p.groupId !== groupId),
             )
           }
         />
@@ -119,17 +125,17 @@ describe('Audience on a wide screen: a popover anchored to its trigger (H75, wid
     expect(pop.querySelector('[aria-label="Search"]')).toBeNull();
   });
 
-  it('applies at once: a switch shares, its lane chips appear, another lane is one tap (H75)', () => {
+  it('applies at once: a switch shares, its category chips appear, another category is one tap (H75)', () => {
     media(true);
     const { container, getByLabelText } = render(<Header />);
     fireEvent.click(getByLabelText('Share: Only me'));
     fireEvent.click(getByLabelText('Shared to Family'));
-    expect(shared(container)).toEqual([{ poolId: 'p2', poolLaneId: 'p2-a' }]);
+    expect(shared(container)).toEqual([{ groupId: 'p2', groupCategoryId: 'p2-a' }]);
     // Still open, the chip now saying where it is.
     const pop = container.querySelector<HTMLElement>('[data-audience-popover]')!;
     expect(pop).not.toBeNull();
-    fireEvent.click(pop.querySelector('[data-audience-lane="p2-b"]')!);
-    expect(shared(container)).toEqual([{ poolId: 'p2', poolLaneId: 'p2-b' }]);
+    fireEvent.click(pop.querySelector('[data-audience-category="p2-b"]')!);
+    expect(shared(container)).toEqual([{ groupId: 'p2', groupCategoryId: 'p2-b' }]);
   });
 
   it('closes on Escape, and focus goes back to the control that opened it', () => {
@@ -169,8 +175,8 @@ describe('Audience on a wide screen: a popover anchored to its trigger (H75, wid
     const { container, getByLabelText } = render(
       <Header
         start={[
-          { poolId: 'p1', poolLaneId: 'p1-a' },
-          { poolId: 'p3', poolLaneId: 'p3-a' },
+          { groupId: 'p1', groupCategoryId: 'p1-a' },
+          { groupId: 'p3', groupCategoryId: 'p3-a' },
         ]}
       />,
     );
@@ -183,7 +189,7 @@ describe('Audience on a wide screen: a popover anchored to its trigger (H75, wid
 
   it('heads the rows with a search past six diaries, filtering them', () => {
     media(true);
-    const { container, getByLabelText } = render(<Header pools={NINE} />);
+    const { container, getByLabelText } = render(<Header groups={NINE} />);
     fireEvent.click(getByLabelText('Share: Only me'));
     const pop = container.querySelector<HTMLElement>('[data-audience-popover]')!;
     const search = pop.querySelector<HTMLInputElement>('[aria-label="Search"]')!;

@@ -65,7 +65,7 @@ export const metadata: Metadata = {
 
 /**
  * `viewportFit: 'cover'` is load-bearing, not polish: the tab bar, the bottom
- * sheets and the Lanes strip all pad themselves with `env(safe-area-inset-*)`,
+ * sheets and the Categories strip all pad themselves with `env(safe-area-inset-*)`,
  * and those resolve to 0 under the default viewport. Without this the bar sits
  * under the home indicator on a notched phone and every sheet's last control
  * is half unreachable.
@@ -91,7 +91,7 @@ export const viewport: Viewport = {
   themeColor: '#ffffff',
 };
 
-/** My theme (0059), worn from the first paint as Home's; a pool wears its own on arrival. */
+/** My theme (0059), worn from the first paint as Home's; a group wears its own on arrival. */
 async function myTheme(): Promise<MyTheme> {
   return getMyTheme(await createClient()).catch(() => ({
     home: DEFAULT_THEME.color,
@@ -108,7 +108,7 @@ export default async function RootLayout({ children }: LayoutProps<'/'>) {
       lang="en"
       data-theme={theme.color}
       data-mode={theme.mode}
-      // A pool's page re-wears both before hydrating (lib/theme.ts, wornHere).
+      // A group's page re-wears both before hydrating (lib/theme.ts, wornHere).
       suppressHydrationWarning
       className={`${poppins.variable} h-full antialiased`}
     >

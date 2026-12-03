@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 
 import type { Database } from '@/lib/database.types';
-import { lanePath, splashPath } from '@/lib/routes';
+import { categoryPath, pagePath } from '@/lib/routes';
 
 config({ path: '.env.local', quiet: true });
 
@@ -19,8 +19,8 @@ const admin = createClient<Database>(
 );
 
 let user = '';
-let splash = '';
-let laneId = '';
+let pageId = '';
+let categoryId = '';
 let cookie = '';
 
 test.beforeAll(async () => {
@@ -31,25 +31,25 @@ test.beforeAll(async () => {
   await admin
     .from('profiles')
     .insert({ id: user, display_name: 'Shorty', timezone: 'America/Vancouver' });
-  const lane = await admin
+  const category = await admin
     .from('my_categories')
     .insert({ user_id: user, name: 'Walks', icon: '🚶' })
     .select('id')
     .single();
-  if (lane.error) throw lane.error;
-  laneId = lane.data.id;
+  if (category.error) throw category.error;
+  categoryId = category.data.id;
   const post = await admin
     .from('pages')
     .insert({
       owner_id: user,
       created_by: user,
       title: 'A walk',
-      declared_category_id: lane.data.id,
+      declared_category_id: category.data.id,
     })
     .select('id')
     .single();
   if (post.error) throw post.error;
-  splash = post.data.id;
+  pageId = post.data.id;
 
   const link = await admin.auth.admin.generateLink({ type: 'magiclink', email });
   if (link.error) throw link.error;
@@ -67,7 +67,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  if (splash) await admin.from('pages').delete().eq('id', splash);
+  if (pageId) await admin.from('pages').delete().eq('id', pageId);
   if (user) await admin.auth.admin.deleteUser(user);
 });
 
@@ -79,23 +79,23 @@ test('a uuid link lands on its short id; a malformed id is a missing one', async
   const ref = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).hostname.split('.')[0];
   await page.context().addCookies([{ name: `sb-${ref}-auth-token`, value: cookie, url: baseURL! }]);
 
-  await page.goto(`/splash/${splash}`);
-  expect(new URL(page.url()).pathname).toBe(splashPath(splash));
+  await page.goto(`/page/${pageId}`);
+  expect(new URL(page.url()).pathname).toBe(pagePath(pageId));
   await expect(page.getByText('A walk').first()).toBeVisible();
 
-  await page.goto(`/lane/${laneId.toUpperCase()}`);
-  expect(new URL(page.url()).pathname).toBe(lanePath(laneId));
+  await page.goto(`/category/${categoryId.toUpperCase()}`);
+  expect(new URL(page.url()).pathname).toBe(categoryPath(categoryId));
 
-  // A lane that is not there and an id that is not one: the same 404.
-  const missing = await page.goto(lanePath(crypto.randomUUID()));
-  const malformed = await page.goto('/lane/not-an-id');
+  // A category that is not there and an id that is not one: the same 404.
+  const missing = await page.goto(categoryPath(crypto.randomUUID()));
+  const malformed = await page.goto('/category/not-an-id');
   expect(missing!.status()).toBe(404);
   expect(malformed!.status()).toBe(missing!.status());
 
   // A post that is not there and an id that is not one: the same answer.
-  const gone = await page.goto(splashPath(crypto.randomUUID()));
-  const goneText = await page.locator('[data-splash-gone]').count();
-  const bad = await page.goto('/splash/not-an-id');
+  const gone = await page.goto(pagePath(crypto.randomUUID()));
+  const goneText = await page.locator('[data-page-gone]').count();
+  const bad = await page.goto('/page/not-an-id');
   expect(bad!.status()).toBe(gone!.status());
-  expect(await page.locator('[data-splash-gone]').count()).toBe(goneText);
+  expect(await page.locator('[data-page-gone]').count()).toBe(goneText);
 });

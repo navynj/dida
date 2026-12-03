@@ -30,7 +30,7 @@ describe('the manifest reaches the browser', () => {
 
   it('still guards every page', () => {
     expect(guarded('/')).toBe(true);
-    expect(guarded('/lanes')).toBe(true);
+    expect(guarded('/categories')).toBe(true);
     expect(guarded('/locker')).toBe(true);
     expect(guarded('/now')).toBe(true);
   });

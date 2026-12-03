@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import { COLUMN_MAX_WIDTH } from '@/components/ui/column';
 import { initialsOf } from '@/features/home/grid';
 import { useInputSheet } from '@/features/input-sheet/sheet-provider';
-import { SHEET_MAX_HEIGHT } from '@/features/splash-sheet/splash-sheet';
+import { SHEET_MAX_HEIGHT } from '@/features/page-sheet/page-sheet';
 import { putSigned } from '@/lib/storage/upload';
 
 import { requestAvatarUpload, saveProfile } from './actions';
@@ -22,7 +22,7 @@ type Photo =
 
 /**
  * My profile (0018; 0059): from my face in the header, on Home or among a
- * pool's members — my photo and name alone; the theme is the gear's,
+ * group's members — my photo and name alone; the theme is the gear's,
  * notifications the bell's. A bottom sheet, at every width.
  * Tap the large avatar to pick a photo, crop it square; "Remove photo" goes
  * back to initials; the name is 1–40 characters. Save shows the new face on
@@ -137,7 +137,7 @@ export function ProfileSheet({ onClose }: { onClose: () => void }) {
               aria-label="Choose a photo"
               data-avatar-pick
               onClick={() => picker.current?.click()}
-              className="bg-pool-100 text-pool-500 flex h-28 w-28 items-center justify-center overflow-hidden rounded-full text-3xl font-medium"
+              className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full bg-gray-100 text-3xl font-medium text-gray-500"
             >
               {photo.kind === 'keep' && current?.photo ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -161,7 +161,7 @@ export function ProfileSheet({ onClose }: { onClose: () => void }) {
                 type="button"
                 data-avatar-remove
                 onClick={() => setPhoto(current?.photo ? { kind: 'remove' } : { kind: 'keep' })}
-                className="text-pool-500"
+                className="text-gray-500"
               >
                 Remove photo
               </button>
@@ -174,17 +174,17 @@ export function ProfileSheet({ onClose }: { onClose: () => void }) {
           ) : null}
 
           <label className="flex w-full flex-col gap-1">
-            <span className="text-pool-500 text-xs">Name</span>
+            <span className="text-xs text-gray-500">Name</span>
             <input
               value={name}
               onChange={(event) => setName(event.target.value)}
               maxLength={NAME_MAX + 10}
               aria-label="Name"
               data-profile-name
-              className="text-ink bg-pool-100 rounded-xl px-3 py-2.5 text-base outline-none"
+              className="text-ink rounded-xl bg-gray-100 px-3 py-2.5 text-base outline-none"
             />
             {nameOk ? null : (
-              <span className="text-pool-500 text-xs">
+              <span className="text-xs text-gray-500">
                 {displayName.safeParse(name).error?.issues[0].message}
               </span>
             )}
@@ -194,7 +194,7 @@ export function ProfileSheet({ onClose }: { onClose: () => void }) {
             <button
               type="button"
               onClick={onClose}
-              className="border-pool-200 text-ink flex-1 rounded-full border py-2.5 text-base font-medium"
+              className="text-ink flex-1 rounded-full border border-gray-200 py-2.5 text-base font-medium"
             >
               Cancel
             </button>

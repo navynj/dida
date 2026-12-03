@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 
 import { SignInButton } from '@/features/auth/sign-in-button';
-import { PoolSheet, SheetTitle } from '@/features/pool/sheet';
+import { GroupSheet, SheetTitle } from '@/features/group/sheet';
 
 import { deleteMyAccount, previewAccountDeletion, type DeletionPreview } from './actions';
 
@@ -12,9 +12,9 @@ import { deleteMyAccount, previewAccountDeletion, type DeletionPreview } from '.
 const RETURN_TO = '/?settings=advanced&delete=1';
 
 /**
- * Delete my account (H53), in Home's Advanced tab, small, in Leave Pool's
+ * Delete my account (H53), in Home's Advanced tab, small, in Leave Group's
  * plain words. The sheet says what goes and what stays, lists each
- * pool I own and who takes it, asks for a sign-in within ten minutes and
+ * group I own and who takes it, asks for a sign-in within ten minutes and
  * the word typed. This is the one action that cannot be taken back, so it
  * waits for the server rather than showing itself done.
  */
@@ -27,7 +27,7 @@ export function DeleteAccount() {
         type="button"
         data-delete-account-open
         onClick={() => setOpen(true)}
-        className="text-pool-500 self-start py-2 text-xs"
+        className="self-start py-2 text-xs text-gray-500"
       >
         Delete my account
       </button>
@@ -57,63 +57,63 @@ function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
     };
   }, []);
 
-  const handed = preview?.pools.filter((p) => p.heirId) ?? [];
-  const deleted = preview?.pools.filter((p) => !p.heirId) ?? [];
+  const handed = preview?.groups.filter((p) => p.heirId) ?? [];
+  const deleted = preview?.groups.filter((p) => !p.heirId) ?? [];
 
   return (
-    <PoolSheet label="Delete my account" onClose={onClose}>
+    <GroupSheet label="Delete my account" onClose={onClose}>
       <SheetTitle>Delete your account?</SheetTitle>
-      {preview === null && !message ? <p className="text-pool-500 text-sm">Loading…</p> : null}
+      {preview === null && !message ? <p className="text-sm text-gray-500">Loading…</p> : null}
       {preview ? (
         <div className="text-ink flex flex-col gap-5 text-sm/relaxed" data-delete-account-preview>
           <div>
             <h3 className="mb-1 font-semibold">Deleted for good</h3>
-            <ul className="text-pool-500 list-disc pl-5">
+            <ul className="list-disc pl-5 text-gray-500">
               <li>
                 Your records ({preview.records}) and everything you wrote on anyone’s record, joint
-                records included ({preview.ripples})
+                records included ({preview.notes})
               </li>
               <li>
                 Your replies ({preview.replies}) and reactions ({preview.reactions})
               </li>
               <li>Your photos ({preview.photos}) and your profile photo</li>
-              <li>Your categories ({preview.lanes}), layouts, filings and settings</li>
+              <li>Your categories ({preview.categories}), layouts, filings and settings</li>
               <li>Notifications to and from you, on every device</li>
               <li>Invite links you made</li>
             </ul>
           </div>
           <div>
             <h3 className="mb-1 font-semibold">What stays</h3>
-            <p className="text-pool-500">
+            <p className="text-gray-500">
               What others wrote on your records stays with them, as a joint record of that group.
               Layouts you edited in a group stay with the group.
             </p>
           </div>
           {handed.length > 0 || deleted.length > 0 ? (
-            <div data-delete-account-pools>
+            <div data-delete-account-groups>
               <h3 className="mb-1 font-semibold">Groups you own</h3>
-              <ul className="text-pool-500 flex flex-col gap-1">
-                {handed.map((pool) => (
-                  <li key={pool.poolId} data-pool-heir={pool.poolId}>
-                    {pool.name}: {pool.heirName ?? 'Someone'} becomes the owner
+              <ul className="flex flex-col gap-1 text-gray-500">
+                {handed.map((group) => (
+                  <li key={group.groupId} data-group-heir={group.groupId}>
+                    {group.name}: {group.heirName ?? 'Someone'} becomes the owner
                   </li>
                 ))}
-                {deleted.map((pool) => (
-                  <li key={pool.poolId} data-pool-deleted={pool.poolId}>
-                    {pool.name}: deleted, since you’re its only member
+                {deleted.map((group) => (
+                  <li key={group.groupId} data-group-deleted={group.groupId}>
+                    {group.name}: deleted, since you’re its only member
                   </li>
                 ))}
               </ul>
             </div>
           ) : null}
-          <p className="text-pool-500" data-delete-account-backups>
+          <p className="text-gray-500" data-delete-account-backups>
             Encrypted backups keep a copy for up to 60 days, then it’s gone.
           </p>
         </div>
       ) : null}
 
       {message ? (
-        <p role="alert" className="text-pool-500 mt-4 text-sm">
+        <p role="alert" className="mt-4 text-sm text-gray-500">
           {message}
         </p>
       ) : null}
@@ -130,14 +130,14 @@ function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
       {preview && !signInAgain ? (
         <>
           <label className="mt-6 flex flex-col gap-2">
-            <span className="text-pool-500 text-xs">Type “delete” to confirm</span>
+            <span className="text-xs text-gray-500">Type “delete” to confirm</span>
             <input
               value={typed}
               onChange={(event) => setTyped(event.target.value)}
               data-delete-account-word
               autoComplete="off"
               autoCapitalize="off"
-              className="border-pool-200 text-ink h-12 rounded-xl border px-3 outline-none"
+              className="text-ink h-12 rounded-xl border border-gray-200 px-3 outline-none"
             />
           </label>
           <button
@@ -162,6 +162,6 @@ function DeleteAccountSheet({ onClose }: { onClose: () => void }) {
           </button>
         </>
       ) : null}
-    </PoolSheet>
+    </GroupSheet>
   );
 }

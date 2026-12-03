@@ -175,8 +175,8 @@ function objectKeyOf(url: string): string | null {
 }
 
 /**
- * The URL to draw for one a server signed, outside a ripple's paths:
- * avatars and pool photos (2026-10-30). The first one this browser kept for
+ * The URL to draw for one a server signed, outside a note's paths:
+ * avatars and group photos (2026-10-30). The first one this browser kept for
  * the same object and version, while it has time left; else this one, kept
  * from now on. Who may see a face is still the server's call: only a URL it
  * handed over is ever looked up.
@@ -208,7 +208,7 @@ export function clearMediaUrls(): void {
   changed();
 }
 
-type Ref = { rippleId: string; path: string };
+type Ref = { noteId: string; path: string };
 
 /** What every hook mounted in this tick asked for, per copy, sent as one call. */
 const queued = new Map<MediaVariant, Map<string, Ref>>();

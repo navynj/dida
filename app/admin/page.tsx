@@ -3,35 +3,35 @@ import Link from 'next/link';
 import { AdminFrame, Section, Table } from '@/features/admin/admin-frame';
 import { FUNNEL_HEAD, FunnelTable, funnelCells } from '@/features/admin/funnel-table';
 import { requireAdmin } from '@/lib/admin/access';
-import { activityOf, funnelOf, poolSummaries, withOwnersJoined } from '@/lib/admin/metrics';
+import { activityOf, funnelOf, groupSummaries, withOwnersJoined } from '@/lib/admin/metrics';
 import * as read from '@/lib/admin/queries';
 import { formatAt, zoneOf } from '@/lib/admin/zones';
 
-/** /admin: the funnel, overall and per pool, and which pools are still moving (H71). */
+/** /admin: the funnel, overall and per group, and which groups are still moving (H71). */
 export default async function AdminOverview({ searchParams }: PageProps<'/admin'>) {
   const { db, id } = await requireAdmin();
   const params = await searchParams;
   const zone = zoneOf(params.tz);
-  // The per-pool funnel without my own memberships: I am in every pool.
+  // The per-group funnel without my own memberships: I am in every group.
   const withoutMe = params.me === 'out';
-  const [now, start, pools, readPeople, events, opens, visits] = await Promise.all([
+  const [now, start, groups, readPeople, events, opens, visits] = await Promise.all([
     read.readAt(),
     read.trackingStart(db),
-    read.pools(db),
+    read.groups(db),
     read.people(db),
     read.events(db),
     read.opens(db),
     read.linkVisits(db),
   ]);
-  const people = withOwnersJoined(readPeople, pools);
+  const people = withOwnersJoined(readPeople, groups);
   const activity = activityOf(events, opens);
-  const summaries = poolSummaries(pools, people, events, visits, id, now);
+  const summaries = groupSummaries(groups, people, events, visits, id, now);
   const active = summaries.filter((s) => s.active);
   const inactive = summaries.filter((s) => !s.active);
   const others = people.filter((p) => p.user_id !== id);
-  const perPool = withoutMe ? others : people;
-  const poolLink = (poolId: string, name: string) => (
-    <Link className="underline" href={`/admin/pools/${poolId}?tz=${zone}`}>
+  const perGroup = withoutMe ? others : people;
+  const groupLink = (groupId: string, name: string) => (
+    <Link className="underline" href={`/admin/groups/${groupId}?tz=${zone}`}>
       {name}
     </Link>
   );
@@ -50,7 +50,7 @@ export default async function AdminOverview({ searchParams }: PageProps<'/admin'
         <FunnelTable
           rows={[
             { label: 'Everyone', funnel: funnelOf(people, events, activity, now) },
-            // I am in every pool: my memberships inflate Joined and First splash.
+            // I am in every group: my memberships inflate Joined and First page.
             { label: 'Without me', funnel: funnelOf(others, events, activity, now) },
           ]}
         />
@@ -63,10 +63,10 @@ export default async function AdminOverview({ searchParams }: PageProps<'/admin'
         <Table
           head={['Group', 'Status', 'Last activity by others', 'Last activity (all)']}
           rows={summaries.map((s) => [
-            poolLink(s.pool.group_id, s.pool.name),
+            groupLink(s.group.group_id, s.group.name),
             s.active ? 'active' : 'inactive',
             formatAt(s.lastOthersActivity, zone),
-            <span key="all" className="text-pool-500">
+            <span key="all" className="text-gray-500">
               {formatAt(s.lastActivity, zone)}
             </span>,
           ])}
@@ -80,13 +80,13 @@ export default async function AdminOverview({ searchParams }: PageProps<'/admin'
         <p className="mb-2 flex gap-4">
           <Link
             href={`/admin?tz=${zone}`}
-            className={withoutMe ? 'text-pool-500' : 'font-semibold underline'}
+            className={withoutMe ? 'text-gray-500' : 'font-semibold underline'}
           >
             Everyone
           </Link>
           <Link
             href={`/admin?tz=${zone}&me=out`}
-            className={withoutMe ? 'font-semibold underline' : 'text-pool-500'}
+            className={withoutMe ? 'font-semibold underline' : 'text-gray-500'}
           >
             Without me
           </Link>
@@ -94,12 +94,12 @@ export default async function AdminOverview({ searchParams }: PageProps<'/admin'
         <Table
           head={['Group', 'Link opens', ...FUNNEL_HEAD]}
           rows={summaries.map((s) => [
-            poolLink(s.pool.group_id, s.pool.name),
+            groupLink(s.group.group_id, s.group.name),
             String(s.linkVisits),
             ...funnelCells(
               funnelOf(
-                perPool.filter((p) => p.group_id === s.pool.group_id),
-                events.filter((e) => e.group_id === s.pool.group_id),
+                perGroup.filter((p) => p.group_id === s.group.group_id),
+                events.filter((e) => e.group_id === s.group.group_id),
                 activity,
                 now,
               ),

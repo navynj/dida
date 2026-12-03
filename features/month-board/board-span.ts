@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 
 /**
  * The board shows a week (the default) or a month; remembered per device
- * (review), and per board: Home's choice is Home's, and each pool opens on
+ * (review), and per board: Home's choice is Home's, and each group opens on
  * Week until it is switched there (2026-10-31).
  */
 export type BoardSpan = 'week' | 'month';
@@ -33,7 +33,11 @@ function subscribe(onChange: () => void): () => void {
   };
 }
 
-/** `scope`: a pool's id, for its own span; none for Home's. */
+/**
+ * `scope`: `pool.<group id>` for a group's own span, none for Home's. The
+ * `pool.` prefix is the key a device saved it under before the rename (0079),
+ * kept so a remembered choice survives it.
+ */
 export function useBoardSpan(scope: string | null = null): [BoardSpan, (span: BoardSpan) => void] {
   const span = useSyncExternalStore(
     subscribe,

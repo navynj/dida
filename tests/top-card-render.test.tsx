@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * The top card as the reading surface (H25, review): each ripple's photos
+ * The top card as the reading surface (H25, review): each note's photos
  * under its words, its reaction chips — reacting in place, optimistically —
  * and every reply (on a phone, one line of them); the card keeps its fixed height and
  * fades out what does not fit.
@@ -19,10 +19,10 @@ vi.mock('@/lib/media', () => ({
     Promise.resolve(Object.fromEntries(photos.map((p) => [p.path, `https://signed/${p.path}`]))),
 }));
 const { reacted } = vi.hoisted(() => ({
-  reacted: [] as { rippleId: string; emoji: string; on: boolean }[],
+  reacted: [] as { noteId: string; emoji: string; on: boolean }[],
 }));
 vi.mock('@/features/responses/actions', () => ({
-  setReaction: (input: { rippleId: string; emoji: string; on: boolean }) => {
+  setReaction: (input: { noteId: string; emoji: string; on: boolean }) => {
     reacted.push(input);
     return Promise.resolve({ ok: true });
   },
@@ -38,7 +38,7 @@ import { HomeGround } from '@/features/home/home-ground';
 import { InputSheetProvider } from '@/features/input-sheet/sheet-provider';
 import { PeopleProvider } from '@/features/people/people-provider';
 import type { ReactionRow, ReplyRow } from '@/features/responses/model';
-import { summarizeSplash, type Splash } from '@/features/splash/summary';
+import { summarizePage, type Page } from '@/features/page/summary';
 import type { MyCategory } from '@/lib/queries/profile';
 
 import { written } from './written-on';
@@ -48,7 +48,7 @@ const TODAY = '2026-09-25';
 const ME = 'u-yl';
 const MINA = 'u-mina';
 
-const LANES: MyCategory[] = [
+const CATEGORIES: MyCategory[] = [
   {
     id: 'c-day',
     user_id: ME,
@@ -83,7 +83,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function splash(id: string, title: string): Splash {
+function page(id: string, title: string): Page {
   return written({
     id,
     owner_id: ME,
@@ -108,16 +108,16 @@ function splash(id: string, title: string): Splash {
   });
 }
 
-const reaction = (ripple: string, user: string, emoji: string, at: string): ReactionRow => ({
-  note_id: ripple,
+const reaction = (note: string, user: string, emoji: string, at: string): ReactionRow => ({
+  note_id: note,
   user_id: user,
   emoji,
   created_at: `2026-09-21T${at}:00:00Z`,
   thread_group_id: null,
 });
-const reply = (id: string, ripple: string, body: string, at: string): ReplyRow => ({
+const reply = (id: string, note: string, body: string, at: string): ReplyRow => ({
   id,
-  note_id: ripple,
+  note_id: note,
   author_id: MINA,
   body,
   created_at: `2026-09-22T${at}:00:00Z`,
@@ -127,15 +127,15 @@ const reply = (id: string, ripple: string, body: string, at: string): ReplyRow =
   thread_group_id: null,
 });
 
-/** A post with two ripples: four photos and three replies on the first, one reply on the second. */
+/** A post with two notes: four photos and three replies on the first, one reply on the second. */
 function rich(): Card {
-  const summary = summarizeSplash(splash('rich', 'Tofino'), [], TZ, new Date(`${TODAY}T20:00:00Z`));
+  const summary = summarizePage(page('rich', 'Tofino'), [], TZ, new Date(`${TODAY}T20:00:00Z`));
   return {
     ...placeCard(summary, 'surf\n\nsun', TZ, [
       { id: 'r1', note: 'surf', createdAt: '2026-09-20T17:00:00Z' },
       { id: 'r2', note: 'sun', createdAt: '2026-09-20T18:00:00Z' },
     ]),
-    photos: ['a', 'b', 'c', 'd'].map((p) => ({ rippleId: 'r1', path: `${ME}/${p}.webp` })),
+    photos: ['a', 'b', 'c', 'd'].map((p) => ({ noteId: 'r1', path: `${ME}/${p}.webp` })),
     responded: {
       value: {
         reactions: [reaction('r1', MINA, '❤️', '01'), reaction('r1', ME, '❤️', '02')],
@@ -152,7 +152,7 @@ function rich(): Card {
 }
 
 function plain(): Card {
-  const summary = summarizeSplash(splash('plain', 'Lunch'), [], TZ, new Date(`${TODAY}T20:00:00Z`));
+  const summary = summarizePage(page('plain', 'Lunch'), [], TZ, new Date(`${TODAY}T20:00:00Z`));
   return placeCard(summary, 'noodles', TZ, [
     { id: 'p1', note: 'noodles', createdAt: '2026-09-20T17:00:00Z' },
   ]);
@@ -163,10 +163,10 @@ function home(cards: Card[]) {
     <PeopleProvider me={ME} people={{}}>
       <InputSheetProvider>
         <HomeGround
-          initialView="lane"
+          initialView="category"
           cards={cards}
           pinned={[]}
-          categories={LANES}
+          categories={CATEGORIES}
           today={TODAY}
           timeZone={TZ}
           initials="YL"
@@ -184,22 +184,20 @@ const withAttr = (root: Element, name: string, value: string): HTMLElement =>
 const topCard = (root: Element): HTMLElement =>
   root.querySelector<HTMLElement>('[data-stack-card][data-slot="0"]')!;
 
-describe('the top card reads each ripple in full (H25, review)', () => {
-  it('shows a ripple’s photos under its words: three in a row, "+n" beyond', async () => {
+describe('the top card reads each note in full (H25, review)', () => {
+  it('shows a note’s photos under its words: three in a row, "+n" beyond', async () => {
     const { container } = home([rich()]);
-    const first = topCard(container).querySelector('[data-card-ripple="r1"]')!;
+    const first = topCard(container).querySelector('[data-card-note="r1"]')!;
     expect(first.querySelectorAll('[data-card-photo]')).toHaveLength(3);
     expect(first.querySelector('[data-card-photos-more]')!.textContent).toBe('+1');
     await waitFor(() =>
       expect(first.querySelector('img')!.getAttribute('src')).toBe(`https://signed/${ME}/a.webp`),
     );
-    // The second ripple has words and no photos.
-    expect(
-      topCard(container).querySelector('[data-card-ripple="r2"] [data-card-photos]'),
-    ).toBeNull();
+    // The second note has words and no photos.
+    expect(topCard(container).querySelector('[data-card-note="r2"] [data-card-photos]')).toBeNull();
   });
 
-  it('shows each ripple’s reaction chips, mine marked, and a "+" to add', () => {
+  it('shows each note’s reaction chips, mine marked, and a "+" to add', () => {
     const { container } = home([rich()]);
     const responses = topCard(container).querySelector('[data-card-responses="r1"]')!;
     const heart = responses.querySelector<HTMLElement>('[data-reaction="❤️"]')!;
@@ -208,20 +206,20 @@ describe('the top card reads each ripple in full (H25, review)', () => {
     expect(responses.querySelector('[data-reaction-add]')).not.toBeNull();
   });
 
-  it('shows every reply per ripple on a wide screen, none folded behind "+n" (H42i)', () => {
+  it('shows every reply per note on a wide screen, none folded behind "+n" (H42i)', () => {
     const { container } = home([rich()]);
     const card = topCard(container);
     const first = card.querySelector('[data-card-responses="r1"]')!;
     const lines = [...first.querySelectorAll<HTMLAnchorElement>('[data-card-reply]')];
     expect(lines.map((l) => l.textContent)).toEqual(['so jealous', 'which beach?', 'next time me']);
-    expect(lines[0].getAttribute('href')).toBe('/splash/rich#reply-x1');
-    expect(lines[2].getAttribute('href')).toBe('/splash/rich#reply-x3');
+    expect(lines[0].getAttribute('href')).toBe('/page/rich#reply-x1');
+    expect(lines[2].getAttribute('href')).toBe('/page/rich#reply-x3');
     expect(card.querySelector('[data-card-replies-more]')).toBeNull();
     const second = card.querySelector('[data-card-responses="r2"]')!;
     expect(second.querySelectorAll('[data-card-reply]')).toHaveLength(1);
     expect(second.querySelector('[data-card-replies-more]')).toBeNull();
     // The card body still opens the post.
-    expect(card.querySelector('[data-card-link]')!.getAttribute('href')).toBe('/splash/rich');
+    expect(card.querySelector('[data-card-link]')!.getAttribute('href')).toBe('/page/rich');
   });
 
   it('reacts from the card in place, at once', async () => {
@@ -235,7 +233,7 @@ describe('the top card reads each ripple in full (H25, review)', () => {
     fireEvent.click(withAttr(picker, 'data-reaction-quick', '🔥'));
     expect(withAttr(responses(), 'data-reaction', '🔥').textContent).toContain('1');
     await waitFor(() =>
-      expect(reacted).toEqual([{ rippleId: 'r2', emoji: '🔥', on: true, poolId: null }]),
+      expect(reacted).toEqual([{ noteId: 'r2', emoji: '🔥', on: true, groupId: null }]),
     );
   });
 
@@ -245,13 +243,8 @@ describe('the top card reads each ripple in full (H25, review)', () => {
     expect(topCard(container).querySelector('[data-reactions]')).toBeNull();
   });
 
-  it('offers no reaction on a post with no ripples yet, shared or not (review)', () => {
-    const summary = summarizeSplash(
-      splash('empty', 'Soon'),
-      [],
-      TZ,
-      new Date(`${TODAY}T20:00:00Z`),
-    );
+  it('offers no reaction on a post with no notes yet, shared or not (review)', () => {
+    const summary = summarizePage(page('empty', 'Soon'), [], TZ, new Date(`${TODAY}T20:00:00Z`));
     const empty: Card = {
       ...placeCard(summary, '', TZ, []),
       responded: { value: { reactions: [], replies: [] }, locked: [] },
@@ -308,9 +301,9 @@ describe('the phone’s top card: one line of responses under the fade (H42f)', 
     expect(body.contains(line)).toBe(false);
     expect(body.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(line.className).toContain('shrink-0');
-    expect(line.getAttribute('href')).toBe('/splash/rich#responded');
+    expect(line.getAttribute('href')).toBe('/page/rich#responded');
     // Nothing else returns: no chips, no reply previews, no thread.
-    expect(top.querySelector('[data-reaction], [data-reply], [data-ripple-thread]')).toBeNull();
+    expect(top.querySelector('[data-reaction], [data-reply], [data-note-thread]')).toBeNull();
     expect(top.querySelectorAll('[data-card-response-line]')).toHaveLength(1);
   });
 

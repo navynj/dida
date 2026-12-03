@@ -4,7 +4,7 @@ export type { HomeView } from './scope';
 import type { HomeView } from './scope';
 
 /**
- * The header's segmented toggle, Calendar | Lane | List (round 3; Calendar first): the selected
+ * The header's segmented toggle, Calendar | Category | List (round 3; Calendar first): the selected
  * segment white with blue words — on the water white carries what is
  * chosen (H21c) — the other quiet.
  */
@@ -18,15 +18,15 @@ export function ViewToggle({
   return <SegmentedToggle view={view} onChange={onChange} options={HOME_VIEWS} />;
 }
 
-// Calendar | Lane | List (review): the values are the remembered keys and
+// Calendar | Category | List (review): the values are the remembered keys and
 // the tests' names, the labels what the hand reads.
 export const HOME_VIEWS = [
   { value: 'board', label: 'Calendar' },
-  { value: 'lane', label: 'Category' },
+  { value: 'category', label: 'Category' },
   { value: 'date', label: 'List' },
 ] as const;
 
-/** The same toggle with any segments: a pool's Lane | Date | Members (H23). */
+/** The same toggle with any segments: a group's Category | Date | Members (H23). */
 export function SegmentedToggle<V extends string>({
   view,
   onChange,

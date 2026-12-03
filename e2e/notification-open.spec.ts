@@ -2,26 +2,26 @@ import { config } from 'dotenv';
 import { expect, test, type Page } from '@playwright/test';
 
 import { asAdmin, asUser } from '../tests/as-user';
-import { poolPath, poolSplashPath, urlId } from '@/lib/routes';
+import { groupPath, groupPagePath, urlId } from '@/lib/routes';
 
 config({ path: '.env.local', quiet: true });
 
 /**
  * Opening a notification (H42d): every type opens its record, at the reply
- * or the block it is about, from Home's bell and from the pool's. Two
- * throwaway people in one pool, against the local stack; nothing of anyone
+ * or the block it is about, from Home's bell and from the group's. Two
+ * throwaway people in one group, against the local stack; nothing of anyone
  * else's is read or touched, and both are removed after.
  */
 const admin = asAdmin();
 
 let ana = '';
 let ben = '';
-let pool = '';
-let lane = '';
+let group = '';
+let category = '';
 let cookie = '';
 
 /** What Ana's bell holds, and where each must open. */
-type Case = { name: string; splash: string; title: string; anchor: string | null };
+type Case = { name: string; page: string; title: string; anchor: string | null };
 const cases: Case[] = [];
 
 async function person(name: string): Promise<{ id: string; email: string }> {
@@ -56,12 +56,12 @@ function ok<T>(result: { data: T; error: unknown }): NonNullable<T> {
   return result.data as NonNullable<T>;
 }
 
-/** A block; `side` for one on someone else's record, which carries its pool. */
-async function ripple(who: string, splash: string, note: string, side = false): Promise<string> {
+/** A block; `side` for one on someone else's record, which carries its group. */
+async function note(who: string, page: string, note: string, side = false): Promise<string> {
   return ok(
     await asUser(who)
       .from('notes')
-      .insert({ author_id: who, body: note, page_id: splash, thread_group_id: side ? pool : null })
+      .insert({ author_id: who, body: note, page_id: page, thread_group_id: side ? group : null })
       .select('id')
       .single(),
   ).id;
@@ -73,18 +73,18 @@ async function reply(who: string, rid: string, body: string): Promise<string> {
       p_note: rid,
       p_body: body,
       p_id: crypto.randomUUID(),
-      p_group: pool,
+      p_group: group,
     }),
   )!;
 }
 
-async function ownPoolRecord(who: string, title: string): Promise<string> {
+async function ownGroupRecord(who: string, title: string): Promise<string> {
   const id = crypto.randomUUID();
   ok(
     await asUser(who).rpc('create_own_group_page', {
       p_id: id,
-      p_group: pool,
-      p_group_category: lane,
+      p_group: group,
+      p_group_category: category,
       p_title: title,
     }),
   );
@@ -99,7 +99,7 @@ test.beforeAll(async () => {
   ben = b.id;
   cookie = await sessionCookie(a.email);
 
-  pool = ok(
+  group = ok(
     await asUser(ana).rpc('create_group', {
       p_name: 'Notify',
       p_kind: null as unknown as 'friends',
@@ -107,10 +107,10 @@ test.beforeAll(async () => {
       p_include_history: false,
     }),
   )!;
-  lane = ok(
-    await asUser(ana).from('group_categories').select('id').eq('group_id', pool).single(),
+  category = ok(
+    await asUser(ana).from('group_categories').select('id').eq('group_id', group).single(),
   ).id;
-  const token = ok(await asUser(ana).rpc('create_invite', { p_group: pool }))![0].token;
+  const token = ok(await asUser(ana).rpc('create_invite', { p_group: group }))![0].token;
   ok(
     await asUser(ben).rpc('join_group', { p_token: token, p_links: [], p_include_history: false }),
   );
@@ -123,7 +123,7 @@ test.beforeAll(async () => {
     ok(
       await asUser(ana)
         .from('member_notification_prefs')
-        .upsert({ group_id: pool, user_id: ana, type, value }),
+        .upsert({ group_id: group, user_id: ana, type, value }),
     );
   }
 
@@ -132,8 +132,8 @@ test.beforeAll(async () => {
   ok(
     await asUser(ben).rpc('create_together_page', {
       p_id: tofino,
-      p_group: pool,
-      p_group_category: lane,
+      p_group: group,
+      p_group_category: category,
       p_title: 'Tofino',
       p_icon: '',
       p_declared_start: null as unknown as string,
@@ -141,31 +141,31 @@ test.beforeAll(async () => {
     }),
   );
   ok(await asUser(ben).rpc('add_joint_invitees', { p_page: tofino, p_users: [ana] }));
-  await ripple(ben, tofino, 'Ben’s side');
-  cases.push({ name: 'an invite', splash: tofino, title: 'Tofino', anchor: null });
+  await note(ben, tofino, 'Ben’s side');
+  cases.push({ name: 'an invite', page: tofino, title: 'Tofino', anchor: null });
 
-  // A new post: Ben's own record in the pool.
-  const walk = await ownPoolRecord(ben, 'Night walk');
-  await ripple(ben, walk, 'Down to the water');
-  cases.push({ name: 'a new post', splash: walk, title: 'Night walk', anchor: null });
+  // A new post: Ben's own record in the group.
+  const walk = await ownGroupRecord(ben, 'Night walk');
+  await note(ben, walk, 'Down to the water');
+  cases.push({ name: 'a new post', page: walk, title: 'Night walk', anchor: null });
 
-  // A reply on my record: Ana's own in the pool, Ben replying to her block.
-  const mine = await ownPoolRecord(ana, 'Ana’s soup');
-  const soup = await ripple(ana, mine, 'Miso, again');
+  // A reply on my record: Ana's own in the group, Ben replying to her block.
+  const mine = await ownGroupRecord(ana, 'Ana’s soup');
+  const soup = await note(ana, mine, 'Miso, again');
   const onMine = await reply(ben, soup, 'Looks good');
   cases.push({
     name: 'a reply on my record',
-    splash: mine,
+    page: mine,
     title: 'Ana’s soup',
     anchor: `reply-${onMine}`,
   });
 
   // A reply on theirs: Ana's side on Ben's record, Ben replying to it.
-  const side = await ripple(ana, tofino, 'My side of Tofino');
+  const side = await note(ana, tofino, 'My side of Tofino');
   const onTheirs = await reply(ben, side, 'Yes!');
   cases.push({
     name: 'a reply on their record',
-    splash: tofino,
+    page: tofino,
     title: 'Tofino',
     anchor: `reply-${onTheirs}`,
   });
@@ -174,13 +174,13 @@ test.beforeAll(async () => {
   ok(
     await asUser(ben)
       .from('note_reactions')
-      .insert({ note_id: soup, user_id: ben, emoji: '👏', thread_group_id: pool }),
+      .insert({ note_id: soup, user_id: ben, emoji: '👏', thread_group_id: group }),
   );
-  cases.push({ name: 'a reaction', splash: mine, title: 'Ana’s soup', anchor: `block-${soup}` });
+  cases.push({ name: 'a reaction', page: mine, title: 'Ana’s soup', anchor: `block-${soup}` });
 });
 
 test.afterAll(async () => {
-  if (pool) await admin.from('groups').delete().eq('id', pool);
+  if (group) await admin.from('groups').delete().eq('id', group);
   for (const id of [ana, ben].filter(Boolean)) {
     await admin.from('notes').delete().eq('author_id', id);
     await admin.from('pages').delete().eq('owner_id', id);
@@ -200,7 +200,7 @@ async function notificationFor(c: Case): Promise<string> {
       .from('notifications')
       .select('id, type, invited, reply_id, note_id')
       .eq('recipient_id', ana)
-      .eq('page_id', c.splash),
+      .eq('page_id', c.page),
   );
   const row = rows.find((r) =>
     c.anchor?.startsWith('reply-')
@@ -213,7 +213,7 @@ async function notificationFor(c: Case): Promise<string> {
   return row!.id;
 }
 
-for (const from of ['Home', 'the pool'] as const) {
+for (const from of ['Home', 'the group'] as const) {
   test(`every notification opens its record at its reply or block, from ${from}`, async ({
     page,
     baseURL,
@@ -222,17 +222,17 @@ for (const from of ['Home', 'the pool'] as const) {
     await signIn(page, baseURL!);
     for (const c of cases) {
       const id = await notificationFor(c);
-      await page.goto(from === 'Home' ? '/' : poolPath(pool));
+      await page.goto(from === 'Home' ? '/' : groupPath(group));
       const bell = page.locator('[data-notifications-bell]:visible').first();
       await expect(bell).toBeVisible({ timeout: 90_000 });
       await bell.click();
       await page.locator(`[data-notification="${id}"]`).click();
 
-      const sheet = page.locator('[data-splash-page]:visible').first();
+      const sheet = page.locator('[data-page-view]:visible').first();
       await expect(sheet, `${c.name} from ${from}`).toBeVisible({ timeout: 60_000 });
       await expect(sheet).toContainText(c.title);
-      expect(await page.locator('[data-splash-gone]').count(), c.name).toBe(0);
-      expect(new URL(page.url()).pathname, c.name).toContain(urlId(c.splash));
+      expect(await page.locator('[data-page-gone]').count(), c.name).toBe(0);
+      expect(new URL(page.url()).pathname, c.name).toContain(urlId(c.page));
       if (c.anchor) {
         await expect(page.locator(`[id="${c.anchor}"]`), `${c.name} at its anchor`).toBeVisible();
         await expect(page.locator(`[id="${c.anchor}"]`)).toBeInViewport();
@@ -246,7 +246,7 @@ async function sheetBox(page: Page) {
   // After the rise.
   await page.waitForTimeout(600);
   return page.evaluate(() => {
-    const box = document.querySelector('[data-splash-modal] [data-splash-sheet]')!;
+    const box = document.querySelector('[data-page-modal] [data-page-sheet]')!;
     const r = box.getBoundingClientRect();
     return {
       top: r.top,
@@ -278,7 +278,7 @@ test('a notification opens its sheet at once, and its page lands in place at the
   // The record's page, prefetch and navigation alike, held back.
   const DELAY_MS = 3_000;
   await page.route(
-    (url) => url.pathname === poolSplashPath(pool, c.splash),
+    (url) => url.pathname === groupPagePath(group, c.page),
     async (route) => {
       await new Promise((resolve) => setTimeout(resolve, DELAY_MS));
       await route.continue();
@@ -308,35 +308,35 @@ test('a notification opens its sheet at once, and its page lands in place at the
       ) {
         w.__header = performance.now();
       }
-      const page = document.querySelector('[data-splash-modal] [data-splash-page]');
+      const page = document.querySelector('[data-page-modal] [data-page-view]');
       if (page && w.__adopted === null) {
-        const sheet = page.closest<HTMLElement>('[data-splash-sheet]')!;
+        const sheet = page.closest<HTMLElement>('[data-page-sheet]')!;
         w.__adopted = getComputedStyle(sheet).transform;
       }
-      if (document.querySelector('[data-splash-leaving]')) w.__ghosts = 1;
+      if (document.querySelector('[data-page-leaving]')) w.__ghosts = 1;
     }).observe(document.body, { childList: true, subtree: true });
   });
   await row.click();
 
-  const opening = page.locator('[data-splash-opening]');
+  const opening = page.locator('[data-page-opening]');
   await expect(opening).toBeVisible();
   await expect(opening.locator('[data-opening-title]')).toHaveText(c.title);
-  await expect(opening.locator('[data-splash-skeleton]')).toBeVisible();
+  await expect(opening.locator('[data-page-skeleton]')).toBeVisible();
   const { tap, header } = await page.evaluate(() => {
     const w = window as unknown as { __tap: number; __header: number };
     return { tap: w.__tap, header: w.__header };
   });
   expect(header - tap, 'the header and skeleton within 100ms of the tap').toBeLessThan(100);
   // The page is still on its way: the skeleton holds, no other sheet.
-  await expect(page.locator('[data-splash-page]')).toHaveCount(0);
+  await expect(page.locator('[data-page-view]')).toHaveCount(0);
   const before = await sheetBox(page);
   expectSheetHeight(before);
 
-  const landed = page.locator('[data-splash-page]:visible');
+  const landed = page.locator('[data-page-view]:visible');
   await expect(landed).toBeVisible({ timeout: 60_000 });
   await expect(landed).toContainText(c.title);
   await expect(opening).toHaveCount(0);
-  await expect(page.locator('[data-splash-modal]')).toHaveCount(1);
+  await expect(page.locator('[data-page-modal]')).toHaveCount(1);
   await expect(page.locator(`[id="${c.anchor}"]`)).toBeInViewport();
   const { adopted, ghosts } = await page.evaluate(() => {
     const w = window as unknown as { __adopted: string; __ghosts: number };

@@ -8,7 +8,7 @@ import { usePrefersReducedMotion } from '@/components/ui/waves/use-reduced-motio
 import type { MyCategory } from '@/lib/queries/profile';
 
 import { CARD_PX, CardFace, face, TINT_STEP } from './card-face';
-import { cardDate, cardLane, postIcon, type Card } from './grid';
+import { cardDate, cardCategory, postIcon, type Card } from './grid';
 import type { Flip } from './use-flip';
 
 /** How much of each back card shows above the one in front: its title line. */
@@ -62,7 +62,7 @@ export function FlipBoard({
   initials: string;
 }) {
   const { ids, n, next } = flip;
-  const byId = new Map(cards.map((card) => [card.splash.id, card]));
+  const byId = new Map(cards.map((card) => [card.page.id, card]));
   // Only what can be seen is rendered: the stack's faces, the pile's strips,
   // and the pages turning between them.
   const first = Math.max(0, Math.min(n, next) - PILE_VISIBLE);
@@ -83,11 +83,11 @@ export function FlipBoard({
             const card = byId.get(ids[i]);
             return card ? (
               <Page
-                key={card.splash.id}
+                key={card.page.id}
                 card={card}
                 index={i}
                 flip={flip}
-                lane={categories.find((c) => c.id === cardLane(card.splash)) ?? null}
+                category={categories.find((c) => c.id === cardCategory(card.page)) ?? null}
                 initials={initials}
               />
             ) : null;
@@ -116,13 +116,13 @@ function Page({
   card,
   index,
   flip,
-  lane,
+  category,
   initials,
 }: {
   card: Card;
   index: number;
   flip: Flip;
-  lane: MyCategory | null;
+  category: MyCategory | null;
   initials: string;
 }) {
   const reducedMotion = usePrefersReducedMotion();
@@ -196,14 +196,14 @@ function Page({
     }
   };
 
-  const title = card.splash.title.trim() || card.splash.ghostTitle || 'Untitled';
+  const title = card.page.title.trim() || card.page.ghostTitle || 'Untitled';
   const onTop = i === n;
   const faceSlot = Math.max(0, i - n);
 
   return (
     <>
       <motion.div
-        data-stack-card={card.splash.id}
+        data-stack-card={card.page.id}
         data-slot={i < n ? -1 : faceSlot}
         data-turning={turning ? (forward ? 'down' : 'up') : undefined}
         className="surface surface-edge absolute top-0 origin-bottom overflow-hidden rounded-t-[24px]"
@@ -227,7 +227,7 @@ function Page({
       >
         <CardFace
           card={card}
-          lane={lane}
+          category={category}
           initials={initials}
           edge={onTop ? 'full' : 'top'}
           onClickCapture={guard}
@@ -236,7 +236,7 @@ function Page({
 
       <motion.button
         type="button"
-        data-pile-strip={card.splash.id}
+        data-pile-strip={card.page.id}
         data-pile-slot={i < n ? n - 1 - i : undefined}
         aria-label={`Turn ${title} back up`}
         tabIndex={i < n ? 0 : -1}
@@ -251,21 +251,21 @@ function Page({
           backfaceVisibility: 'hidden',
           pointerEvents: i < n ? 'auto' : 'none',
         }}
-        onPanStart={start(card.splash.id)}
+        onPanStart={start(card.page.id)}
         onPan={onPan}
         onPanEnd={onPanEnd}
         onClickCapture={guard}
-        onClick={() => i < n && flip.bringForward(card.splash.id)}
+        onClick={() => i < n && flip.bringForward(card.page.id)}
       >
         <motion.span
           className="text-ink flex min-w-0 flex-1 items-center gap-1.5"
           style={{ opacity: stripWords }}
         >
-          {postIcon(card.splash, lane) ? (
-            <span aria-hidden>{postIcon(card.splash, lane)}</span>
+          {postIcon(card.page, category) ? (
+            <span aria-hidden>{postIcon(card.page, category)}</span>
           ) : null}
           <span className="min-w-0 flex-1 truncate">{title}</span>
-          <span className="text-pool-500 shrink-0 tabular-nums">{cardDate(card.day)}</span>
+          <span className="shrink-0 text-gray-500 tabular-nums">{cardDate(card.day)}</span>
         </motion.span>
       </motion.button>
     </>

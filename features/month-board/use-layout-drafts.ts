@@ -14,14 +14,14 @@ import { useToast } from '@/components/ui/toast';
 import type { Card } from '@/features/home/grid';
 import type { BoardView } from '@/lib/queries/layouts';
 
-import { revertToPoolLayout, setBoardLayout } from './actions';
+import { revertToGroupLayout, setBoardLayout } from './actions';
 import { clearLayout, mergeLayout, type BoardLayoutJson, type LayoutSource } from './board-layout';
 import { pathsOf } from './handle-math';
 
 /** How long the sliders must rest before a layout is saved (review). */
 export const LAYOUT_SAVE_MS = 400;
 
-/** A splash's unsaved layout: what the board draws, and what the next save sends. */
+/** A page's unsaved layout: what the board draws, and what the next save sends. */
 type Draft = {
   layout: BoardLayoutJson;
   patch: BoardLayoutJson;
@@ -54,7 +54,7 @@ export type EditHow = {
 /** A save the database took: the paths it changed and what they held before, for undo. */
 export type SavedChange = { id: string; before: BoardLayoutJson; paths: string[] };
 
-/** A splash's save, as the toolbar says it: on its way, or done. */
+/** A page's save, as the toolbar says it: on its way, or done. */
 export type SaveStatus = 'saving' | 'saved' | null;
 
 /** The dotted paths a patch sets, so a pending clear of one is forgotten when it is set again. */
@@ -72,18 +72,18 @@ function setPaths(patch: BoardLayoutJson): Set<string> {
 
 /**
  * The Layout panel's unsaved values (review). An edit is drawn on the board
- * at once; once the sliders have rested 400ms, every splash's pending edit
+ * at once; once the sliders have rested 400ms, every page's pending edit
  * is saved through set_board_layout — the patches and clears gathered since
  * the last save, as one — inside a transition, so the saved value holds
  * until the re-read lands (CLAUDE.md, the principle). A draft is dropped
  * once its save is confirmed or refused; a refusal falls back to what was
  * saved, and says why. An edit made while a save is out is kept, and sent
- * after it. Writes go to the pool's layout in a pool, to my Home layout on
+ * after it. Writes go to the group's layout in a group, to my Home layout on
  * Home.
  */
 export function useLayoutDrafts(
   cards: Card[],
-  poolId: string | null,
+  groupId: string | null,
   /** Which view's layouts these are (0045): the Calendar's unless said. */
   view: BoardView = 'calendar',
   /** Told of every save the database took, for undo. */
@@ -93,7 +93,7 @@ export function useLayoutDrafts(
 ) {
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [message, setMessage] = useState<string | null>(null);
-  // Saves out, by splash, and those answered yes since their last edit.
+  // Saves out, by page, and those answered yes since their last edit.
   const [flying, setFlying] = useState<Record<string, number>>({});
   const [saved, setSaved] = useState<Record<string, true>>({});
   const told = useRef(onSaved);
@@ -106,10 +106,10 @@ export function useLayoutDrafts(
     {},
     (current, { id, shown }) => ({ ...current, [id]: shown }),
   );
-  const byId = useMemo(() => new Map(cards.map((c) => [c.splash.id, c])), [cards]);
-  const source: LayoutSource = poolId ? 'pool' : 'home';
+  const byId = useMemo(() => new Map(cards.map((c) => [c.page.id, c])), [cards]);
+  const source: LayoutSource = groupId ? 'group' : 'home';
 
-  /** What the board draws for a splash: its draft, else a save in flight, else what was saved. */
+  /** What the board draws for a page: its draft, else a save in flight, else what was saved. */
   const shown = useCallback(
     (id: string): Shown => {
       const draft = drafts[id];
@@ -206,8 +206,8 @@ export function useLayoutDrafts(
         startTransition(async () => {
           hold({ id, shown: { layout: draft.layout, source } });
           const result = await save({
-            splashId: id,
-            poolId,
+            pageId: id,
+            groupId,
             patch: draft.patch,
             clear: draft.clear,
             view,
@@ -229,10 +229,10 @@ export function useLayoutDrafts(
       }
     }, wait);
     return () => window.clearTimeout(timer);
-  }, [drafts, hold, poolId, save, source, toast, view]);
+  }, [drafts, hold, groupId, save, source, toast, view]);
 
-  /** "Use pool layout": my Home layout gone; the pool's is drawn again at once. */
-  const revertToPool = useCallback(
+  /** "Use group layout": my Home layout gone; the group's is drawn again at once. */
+  const revertToGroup = useCallback(
     (id: string): void => {
       const card = byId.get(id);
       const before = shown(id).layout;
@@ -245,9 +245,9 @@ export function useLayoutDrafts(
       startTransition(async () => {
         hold({
           id,
-          shown: { layout: card?.poolLayout ?? {}, source: card?.poolLayout ? 'pool' : null },
+          shown: { layout: card?.groupLayout ?? {}, source: card?.groupLayout ? 'group' : null },
         });
-        const result = await revertToPoolLayout(id, view);
+        const result = await revertToGroupLayout(id, view);
         if (result.ok) {
           // Undone by writing my Home layout back, whole.
           told.current?.({ id, before, paths: ['piece', 'icon', 'label', 'photos', 'wave'] });
@@ -260,7 +260,7 @@ export function useLayoutDrafts(
     [byId, hold, shown, toast, view],
   );
 
-  /** What the toolbar says of a splash's layout: on its way, saved, or nothing. */
+  /** What the toolbar says of a page's layout: on its way, saved, or nothing. */
   const status = useCallback(
     (id: string): SaveStatus => {
       const draft = drafts[id];
@@ -274,7 +274,7 @@ export function useLayoutDrafts(
   const drawn = useMemo(
     () =>
       cards.map((card) => {
-        const id = card.splash.id;
+        const id = card.page.id;
         if (!drafts[id] && !held[id]) return card;
         const s = shown(id);
         return { ...card, layout: s.layout, layoutSource: s.source };
@@ -288,7 +288,7 @@ export function useLayoutDrafts(
     edit,
     commit,
     discard,
-    revertToPool,
+    revertToGroup,
     status,
     message,
     saving,

@@ -7,21 +7,21 @@ const NID = '0b9f7c8e-2f5d-4c1a-9d3e-6a7b8c9d0e1f';
 
 describe('the open marker', () => {
   it('goes before the hash and comes back out whole', () => {
-    const marked = withOpenMarker('/pool/p/splash/s#reply-r', NID);
-    expect(marked).toBe(`/pool/p/splash/s?src=notif&nid=${NID}#reply-r`);
+    const marked = withOpenMarker('/group/p/page/s#reply-r', NID);
+    expect(marked).toBe(`/group/p/page/s?src=notif&nid=${NID}#reply-r`);
     expect(takeOpenMarker(marked)).toEqual({
-      path: '/pool/p/splash/s#reply-r',
+      path: '/group/p/page/s#reply-r',
       notificationId: NID,
     });
   });
 
   it('keeps other parameters, and leaves an unmarked path alone', () => {
-    expect(takeOpenMarker(`/pool/p?tab=date&src=notif&nid=${NID}`)).toEqual({
-      path: '/pool/p?tab=date',
+    expect(takeOpenMarker(`/group/p?tab=date&src=notif&nid=${NID}`)).toEqual({
+      path: '/group/p?tab=date',
       notificationId: NID,
     });
-    expect(takeOpenMarker('/pool/p?tab=date')).toEqual({
-      path: '/pool/p?tab=date',
+    expect(takeOpenMarker('/group/p?tab=date')).toEqual({
+      path: '/group/p?tab=date',
       notificationId: null,
     });
   });

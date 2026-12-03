@@ -9,7 +9,7 @@ import {
   byThread,
   chipsOf,
   repliesShown,
-  type RippleResponsesValue,
+  type NoteResponsesValue,
   type ThreadLabels,
 } from './model';
 import { ThreadLabel } from './thread-label';
@@ -19,26 +19,26 @@ import { ReactionChips } from './reaction-chips';
 const FACE_PX = 16;
 
 /**
- * What readers left under one ripple, on the top card (H25, review): its
+ * What readers left under one note, on the top card (H25, review): its
  * reaction chips — reacting works here, in place — then every reply, each
  * its author's face and words, none folded behind "+n": the wide card has
  * the room (H42i), and what its height cannot hold runs under its fade. A
  * reply opens the post's sheet scrolled to it; the card reads, the sheet
  * writes. Nothing where nothing was left and nothing can be.
  *
- * On my own record's Home card (`labels`), every pool's thread, each under
- * where it came from ("in Church"); I react in my own, from no pool.
+ * On my own record's Home card (`labels`), every group's thread, each under
+ * where it came from ("in Church"); I react in my own, from no group.
  */
 export function CardResponses({
-  rippleId,
+  noteId,
   value,
   canReact,
   href,
   onReact,
   labels,
 }: {
-  rippleId: string;
-  value: RippleResponsesValue;
+  noteId: string;
+  value: NoteResponsesValue;
   canReact: boolean;
   /** The post's sheet: a reply opens it at `#reply-<id>`. */
   href: string;
@@ -47,21 +47,21 @@ export function CardResponses({
 }) {
   if (!labels) {
     return (
-      <Thread rippleId={rippleId} value={value} canReact={canReact} href={href} onReact={onReact} />
+      <Thread noteId={noteId} value={value} canReact={canReact} href={href} onReact={onReact} />
     );
   }
   const groups = byThread(value, labels).filter(
     (g, at) =>
       at === 0 ||
-      g.value.reactions.some((r) => r.note_id === rippleId) ||
-      g.value.replies.some((r) => r.note_id === rippleId),
+      g.value.reactions.some((r) => r.note_id === noteId) ||
+      g.value.replies.some((r) => r.note_id === noteId),
   );
   return (
-    <div data-card-threads={rippleId} className="flex flex-col gap-1.5">
+    <div data-card-threads={noteId} className="flex flex-col gap-1.5">
       {groups.map((g) => (
         <Thread
           key={g.key}
-          rippleId={rippleId}
+          noteId={noteId}
           value={g.value}
           canReact={canReact && g.label === null}
           href={href}
@@ -76,7 +76,7 @@ export function CardResponses({
 
 /** One thread's chips and replies, under its label when it has one. */
 function Thread({
-  rippleId,
+  noteId,
   value,
   canReact,
   href,
@@ -84,8 +84,8 @@ function Thread({
   label = null,
   thread,
 }: {
-  rippleId: string;
-  value: RippleResponsesValue;
+  noteId: string;
+  value: NoteResponsesValue;
   canReact: boolean;
   href: string;
   onReact: (emoji: string) => void;
@@ -93,12 +93,12 @@ function Thread({
   thread?: string;
 }) {
   const { me } = usePeople();
-  const chips = chipsOf(value.reactions, rippleId, me ?? '');
-  const { shown } = repliesShown(value.replies, rippleId, true);
+  const chips = chipsOf(value.reactions, noteId, me ?? '');
+  const { shown } = repliesShown(value.replies, noteId, true);
   if (chips.length === 0 && shown.length === 0 && !canReact) return null;
   return (
     <div
-      data-card-responses={rippleId}
+      data-card-responses={noteId}
       data-card-thread={thread}
       className="pointer-events-auto flex flex-col gap-1.5 pt-1.5"
       // Taps here are the card's own: they neither open the post nor start a flip.
@@ -106,7 +106,7 @@ function Thread({
       onClick={(event) => event.stopPropagation()}
     >
       {label ? (
-        // A pool's reactions ride its label's line: "in Church 🙏 2".
+        // A group's reactions ride its label's line: "in Church 🙏 2".
         <div className="flex flex-wrap items-center gap-1.5">
           <ThreadLabel>{label}</ThreadLabel>
           <ReactionChips chips={chips} canReact={canReact} onToggle={onReact} floating />
@@ -126,10 +126,10 @@ function Thread({
                 <Avatar
                   id={reply.author_id}
                   initials=""
-                  className="bg-pool-100 text-pool-500 flex shrink-0 items-center justify-center rounded-full text-[10px]"
+                  className="flex shrink-0 items-center justify-center rounded-full bg-gray-100 text-[10px] text-gray-500"
                   style={{ width: FACE_PX, height: FACE_PX }}
                 />
-                <span className={`truncate ${reply.body === null ? 'text-pool-500' : 'text-ink'}`}>
+                <span className={`truncate ${reply.body === null ? 'text-gray-500' : 'text-ink'}`}>
                   {reply.body ?? 'Hidden by the author'}
                 </span>
               </Link>

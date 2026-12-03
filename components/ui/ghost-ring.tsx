@@ -3,8 +3,8 @@
 import { CommitRing } from '@/components/ui/waves';
 
 /**
- * The ghost ring: the seat of the next record. Its rings ripple outward —
- * the commit ripple's own figure, the invitation being the one still thing
+ * The ghost ring: the seat of the next record. Its rings note outward —
+ * the commit note's own figure, the invitation being the one still thing
  * that moves (SPEC 7 law 3, the stated exception); nested at rest under
  * reduced motion. #0507C9 at reduced opacity, not a paler token (H9a).
  *

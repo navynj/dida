@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { placeCard } from '@/features/home/grid';
-import { poolCards } from '@/features/pool/pool-cards';
-import { authorClock } from '@/features/pool/times';
-import { summarizeSplash, type Splash } from '@/features/splash/summary';
+import { groupCards } from '@/features/group/group-cards';
+import { authorClock } from '@/features/group/times';
+import { summarizePage, type Page } from '@/features/page/summary';
 import { compareNewestFirst } from '@/lib/flow-key';
-import type { PoolRipple, PoolView } from '@/lib/queries/pools';
+import type { GroupNote, GroupView } from '@/lib/queries/groups';
 
 /**
  * A record's day is its author's local date when written (0013), stored;
@@ -16,9 +16,7 @@ const VAN = 'America/Vancouver';
 const SEOUL = 'Asia/Seoul';
 const NOW = new Date('2026-10-24T00:00:00Z');
 
-function splash(
-  over: Partial<Splash> & { id: string; created_at: string; written_on: string },
-): Splash {
+function page(over: Partial<Page> & { id: string; created_at: string; written_on: string }): Page {
   return {
     owner_id: 'u-van',
     title: over.id,
@@ -42,14 +40,14 @@ function splash(
   };
 }
 
-function ripple(
-  over: Partial<PoolRipple> & {
+function note(
+  over: Partial<GroupNote> & {
     id: string;
     page_id: string;
     created_at: string;
     written_on: string;
   },
-): PoolRipple {
+): GroupNote {
   return {
     author_id: 'u-van',
     thread_group_id: null,
@@ -67,23 +65,23 @@ function ripple(
 const LATE = '2026-10-23T06:30:00.000Z';
 
 describe('the author’s local day', () => {
-  it('keeps a splash written at 23:30 in Vancouver on that date for a reader in Seoul', () => {
-    const post = splash({ id: 'late', created_at: LATE, written_on: '2026-10-22' });
-    const block = ripple({
+  it('keeps a page written at 23:30 in Vancouver on that date for a reader in Seoul', () => {
+    const post = page({ id: 'late', created_at: LATE, written_on: '2026-10-22' });
+    const block = note({
       id: 'b',
       page_id: 'late',
       created_at: LATE,
       written_on: '2026-10-22',
     });
     for (const reader of [VAN, SEOUL, 'UTC']) {
-      const card = placeCard(summarizeSplash(post, [block], reader, NOW), 'words', reader);
+      const card = placeCard(summarizePage(post, [block], reader, NOW), 'words', reader);
       expect(card.day, reader).toBe('2026-10-22');
     }
   });
 
-  it('keeps it there in a pool read from Seoul', () => {
-    const view: PoolView = {
-      pool: { id: 'p', name: 'Our Pool', ownerId: 'u-van' },
+  it('keeps it there in a group read from Seoul', () => {
+    const view: GroupView = {
+      group: { id: 'p', name: 'Our Group', ownerId: 'u-van' },
       members: [
         {
           userId: 'u-van',
@@ -102,15 +100,17 @@ describe('the author’s local day', () => {
           timeZone: SEOUL,
         },
       ],
-      lanes: [{ id: 'l', group_id: 'p', name: 'Food', icon: '🍽️', description: null, position: 0 }],
-      placements: [
-        { splashId: 'late', poolId: 'p', poolLaneId: 'l', shared: true, ownerId: 'u-van' },
+      categories: [
+        { id: 'l', group_id: 'p', name: 'Food', icon: '🍽️', description: null, position: 0 },
       ],
-      splashes: [splash({ id: 'late', created_at: LATE, written_on: '2026-10-22' })],
-      ripples: [ripple({ id: 'b', page_id: 'late', created_at: LATE, written_on: '2026-10-22' })],
+      placements: [
+        { pageId: 'late', groupId: 'p', groupCategoryId: 'l', shared: true, ownerId: 'u-van' },
+      ],
+      pages: [page({ id: 'late', created_at: LATE, written_on: '2026-10-22' })],
+      notes: [note({ id: 'b', page_id: 'late', created_at: LATE, written_on: '2026-10-22' })],
       invites: [],
     };
-    const [card] = poolCards(view, 'lane', 'u-seoul', SEOUL, NOW);
+    const [card] = groupCards(view, 'category', 'u-seoul', SEOUL, NOW);
     expect(card.day).toBe('2026-10-22');
   });
 

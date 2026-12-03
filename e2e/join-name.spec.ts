@@ -19,7 +19,7 @@ const admin = createClient<Database>(url, process.env.SUPABASE_SERVICE_ROLE_KEY!
 });
 
 const people: string[] = [];
-let pool = '';
+let group = '';
 let token = '';
 let cookie = '';
 
@@ -68,8 +68,8 @@ test.beforeAll(async () => {
     p_include_history: false,
   });
   if (made.error) throw made.error;
-  pool = made.data!;
-  const invite = await asHost.rpc('create_invite', { p_group: pool });
+  group = made.data!;
+  const invite = await asHost.rpc('create_invite', { p_group: group });
   if (invite.error) throw invite.error;
   token = invite.data![0].token;
 
@@ -78,7 +78,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  if (pool) await admin.from('groups').delete().eq('id', pool);
+  if (group) await admin.from('groups').delete().eq('id', group);
   for (const id of people) await admin.auth.admin.deleteUser(id);
 });
 

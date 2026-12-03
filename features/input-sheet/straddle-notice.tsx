@@ -1,6 +1,6 @@
 'use client';
 
-// DORMANT (H20b): no surface reaches this since the Splash pivot. Kept, with
+// DORMANT (H20b): no surface reaches this since the Page pivot. Kept, with
 // its tests, for P3's Swim. Do not wire it back in; do not delete it.
 
 /**
@@ -22,7 +22,7 @@ export function StraddleNotice({
   onRunInstead?: () => void;
 }) {
   return (
-    <div role="alert" className="bg-pool-100 flex flex-col gap-2 rounded-lg px-3 py-2 text-sm">
+    <div role="alert" className="flex flex-col gap-2 rounded-lg bg-gray-100 px-3 py-2 text-sm">
       <p className="text-ink">That end hasn&rsquo;t happened yet.</p>
       {onRunInstead ? (
         <button
@@ -34,7 +34,7 @@ export function StraddleNotice({
           Start it running from {from} instead
         </button>
       ) : (
-        <p className="text-pool-500">Give it an end that has already passed, or clear it.</p>
+        <p className="text-gray-500">Give it an end that has already passed, or clear it.</p>
       )}
     </div>
   );

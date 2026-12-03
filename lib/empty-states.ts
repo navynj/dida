@@ -13,7 +13,7 @@ export const EMPTY = {
   pastQuiet: 'A quiet day.',
   /** A day ahead: the only one where the absence is of *plans*. */
   futureQuiet: 'Nothing planned yet.',
-  lanes: 'Waves gather here as you drop.',
+  categories: 'Waves gather here as you drop.',
   /** The bell's sheet (H32): what will arrive, not what hasn't. */
   notifications: 'Invites, replies and reactions from your groups gather here.',
 } as const;

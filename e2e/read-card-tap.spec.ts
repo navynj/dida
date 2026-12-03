@@ -41,12 +41,12 @@ test.beforeAll(async () => {
   await admin
     .from('my_theme_settings')
     .upsert({ user_id: user, home_color: 'black', mode: 'light' });
-  const lane = await admin
+  const category = await admin
     .from('my_categories')
     .insert({ user_id: user, name: 'Walks', icon: '🚶' })
     .select('id')
     .single();
-  if (lane.error) throw lane.error;
+  if (category.error) throw category.error;
   for (const [name, back] of [
     ['near', 1],
     ['middle', 5],
@@ -59,7 +59,7 @@ test.beforeAll(async () => {
         created_by: user,
         title: name,
         declared_start: daysAgo(back),
-        declared_category_id: lane.data.id,
+        declared_category_id: category.data.id,
       })
       .select('id')
       .single();

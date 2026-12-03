@@ -7,18 +7,18 @@ import { asAdmin, asUser } from './as-user';
 
 /**
  * The calendar's hand-set layouts (0025), against the real schema with
- * throwaway users: Ana opens a pool and a joint splash with two photos,
- * Ben joins, Cal stays outside. A pool layout is the members'; a Home
- * layout is its person's alone and, once there, ignores the pool's.
+ * throwaway users: Ana opens a group and a joint page with two photos,
+ * Ben joins, Cal stays outside. A group layout is the members'; a Home
+ * layout is its person's alone and, once there, ignores the group's.
  *
  * Needs the local stack; excluded from the CI config like every DB test.
  */
 let ana: string;
 let ben: string;
 let cal: string;
-let pool: string;
-let lane: string;
-let splash: string;
+let group: string;
+let category: string;
+let page: string;
 const PHOTO_A = 'a/photo.one.webp';
 const PHOTO_B = 'a/photo.two.webp';
 
@@ -39,14 +39,14 @@ function set(
   who: string,
   patch: Record<string, unknown>,
   {
-    pool: p = pool,
+    group: p = group,
     clear = [] as string[],
     view,
-  }: { pool?: string | null; clear?: string[]; view?: 'calendar' | 'lane' | 'members' } = {},
+  }: { group?: string | null; clear?: string[]; view?: 'calendar' | 'category' | 'members' } = {},
 ) {
   // No view is the call as the app before 0045 made it: the Calendar's.
   return asUser(who).rpc('set_board_layout', {
-    p_page: splash,
+    p_page: page,
     p_group: p as string,
     p_patch: patch as never,
     p_clear: clear,
@@ -56,13 +56,13 @@ function set(
 
 async function read(
   who: string,
-  scope: 'pool' | 'home',
-  view: 'calendar' | 'lane' | 'members' = 'calendar',
+  scope: 'group' | 'home',
+  view: 'calendar' | 'category' | 'members' = 'calendar',
 ) {
   const { data } = await asUser(who)
     .from('board_layouts')
     .select('layout, scope, user_id, group_id')
-    .eq('page_id', splash)
+    .eq('page_id', page)
     .eq('scope', scope)
     .eq('view', view);
   return (data ?? []) as unknown as {
@@ -86,66 +86,66 @@ beforeAll(async () => {
     p_include_history: false,
   });
   if (made.error) throw made.error;
-  pool = made.data!;
-  lane = (await asAdmin().from('group_categories').select('id').eq('group_id', pool).single()).data!
-    .id;
-  const token = (await asUser(ana).rpc('create_invite', { p_group: pool })).data![0].token;
+  group = made.data!;
+  category = (await asAdmin().from('group_categories').select('id').eq('group_id', group).single())
+    .data!.id;
+  const token = (await asUser(ana).rpc('create_invite', { p_group: group })).data![0].token;
   const joined = await asUser(ben).rpc('join_group', {
     p_token: token,
     p_links: [],
     p_include_history: false,
   });
   if (joined.error) throw joined.error;
-  splash = randomUUID();
+  page = randomUUID();
   const opened = await asUser(ana).rpc('create_together_page', {
-    p_id: splash,
-    p_group: pool,
-    p_group_category: lane,
+    p_id: page,
+    p_group: group,
+    p_group_category: category,
     p_title: 'A weekend',
     p_icon: '',
     p_declared_start: null as unknown as string,
     p_invite_all: false,
   });
   if (opened.error) throw opened.error;
-  const ripple = await asAdmin()
+  const note = await asAdmin()
     .from('notes')
     .insert({
       author_id: ana,
-      page_id: splash,
+      page_id: page,
       body: 'two photos',
       media: [PHOTO_A, PHOTO_B],
     });
-  if (ripple.error) throw ripple.error;
+  if (note.error) throw note.error;
 });
 
 afterAll(async () => {
   const admin = asAdmin();
-  if (pool) await admin.from('groups').delete().eq('id', pool);
+  if (group) await admin.from('groups').delete().eq('id', group);
   for (const id of [ana, ben, cal]) if (id) await admin.auth.admin.deleteUser(id);
 });
 
-describe('a pool layout', () => {
+describe('a group layout', () => {
   it('is set by one member and seen by another', async () => {
     const written = await set(ana, { label: { x: 0.2, tilt: 5 } });
     expect(written.error).toBeNull();
-    const seen = await read(ben, 'pool');
+    const seen = await read(ben, 'group');
     expect(seen).toHaveLength(1);
     expect(seen[0].layout).toEqual({ label: { x: 0.2, tilt: 5 } });
   });
 
-  it('is neither read nor written by someone outside the pool', async () => {
-    expect(await read(cal, 'pool')).toHaveLength(0);
+  it('is neither read nor written by someone outside the group', async () => {
+    expect(await read(cal, 'group')).toHaveLength(0);
     const refused = await set(cal, { label: { y: 1 } });
     expect(refused.error).not.toBeNull();
-    expect((await read(ana, 'pool'))[0].layout).toEqual({ label: { x: 0.2, tilt: 5 } });
+    expect((await read(ana, 'group'))[0].layout).toEqual({ label: { x: 0.2, tilt: 5 } });
   });
 
   it('merges deeply: two patches to different fields of one group both survive', async () => {
     await set(ana, { icon: { size: 2 } });
     await set(ben, { icon: { x: -0.3 } });
-    expect((await read(ana, 'pool'))[0].layout.icon).toEqual({ size: 2, x: -0.3 });
+    expect((await read(ana, 'group'))[0].layout.icon).toEqual({ size: 2, x: -0.3 });
     // The label set before is untouched.
-    expect((await read(ana, 'pool'))[0].layout.label).toEqual({ x: 0.2, tilt: 5 });
+    expect((await read(ana, 'group'))[0].layout.label).toEqual({ x: 0.2, tilt: 5 });
   });
 
   it('patches one photo’s tilt, keeping its size and offsets, the other photo untouched', async () => {
@@ -153,38 +153,38 @@ describe('a pool layout', () => {
       photos: { [PHOTO_A]: { size: 0.6, x: 0.1, y: -1 }, [PHOTO_B]: { size: 0.8 } },
     });
     await set(ben, { photos: { [PHOTO_A]: { tilt: -7 } } });
-    const photos = (await read(ana, 'pool'))[0].layout.photos;
+    const photos = (await read(ana, 'group'))[0].layout.photos;
     expect(photos[PHOTO_A]).toEqual({ size: 0.6, x: 0.1, y: -1, tilt: -7 });
     expect(photos[PHOTO_B]).toEqual({ size: 0.8 });
   });
 
   it('clears by dotted path: only that field goes', async () => {
     await set(ana, {}, { clear: ['icon.size'] });
-    expect((await read(ana, 'pool'))[0].layout.icon).toEqual({ x: -0.3 });
+    expect((await read(ana, 'group'))[0].layout.icon).toEqual({ x: -0.3 });
     // A media path holds dots of its own; a photo's field is read off the end.
     await set(ana, {}, { clear: [`photos.${PHOTO_A}.tilt`] });
-    expect((await read(ana, 'pool'))[0].layout.photos[PHOTO_A]).toEqual({
+    expect((await read(ana, 'group'))[0].layout.photos[PHOTO_A]).toEqual({
       size: 0.6,
       x: 0.1,
       y: -1,
     });
     await set(ana, {}, { clear: [`photos.${PHOTO_B}`] });
-    expect((await read(ana, 'pool'))[0].layout.photos[PHOTO_B]).toBeUndefined();
+    expect((await read(ana, 'group'))[0].layout.photos[PHOTO_B]).toBeUndefined();
     // A group left empty is gone.
     await set(ana, {}, { clear: ['icon.x'] });
-    expect((await read(ana, 'pool'))[0].layout.icon).toBeUndefined();
+    expect((await read(ana, 'group'))[0].layout.icon).toBeUndefined();
   });
 
-  it('drops photos whose media is no longer on the splash, on the next write', async () => {
+  it('drops photos whose media is no longer on the page, on the next write', async () => {
     await asAdmin()
       .from('board_layouts')
       .update({
         layout: { photos: { 'gone/photo.webp': { size: 0.5 }, [PHOTO_A]: { size: 0.6 } } },
       })
-      .eq('page_id', splash)
-      .eq('scope', 'pool');
+      .eq('page_id', page)
+      .eq('scope', 'group');
     await set(ana, { label: { y: 0.5 } });
-    const photos = (await read(ana, 'pool'))[0].layout.photos;
+    const photos = (await read(ana, 'group'))[0].layout.photos;
     expect(photos['gone/photo.webp']).toBeUndefined();
     expect(photos[PHOTO_A]).toEqual({ size: 0.6 });
   });
@@ -239,9 +239,9 @@ describe('a pool layout', () => {
       wave: { on: true, span: 4, x: -3, y: 20 },
     };
     expect((await set(ana, far)).error).toBeNull();
-    expect((await read(ana, 'pool'))[0].layout.photos[PHOTO_A].hidden).toBe(true);
+    expect((await read(ana, 'group'))[0].layout.photos[PHOTO_A].hidden).toBe(true);
     await set(ana, {}, { clear: ['icon', 'label', 'wave', `photos.${PHOTO_A}`] });
-    const left = (await read(ana, 'pool'))[0].layout;
+    const left = (await read(ana, 'group'))[0].layout;
     expect(left.icon).toBeUndefined();
     expect(left.photos?.[PHOTO_A]).toBeUndefined();
     // And back to what the tests after this one expect.
@@ -253,48 +253,48 @@ describe('a pool layout', () => {
   it('takes a label’s width and style and an icon’s tilt (0027), and clears them by path', async () => {
     expect((await set(ana, { icon: { tilt: -8 } })).error).toBeNull();
     await set(ana, {}, { clear: ['icon.tilt'] });
-    expect((await read(ana, 'pool'))[0].layout.icon).toBeUndefined();
+    expect((await read(ana, 'group'))[0].layout.icon).toBeUndefined();
     expect((await set(ana, { label: { width: 1.5, style: 'ink' } })).error).toBeNull();
-    expect((await read(ana, 'pool'))[0].layout.label).toMatchObject({ width: 1.5, style: 'ink' });
+    expect((await read(ana, 'group'))[0].layout.label).toMatchObject({ width: 1.5, style: 'ink' });
     await set(ana, {}, { clear: ['label.width', 'label.style'] });
-    const label = (await read(ana, 'pool'))[0].layout.label;
+    const label = (await read(ana, 'group'))[0].layout.label;
     expect(label.width).toBeUndefined();
     expect(label.style).toBeUndefined();
   });
 });
 
 describe('a Home layout', () => {
-  it('starts as a copy of the pool’s, is mine alone, and is not moved by later pool edits', async () => {
-    const pooled = (await read(ana, 'pool'))[0].layout;
-    expect((await set(ben, { icon: { inline: false } }, { pool: null })).error).toBeNull();
+  it('starts as a copy of the group’s, is mine alone, and is not moved by later group edits', async () => {
+    const grouped = (await read(ana, 'group'))[0].layout;
+    expect((await set(ben, { icon: { inline: false } }, { group: null })).error).toBeNull();
     const mine = await read(ben, 'home');
     expect(mine).toHaveLength(1);
     expect(mine[0].user_id).toBe(ben);
-    expect(mine[0].layout).toEqual({ ...pooled, icon: { inline: false } });
+    expect(mine[0].layout).toEqual({ ...grouped, icon: { inline: false } });
     // Ana cannot see Ben's Home.
     expect(await read(ana, 'home')).toHaveLength(0);
-    // A later pool edit leaves Ben's Home where it was.
+    // A later group edit leaves Ben's Home where it was.
     await set(ana, { label: { x: -0.5 } });
-    expect((await read(ben, 'home'))[0].layout.label).toEqual(pooled.label);
+    expect((await read(ben, 'home'))[0].layout.label).toEqual(grouped.label);
   });
 
-  it('is gone with "Use pool layout", the pool’s showing again', async () => {
+  it('is gone with "Use group layout", the group’s showing again', async () => {
     const { error } = await asUser(ben)
       .from('board_layouts')
       .delete()
-      .eq('page_id', splash)
+      .eq('page_id', page)
       .eq('scope', 'home');
     expect(error).toBeNull();
     expect(await read(ben, 'home')).toHaveLength(0);
-    expect((await read(ben, 'pool'))[0].layout.label.x).toBe(-0.5);
+    expect((await read(ben, 'group'))[0].layout.label.x).toBe(-0.5);
   });
 
-  it('cannot be moved to another person or pool', async () => {
-    await set(ben, { label: { y: 2 } }, { pool: null });
+  it('cannot be moved to another person or group', async () => {
+    await set(ben, { label: { y: 2 } }, { group: null });
     const moved = await asUser(ben)
       .from('board_layouts')
       .update({ user_id: ana })
-      .eq('page_id', splash)
+      .eq('page_id', page)
       .eq('scope', 'home')
       .select();
     expect(moved.error ?? (moved.data?.length === 0 ? 'refused' : null)).not.toBeNull();
@@ -302,45 +302,47 @@ describe('a Home layout', () => {
 });
 
 describe('a layout per view (0045)', () => {
-  it('keeps the Lane view’s apart from the Calendar’s, both ways', async () => {
-    const calendar = (await read(ana, 'pool'))[0].layout;
-    expect((await set(ana, { label: { y: 4 } }, { view: 'lane' })).error).toBeNull();
-    expect((await read(ana, 'pool', 'lane'))[0].layout).toEqual({ label: { y: 4 } });
-    expect((await read(ana, 'pool'))[0].layout).toEqual(calendar);
+  it('keeps the Category view’s apart from the Calendar’s, both ways', async () => {
+    const calendar = (await read(ana, 'group'))[0].layout;
+    expect((await set(ana, { label: { y: 4 } }, { view: 'category' })).error).toBeNull();
+    expect((await read(ana, 'group', 'category'))[0].layout).toEqual({ label: { y: 4 } });
+    expect((await read(ana, 'group'))[0].layout).toEqual(calendar);
     expect((await set(ana, { icon: { tilt: 9 } })).error).toBeNull();
-    expect((await read(ana, 'pool', 'lane'))[0].layout).toEqual({ label: { y: 4 } });
+    expect((await read(ana, 'group', 'category'))[0].layout).toEqual({ label: { y: 4 } });
   });
 
-  it('starts a Home override from the pool’s layout in the same view, and reverts per view', async () => {
-    expect((await set(ben, { icon: { size: 2 } }, { pool: null, view: 'lane' })).error).toBeNull();
-    expect((await read(ben, 'home', 'lane'))[0].layout).toEqual({
+  it('starts a Home override from the group’s layout in the same view, and reverts per view', async () => {
+    expect(
+      (await set(ben, { icon: { size: 2 } }, { group: null, view: 'category' })).error,
+    ).toBeNull();
+    expect((await read(ben, 'home', 'category'))[0].layout).toEqual({
       label: { y: 4 },
       icon: { size: 2 },
     });
-    // "Use pool layout" in the Lane view leaves my Calendar override.
+    // "Use group layout" in the Category view leaves my Calendar override.
     await asUser(ben)
       .from('board_layouts')
       .delete()
-      .eq('page_id', splash)
+      .eq('page_id', page)
       .eq('scope', 'home')
-      .eq('view', 'lane');
-    expect(await read(ben, 'home', 'lane')).toHaveLength(0);
+      .eq('view', 'category');
+    expect(await read(ben, 'home', 'category')).toHaveLength(0);
     expect(await read(ben, 'home')).toHaveLength(1);
   });
 
-  it('keeps Members apart from the Calendar and the Lane view (0047)', async () => {
-    const calendar = (await read(ana, 'pool'))[0].layout;
-    const lane = (await read(ana, 'pool', 'lane'))[0].layout;
+  it('keeps Members apart from the Calendar and the Category view (0047)', async () => {
+    const calendar = (await read(ana, 'group'))[0].layout;
+    const category = (await read(ana, 'group', 'category'))[0].layout;
     expect((await set(ana, { label: { x: 2, tilt: -10 } }, { view: 'members' })).error).toBeNull();
-    expect((await read(ana, 'pool', 'members'))[0].layout).toEqual({ label: { x: 2, tilt: -10 } });
-    expect((await read(ana, 'pool'))[0].layout).toEqual(calendar);
-    expect((await read(ana, 'pool', 'lane'))[0].layout).toEqual(lane);
+    expect((await read(ana, 'group', 'members'))[0].layout).toEqual({ label: { x: 2, tilt: -10 } });
+    expect((await read(ana, 'group'))[0].layout).toEqual(calendar);
+    expect((await read(ana, 'group', 'category'))[0].layout).toEqual(category);
   });
 
   it('refuses a view it does not know', async () => {
     const bad = await asUser(ana).rpc('set_board_layout', {
-      p_page: splash,
-      p_group: pool,
+      p_page: page,
+      p_group: group,
       p_patch: {} as never,
       p_view: 'week',
     });
@@ -348,12 +350,12 @@ describe('a layout per view (0045)', () => {
   });
 });
 
-describe('after leaving the pool', () => {
-  it('keeps the pool’s layout for its members and my Home layout for me; I no longer read the pool’s', async () => {
-    const left = await asUser(ben).rpc('leave_group', { p_group: pool, p_keep: true });
+describe('after leaving the group', () => {
+  it('keeps the group’s layout for its members and my Home layout for me; I no longer read the group’s', async () => {
+    const left = await asUser(ben).rpc('leave_group', { p_group: group, p_keep: true });
     expect(left.error).toBeNull();
-    expect(await read(ben, 'pool')).toHaveLength(0);
-    expect(await read(ana, 'pool')).toHaveLength(1);
+    expect(await read(ben, 'group')).toHaveLength(0);
+    expect(await read(ana, 'group')).toHaveLength(1);
     expect(await read(ben, 'home')).toHaveLength(1);
   });
 });
@@ -365,10 +367,10 @@ describe('Members, stored as members (0048, 0049)', () => {
   });
 
   it('reads the Members view’s layouts, stored as members', async () => {
-    const { getPoolLayouts } = await import('@/lib/queries/layouts');
-    const byMembers = await getPoolLayouts(asUser(ana), pool, 'members');
+    const { getGroupLayouts } = await import('@/lib/queries/layouts');
+    const byMembers = await getGroupLayouts(asUser(ana), group, 'members');
     // Written by the separation test above as label x 2, tilt -10.
-    expect(byMembers[splash]).toMatchObject({ label: { x: 2, tilt: -10 } });
+    expect(byMembers[page]).toMatchObject({ label: { x: 2, tilt: -10 } });
   });
 });
 
@@ -378,15 +380,15 @@ describe('hidden icon and label, the order within a post, videos (0055)', () => 
     order?: string[];
     videos?: Record<string, Record<string, number>>;
   };
-  const pooled = async (): Promise<Laid> => (await read(ana, 'pool'))[0].layout as Laid;
+  const grouped = async (): Promise<Laid> => (await read(ana, 'group'))[0].layout as Laid;
 
   it('takes icon.hidden and label.hidden, and clears them back', async () => {
     expect((await set(ana, { icon: { hidden: true }, label: { hidden: true } })).error).toBeNull();
-    const laid = await pooled();
+    const laid = await grouped();
     expect(laid.icon).toMatchObject({ hidden: true });
     expect(laid.label).toMatchObject({ hidden: true });
     await set(ana, {}, { clear: ['icon.hidden', 'label.hidden'] });
-    const back = await pooled();
+    const back = await grouped();
     expect(back.icon?.hidden).toBeUndefined();
     expect(back.label?.hidden).toBeUndefined();
   });
@@ -401,10 +403,10 @@ describe('hidden icon and label, the order within a post, videos (0055)', () => 
       'icon',
     ];
     expect((await set(ana, { order })).error).toBeNull();
-    expect((await pooled()).order).toEqual(order);
+    expect((await grouped()).order).toEqual(order);
     // Replaced whole, never merged.
     expect((await set(ana, { order: ['icon', 'label'] })).error).toBeNull();
-    expect((await pooled()).order).toEqual(['icon', 'label']);
+    expect((await grouped()).order).toEqual(['icon', 'label']);
   });
 
   it('refuses an order past 40, with a part twice, or with a part it does not know', async () => {
@@ -418,9 +420,9 @@ describe('hidden icon and label, the order within a post, videos (0055)', () => 
   it('lays a video out per id, field by field, as a photo', async () => {
     expect((await set(ana, { videos: { [VIDEO]: { size: 0.6 } } })).error).toBeNull();
     expect((await set(ana, { videos: { [VIDEO]: { tilt: 5, hidden: true } } })).error).toBeNull();
-    expect((await pooled()).videos?.[VIDEO]).toEqual({ size: 0.6, tilt: 5, hidden: true });
+    expect((await grouped()).videos?.[VIDEO]).toEqual({ size: 0.6, tilt: 5, hidden: true });
     await set(ana, {}, { clear: [`videos.${VIDEO}.hidden`] });
-    expect((await pooled()).videos?.[VIDEO]).toEqual({ size: 0.6, tilt: 5 });
+    expect((await grouped()).videos?.[VIDEO]).toEqual({ size: 0.6, tilt: 5 });
     expect((await set(ana, { videos: { 'not-an-id': { size: 1 } } })).error).not.toBeNull();
   });
 
@@ -428,7 +430,7 @@ describe('hidden icon and label, the order within a post, videos (0055)', () => 
     expect(
       (await set(ana, { order: ['label', 'photo:gone/elsewhere.webp', `photo:${PHOTO_A}`] })).error,
     ).toBeNull();
-    expect((await pooled()).order).toEqual(['label', `photo:${PHOTO_A}`]);
+    expect((await grouped()).order).toEqual(['label', `photo:${PHOTO_A}`]);
   });
 });
 
@@ -436,7 +438,7 @@ describe('a label’s style, any record’s to choose (0058)', () => {
   it('takes none, white, ink, outline (0066) and glass, and refuses anything else', async () => {
     for (const style of ['none', 'white', 'ink', 'outline', 'glass']) {
       expect((await set(ana, { label: { style } })).error).toBeNull();
-      expect(((await read(ana, 'pool'))[0].layout.label as { style?: string }).style).toBe(style);
+      expect(((await read(ana, 'group'))[0].layout.label as { style?: string }).style).toBe(style);
     }
     expect((await set(ana, { label: { style: 'pale' } })).error).not.toBeNull();
     // The rule's second fill is drawn, never stored.

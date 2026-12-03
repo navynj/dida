@@ -12,7 +12,7 @@
 #      the service-role key.
 #   4. Dashboard code renders on the server, with one kind of exception: a
 #      client component in features/admin that draws numbers it is handed
-#      (the pool page's charts). It may import react and ./kinds and nothing
+#      (the group page's charts). It may import react and ./kinds and nothing
 #      else, nor read the environment, so it can reach no data, client, key or
 #      other admin code.
 set -euo pipefail

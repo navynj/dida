@@ -7,13 +7,13 @@ import { Avatar } from '@/features/people/avatar';
 import { usePeople } from '@/features/people/people-provider';
 import type { MyCategory } from '@/lib/queries/profile';
 
-import { laneOfCard, type Card } from './grid';
+import { categoryOfCard, type Card } from './grid';
 
 /**
  * Pinned posts as cards (round 3), replacing the black strip: white at 20%
- * on the water. Three lines (review): the lane plainly, no chip; the title
+ * on the water. Three lines (review): the category plainly, no chip; the title
  * large, the contrast carried by size; the author's initials and the latest
- * ripple on one line. One card wide;
+ * note on one line. One card wide;
  * with several, a horizontal snap scroller with the next card peeking at
  * the right edge. A tap brings that post to the top of the stack, and the
  * grid or the list scrolls to it with the ring. Unpinning stays in the top
@@ -51,37 +51,37 @@ export function PinnedCards({
         style={{ scrollPaddingLeft: 16 }}
       >
         {cards.map((card) => {
-          const lane = laneOfCard(card, categories);
-          const title = card.splash.title.trim() || card.splash.ghostTitle || 'Untitled';
-          // The latest ripple: the thread runs oldest first.
+          const category = categoryOfCard(card, categories);
+          const title = card.page.title.trim() || card.page.ghostTitle || 'Untitled';
+          // The latest note: the thread runs oldest first.
           // The last block with words: a photo-only block has none to quote.
-          const excerpt = card.ripples.findLast((r) => r.note)?.note ?? card.body;
+          const excerpt = card.notes.findLast((r) => r.note)?.note ?? card.body;
           return (
             <li
-              key={card.splash.id}
+              key={card.page.id}
               className={`shrink-0 snap-start ${several ? 'w-[calc(100%-2.5rem)]' : 'w-full'}`}
             >
               <button
                 type="button"
-                data-pinned-card={card.splash.id}
-                onClick={() => onPick(card.splash.id)}
+                data-pinned-card={card.page.id}
+                onClick={() => onPick(card.page.id)}
                 className="tint-1 flex w-full flex-col gap-1 rounded-[28px] bg-white/20 px-5 py-4 text-left text-white"
               >
-                {lane ? (
-                  <span data-pinned-lane className="flex min-w-0 items-center gap-1 text-sm">
-                    {lane.icon ? <span aria-hidden>{lane.icon}</span> : null}
-                    <span className="truncate">{lane.name}</span>
+                {category ? (
+                  <span data-pinned-category className="flex min-w-0 items-center gap-1 text-sm">
+                    {category.icon ? <span aria-hidden>{category.icon}</span> : null}
+                    <span className="truncate">{category.name}</span>
                   </span>
                 ) : null}
                 <span data-pinned-title className="min-w-0 truncate text-2xl font-semibold">
-                  {card.splash.icon ? <span aria-hidden>{card.splash.icon} </span> : null}
+                  {card.page.icon ? <span aria-hidden>{card.page.icon} </span> : null}
                   {title}
                 </span>
                 {excerpt ? (
                   <span className="mt-1 flex min-w-0 items-center gap-3 text-sm text-white/60">
                     <Avatar
-                      id={card.ripples.at(-1)?.authorId ?? card.authorId ?? me}
-                      initials={card.ripples.at(-1)?.initials ?? card.author ?? initials}
+                      id={card.notes.at(-1)?.authorId ?? card.authorId ?? me}
+                      initials={card.notes.at(-1)?.initials ?? card.author ?? initials}
                       className="text-main-900/50 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/40 text-xs"
                     />
                     <span data-pinned-excerpt className="min-w-0 truncate">

@@ -13,7 +13,7 @@ import {
 } from '@/features/month-board/layout';
 import { storedAspects, usePhotoAspects, withAspects } from '@/features/month-board/photo-aspects';
 import { useCaptionMeasure } from '@/features/month-board/use-caption-measure';
-import { monthKey } from '@/features/splash/summary';
+import { monthKey } from '@/features/page/summary';
 import type { SignedMedia } from '@/lib/media';
 
 import { Canvas } from './export-canvas';
@@ -38,7 +38,7 @@ const FOOT_PX = 48;
 const SETTLE_MS = 150;
 
 /**
- * The image's page: the range as its title (the pool's name over it, with
+ * The image's page: the range as its title (the group's name over it, with
  * the switch on), the Calendar beneath — a week in two rows, Sun–Wed over
  * Thu–Sat, the eighth cell holding the wordmark; or the month's seven
  * columns, compact as on a phone — and the wordmark at the foot. Told once
@@ -47,17 +47,17 @@ const SETTLE_MS = 150;
 export function ExportBoard({
   redacted,
   range,
-  lanes,
+  categories,
   photos,
   placeName,
   onSettled,
 }: {
   redacted: Redacted;
   range: ShareRange;
-  lanes: Pick<GridColumn, 'id' | 'icon' | 'name'>[];
+  categories: Pick<GridColumn, 'id' | 'icon' | 'name'>[];
   /** My photos, as data URLs, by path. */
   photos: SignedMedia;
-  /** The pool's name, with the switch on; else none. */
+  /** The group's name, with the switch on; else none. */
   placeName: string | null;
   onSettled: (root: HTMLElement) => void;
 }) {
@@ -148,7 +148,7 @@ export function ExportBoard({
           range={range}
           shapes={redacted.shapes}
           photos={photos}
-          lanes={lanes}
+          categories={categories}
         />
       ) : (
         <>
@@ -159,7 +159,7 @@ export function ExportBoard({
                 height={boards[0].height}
                 shapes={redacted.shapes}
                 photos={photos}
-                lanes={lanes}
+                categories={categories}
               />
             </div>
           </Fit>
@@ -181,13 +181,13 @@ function WeekRows({
   range,
   shapes,
   photos,
-  lanes,
+  categories,
 }: {
   boards: BoardLayout[];
   range: ShareRange;
   shapes: ReadonlySet<string>;
   photos: SignedMedia;
-  lanes: Pick<GridColumn, 'id' | 'icon' | 'name'>[];
+  categories: Pick<GridColumn, 'id' | 'icon' | 'name'>[];
 }) {
   const room = EXPORT_H - PAD * 2 - HEAD_PX;
   const least = (room - GAP * 2) / 2;
@@ -198,9 +198,15 @@ function WeekRows({
   return (
     <Fit room={room} height={topH + bottomH + GAP * 2}>
       <div className="flex flex-col" style={{ paddingTop: GAP, gap: GAP }}>
-        <Canvas board={top} height={topH} shapes={shapes} photos={photos} lanes={lanes} />
+        <Canvas board={top} height={topH} shapes={shapes} photos={photos} categories={categories} />
         <div className="relative flex" style={{ height: bottomH }}>
-          <Canvas board={bottom} height={bottomH} shapes={shapes} photos={photos} lanes={lanes} />
+          <Canvas
+            board={bottom}
+            height={bottomH}
+            shapes={shapes}
+            photos={photos}
+            categories={categories}
+          />
           {/* The eighth cell: the wordmark, its line and the range, at its foot. */}
           <div
             data-export-mark

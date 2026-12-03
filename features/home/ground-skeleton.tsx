@@ -18,16 +18,16 @@ import { idFromUrl } from '@/lib/routes';
  */
 export function GroundSkeleton({
   here,
-  poolId: target,
+  groupId: target,
 }: {
-  here: 'home' | 'pool';
-  /** The pool being opened; a route's loading state reads it from the URL. */
-  poolId?: string | null;
+  here: 'home' | 'group';
+  /** The group being opened; a route's loading state reads it from the URL. */
+  groupId?: string | null;
 }) {
   const params = useParams<{ id?: string }>();
-  const poolId = here === 'pool' ? (target ?? (params.id ? idFromUrl(params.id) : null)) : null;
+  const groupId = here === 'group' ? (target ?? (params.id ? idFromUrl(params.id) : null)) : null;
   const { openSheet } = useInputSheet();
-  // A pool's composer needs its lanes, which have not arrived; Home's needs nothing more.
+  // A group's composer needs its categories, which have not arrived; Home's needs nothing more.
   const compose = (): void => {
     if (here === 'home') openSheet();
   };
@@ -59,10 +59,10 @@ export function GroundSkeleton({
           >
             <div className="rounded-[22px] bg-white/20" style={{ height: LOW_CARD_PX }} />
           </div>
-          <GroundFoot here={here} poolId={poolId} onCompose={compose} />
+          <GroundFoot here={here} groupId={groupId} onCompose={compose} />
         </div>
 
-        <GroundFoot slot="wide" here={here} poolId={poolId} onCompose={compose} />
+        <GroundFoot slot="wide" here={here} groupId={groupId} onCompose={compose} />
       </div>
     </div>
   );
@@ -74,13 +74,13 @@ export function GroundSkeleton({
  * the first frame, before any byte arrives. A prefetched place never pends,
  * so a cached switch never flashes it.
  */
-export function PendingPlace({ here, poolId }: { here: 'home' | 'pool'; poolId?: string }) {
+export function PendingPlace({ here, groupId }: { here: 'home' | 'group'; groupId?: string }) {
   const { pending } = useLinkStatus();
   if (!pending) return null;
   return createPortal(
     // Taps on it stay its own: React would carry them up to the link it came from.
     <div className="fixed inset-0 z-40" onClick={(event) => event.stopPropagation()}>
-      <GroundSkeleton here={here} poolId={poolId} />
+      <GroundSkeleton here={here} groupId={groupId} />
     </div>,
     document.body,
   );

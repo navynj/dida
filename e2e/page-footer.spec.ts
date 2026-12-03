@@ -1,7 +1,7 @@
 import { config } from 'dotenv';
 import { expect, test, type Page } from '@playwright/test';
 
-import { splashPath } from '@/lib/routes';
+import { pagePath } from '@/lib/routes';
 
 import { asAdmin } from '../tests/as-user';
 
@@ -40,12 +40,12 @@ test.beforeAll(async () => {
     user: made.data.user,
   };
   me = { id, cookie: 'base64-' + Buffer.from(JSON.stringify(session)).toString('base64url') };
-  const lane = await admin
+  const category = await admin
     .from('my_categories')
     .insert({ user_id: id, name: 'Day', icon: '🌊' })
     .select('id')
     .single();
-  if (lane.error) throw lane.error;
+  if (category.error) throw category.error;
   short = crypto.randomUUID();
   long = crypto.randomUUID();
   const pages = await admin.from('pages').insert([
@@ -54,14 +54,14 @@ test.beforeAll(async () => {
       owner_id: id,
       title: 'A short page',
       declared_start: '2026-11-13',
-      declared_category_id: lane.data.id,
+      declared_category_id: category.data.id,
     },
     {
       id: long,
       owner_id: id,
       title: 'A long page',
       declared_start: '2026-11-12',
-      declared_category_id: lane.data.id,
+      declared_category_id: category.data.id,
     },
   ]);
   if (pages.error) throw pages.error;
@@ -88,8 +88,8 @@ async function open(page: Page, baseURL: string, id: string): Promise<void> {
   await page
     .context()
     .addCookies([{ name: `sb-${ref}-auth-token`, value: me.cookie, url: baseURL }]);
-  await page.goto(splashPath(id));
-  await expect(page.locator('[data-splash-sheet] [data-add-field]')).toBeVisible({
+  await page.goto(pagePath(id));
+  await expect(page.locator('[data-page-sheet] [data-add-field]')).toBeVisible({
     timeout: 90_000,
   });
   // The sheet's rise settled.
@@ -100,12 +100,12 @@ async function open(page: Page, baseURL: string, id: string): Promise<void> {
 async function boxes(page: Page) {
   return page.evaluate(() => {
     const rect = (s: string) => document.querySelector(s)!.getBoundingClientRect();
-    const notes = document.querySelectorAll('[data-splash-sheet] [data-block-entry]');
+    const notes = document.querySelectorAll('[data-page-sheet] [data-block-entry]');
     const last = notes[notes.length - 1].getBoundingClientRect();
-    const body = document.querySelector<HTMLElement>('[data-splash-sheet] [data-sheet-body]')!;
+    const body = document.querySelector<HTMLElement>('[data-page-sheet] [data-sheet-body]')!;
     return {
-      footer: rect('[data-splash-sheet] [data-page-footer]'),
-      sheet: rect('[data-splash-sheet]'),
+      footer: rect('[data-page-sheet] [data-page-footer]'),
+      sheet: rect('[data-page-sheet]'),
       lastBottom: last.bottom,
       room: window.visualViewport!.height,
       scrolls: body.scrollHeight > body.clientHeight + 1,
@@ -151,18 +151,18 @@ test('a long page: the add row stays at the bottom while the notes scroll under 
   expect(Math.abs(b.footer.bottom - b.sheet.bottom)).toBeLessThan(2);
   await expect(page.locator('[data-page-footer]')).toHaveAttribute('data-under', '');
   // Halfway down: still pinned, the notes under it.
-  await page.locator('[data-splash-sheet] [data-sheet-body]').evaluate((el) => {
+  await page.locator('[data-page-sheet] [data-sheet-body]').evaluate((el) => {
     el.scrollTop = (el.scrollHeight - el.clientHeight) / 2;
   });
   b = await boxes(page);
   expect(Math.abs(b.footer.bottom - b.sheet.bottom)).toBeLessThan(2);
   await expect(page.locator('[data-page-footer]')).toHaveAttribute('data-under', '');
-  await expect(page.locator('[data-splash-sheet] [data-add-field]')).toBeInViewport();
+  await expect(page.locator('[data-page-sheet] [data-add-field]')).toBeInViewport();
   if (process.env.SHOT_DIR) {
     await page.screenshot({ path: `${process.env.SHOT_DIR}/footer-long-${info.project.name}.png` });
   }
   // At the end: the last note just above it, nothing under it, no hairline.
-  await page.locator('[data-splash-sheet] [data-sheet-body]').evaluate((el) => {
+  await page.locator('[data-page-sheet] [data-sheet-body]').evaluate((el) => {
     el.scrollTop = el.scrollHeight;
   });
   await expect(page.locator('[data-page-footer]')).not.toHaveAttribute('data-under', '');
@@ -193,20 +193,20 @@ test('on a phone, the add row sits above the keyboard and opens upward', async (
   });
   for (const id of [short, long]) {
     await open(page, baseURL!, id);
-    await page.locator('[data-splash-sheet] [data-add-field]').click();
+    await page.locator('[data-page-sheet] [data-add-field]').click();
     await page.evaluate(
       (px) => (window as unknown as { __keyboard: (px: number) => void }).__keyboard(px),
       KEYBOARD_PX,
     );
     await page.waitForTimeout(400);
-    await page.locator('[data-splash-sheet] [data-add-field]').fill('Three\nshort\nlines');
+    await page.locator('[data-page-sheet] [data-add-field]').fill('Three\nshort\nlines');
     const b = await boxes(page);
     expect(b.room).toBe(844 - KEYBOARD_PX);
     // On the keyboard, Drop in reach, the sheet's top under the 56px band.
     expect(b.footer.bottom).toBeLessThanOrEqual(b.room + 1);
     expect(Math.abs(b.footer.bottom - b.sheet.bottom)).toBeLessThan(2);
     expect(b.sheet.top).toBeGreaterThanOrEqual(0);
-    const drop = (await page.locator('[data-splash-sheet] [data-add-drop]').boundingBox())!;
+    const drop = (await page.locator('[data-page-sheet] [data-add-drop]').boundingBox())!;
     expect(drop.y + drop.height).toBeLessThanOrEqual(b.room);
     if (process.env.SHOT_DIR) {
       await page.screenshot({

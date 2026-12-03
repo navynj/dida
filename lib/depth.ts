@@ -10,8 +10,8 @@
 // The grey ramp's own tokens, so the depth follows the theme (H78).
 export const DEPTH_SURFACES = [
   '#ffffff',
-  'var(--color-pool-100)',
-  'var(--color-pool-200)',
+  'var(--color-gray-100)',
+  'var(--color-gray-200)',
 ] as const;
 
 /**

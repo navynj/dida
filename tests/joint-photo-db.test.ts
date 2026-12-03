@@ -3,8 +3,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { asAdmin, asUser } from './as-user';
 
 /**
- * A joint record's first ripple keeps its photos (2026-10-30): the compose
- * sheet uploaded them, and `createJointSplash` once took only the words, so
+ * A joint record's first note keeps its photos (2026-10-30): the compose
+ * sheet uploaded them, and `createJointPage` once took only the words, so
  * a photo dropped on a joint record was lost and its object left behind.
  *
  * Needs the local stack; the db project runs it.
@@ -26,11 +26,11 @@ vi.mock('@/lib/supabase/server', async () => {
   };
 });
 
-import { createJointSplash } from '@/features/pool/actions';
+import { createJointPage } from '@/features/group/actions';
 
 let ana: string;
-let pool: string;
-let lane: string;
+let group: string;
+let category: string;
 
 beforeAll(async () => {
   const admin = asAdmin();
@@ -48,14 +48,15 @@ beforeAll(async () => {
     p_include_history: false,
   });
   if (made.error) throw made.error;
-  pool = made.data!;
-  lane = (await asUser(ana).from('group_categories').select('id').eq('group_id', pool)).data![0].id;
+  group = made.data!;
+  category = (await asUser(ana).from('group_categories').select('id').eq('group_id', group))
+    .data![0].id;
   as.user = ana;
 });
 
 afterAll(async () => {
   const admin = asAdmin();
-  await admin.from('groups').delete().eq('id', pool);
+  await admin.from('groups').delete().eq('id', group);
   await admin.auth.admin.deleteUser(ana);
 });
 
@@ -63,10 +64,10 @@ describe('a joint record dropped with a photo', () => {
   it('keeps the photo and its size, even with no words', async () => {
     const id = crypto.randomUUID();
     const path = `${ana}/${crypto.randomUUID()}.webp`;
-    const made = await createJointSplash({
+    const made = await createJointPage({
       id,
-      poolId: pool,
-      poolLaneId: lane,
+      groupId: group,
+      groupCategoryId: category,
       title: 'Tofino',
       icon: null,
       body: '',

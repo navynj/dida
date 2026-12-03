@@ -7,11 +7,11 @@ import { VideoPlayer } from '@/components/ui/video-media';
 
 import type { CardPhoto } from './grid';
 
-/** Thumbnails shown in a row under one ripple, before "+n". */
+/** Thumbnails shown in a row under one note, before "+n". */
 export const PHOTOS_SHOWN = 3;
 
 /**
- * One ripple's photos on the top card (review), as its detail shows them:
+ * One note's photos on the top card (review), as its detail shows them:
  * thumbnails across the card's width, up to three in a row, the third
  * carrying "+n" when there are more. Never cropped (review, 2026-10-27):
  * each keeps its own ratio, a third of the width wide, at most twice as
@@ -41,7 +41,7 @@ export function CardPhotos({
           <span
             key={photo.path}
             data-card-photo={photo.path}
-            className={`relative overflow-hidden rounded-md ${known ? '' : 'bg-pool-100'}`}
+            className={`relative overflow-hidden rounded-md ${known ? '' : 'bg-gray-100'}`}
             style={{ aspectRatio: Math.max(known ?? PLACEHOLDER_ASPECT, 1 / MAX_TALL) }}
           >
             {url ? (

@@ -17,22 +17,22 @@ vi.mock('next/navigation', () => ({
 import { CardMenu } from '@/features/home/card-menu';
 import { placeCard, type Card } from '@/features/home/grid';
 import { InputSheetProvider } from '@/features/input-sheet/sheet-provider';
-import { PoolEditScope } from '@/features/pool/edit-scope';
-import type { PoolScope } from '@/features/pool/compose-scope';
-import { summarizeSplash, type Splash } from '@/features/splash/summary';
+import { GroupEditScope } from '@/features/group/edit-scope';
+import type { GroupScope } from '@/features/group/compose-scope';
+import { summarizePage, type Page } from '@/features/page/summary';
 
 import { written } from './written-on';
 
 const ME = 'a1';
 const TZ = 'America/Vancouver';
-const SCOPE: PoolScope = {
-  poolId: 'p-ours',
-  poolName: 'Our Pool',
-  lanes: [{ id: 'l-games', name: 'Games', icon: '🎲' }],
+const SCOPE: GroupScope = {
+  groupId: 'p-ours',
+  groupName: 'Our Group',
+  categories: [{ id: 'l-games', name: 'Games', icon: '🎲' }],
   members: [{ id: ME, name: 'Yoonji', initials: 'YL' }],
 };
 
-function splash(over: Partial<Splash> = {}): Splash {
+function page(over: Partial<Page> = {}): Page {
   return written({
     id: 's-1',
     owner_id: ME,
@@ -58,16 +58,16 @@ function splash(over: Partial<Splash> = {}): Splash {
   });
 }
 
-function card(over: Partial<Card> = {}, row: Partial<Splash> = {}): Card {
-  const summary = summarizeSplash(splash(row), [], TZ, new Date('2026-10-26T20:00:00Z'));
+function card(over: Partial<Card> = {}, row: Partial<Page> = {}): Card {
+  const summary = summarizePage(page(row), [], TZ, new Date('2026-10-26T20:00:00Z'));
   return { ...placeCard(summary, 'dice', TZ, []), editable: true, ...over };
 }
 
-function menu(c: Card, scope: PoolScope | null = SCOPE) {
+function menu(c: Card, scope: GroupScope | null = SCOPE) {
   const inner = <CardMenu card={c} pinned={false} onPin={() => {}} onDelete={() => {}} />;
   const view = render(
     <InputSheetProvider>
-      {scope ? <PoolEditScope scope={scope}>{inner}</PoolEditScope> : inner}
+      {scope ? <GroupEditScope scope={scope}>{inner}</GroupEditScope> : inner}
     </InputSheetProvider>,
   );
   fireEvent.click(view.container.querySelector('[data-card-menu-button]')!);
@@ -77,7 +77,7 @@ function menu(c: Card, scope: PoolScope | null = SCOPE) {
 afterEach(cleanup);
 
 describe('the card’s menu (H45)', () => {
-  it('offers no conversion, in a pool or on Home, for any record', () => {
+  it('offers no conversion, in a group or on Home, for any record', () => {
     for (const [c, scope] of [
       [card(), SCOPE],
       [card(), null],
@@ -98,8 +98,8 @@ describe('the pencil (H45)', () => {
     const onHome = menu(theirs, null);
     expect(onHome.container.querySelector('[data-card-edit]')).not.toBeNull();
     onHome.unmount();
-    const inPool = menu(theirs, SCOPE);
-    expect(inPool.container.querySelector('[data-card-edit]')).toBeNull();
+    const inGroup = menu(theirs, SCOPE);
+    expect(inGroup.container.querySelector('[data-card-edit]')).toBeNull();
   });
 
   it('is not on a record I can neither edit nor file', () => {

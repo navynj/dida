@@ -3,9 +3,9 @@
 import { useCallback, useMemo, useState } from 'react';
 
 import { useInputSheet } from '@/features/input-sheet/sheet-provider';
-import type { PoolScope } from '@/features/pool/compose-scope';
-import type { DropHandoff } from '@/features/splash-sheet/splash-composer';
-import type { ComposerSnapshot } from '@/features/splash-sheet/use-composer';
+import type { GroupScope } from '@/features/group/compose-scope';
+import type { DropHandoff } from '@/features/page-sheet/page-composer';
+import type { ComposerSnapshot } from '@/features/page-sheet/use-composer';
 import type { IsoDate } from '@/lib/time';
 
 import type { Card } from './grid';
@@ -16,7 +16,7 @@ export type StackDraftApi = {
   /** The draft as a card, seated by its date; null when none is open. */
   card: Card | null;
   /** Compose: a new draft on today, or on a day tapped on the calendar (H84), unless one is already open. */
-  open: (pool?: PoolScope | null, day?: IsoDate | null) => void;
+  open: (group?: GroupScope | null, day?: IsoDate | null) => void;
   /** The date committed in the chip: the draft is seated again. */
   reseat: (start: IsoDate, end: IsoDate | null) => void;
   discard: () => void;
@@ -28,13 +28,13 @@ export type StackDraftApi = {
   save: (handoff: DropHandoff, snapshot: ComposerSnapshot) => void;
 };
 
-/** The draft card's state, shared by Home's ground and a pool's (H80). */
+/** The draft card's state, shared by Home's ground and a group's (H80). */
 export function useStackDraft(timeZone: string, today: IsoDate): StackDraftApi {
   const { markDropped, dropFailed } = useInputSheet();
   const [draft, setDraft] = useState<StackDraft | null>(null);
 
   const open = useCallback(
-    (pool: PoolScope | null = null, day: IsoDate | null = null) =>
+    (group: GroupScope | null = null, day: IsoDate | null = null) =>
       setDraft(
         (current) =>
           current ?? {
@@ -43,7 +43,7 @@ export function useStackDraft(timeZone: string, today: IsoDate): StackDraftApi {
             day,
             end: null,
             openedAt: new Date().toISOString(),
-            pool,
+            group,
             snapshot: null,
             error: null,
           },
@@ -67,10 +67,10 @@ export function useStackDraft(timeZone: string, today: IsoDate): StackDraftApi {
       // One render: the draft goes and the post takes its seat, same id.
       setDraft(null);
       markDropped({
-        splash: handoff.splash,
+        page: handoff.page,
         month: handoff.month,
         note: handoff.note,
-        pool: handoff.pool,
+        group: handoff.group,
         home: handoff.home,
       });
       // The commit revalidates: the page comes back with its answer.
@@ -78,7 +78,7 @@ export function useStackDraft(timeZone: string, today: IsoDate): StackDraftApi {
         if (result.ok) return;
         dropFailed(result.message);
         // Nothing was written: the page is a draft again, as it was. Past
-        // the splash, it exists, and only the message stands.
+        // the page, it exists, and only the message stands.
         // A draft opened since is left as it is.
         if (!result.landed)
           setDraft((current) => current ?? { ...was, snapshot, error: result.message });

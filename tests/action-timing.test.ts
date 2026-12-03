@@ -11,9 +11,7 @@ const HOST = 'https://ref.supabase.co';
 // A step says what it touched, never what it carried (lib/observability.ts).
 describe('a server action step, by name', () => {
   it('names a table, a function or a service, and drops the query and every id', () => {
-    expect(stepName(`${HOST}/rest/v1/splashes?id=eq.${ID}&select=*`, 'PATCH')).toBe(
-      'PATCH splashes',
-    );
+    expect(stepName(`${HOST}/rest/v1/pages?id=eq.${ID}&select=*`, 'PATCH')).toBe('PATCH pages');
     expect(stepName(`${HOST}/rest/v1/rpc/move_group_page`, 'POST')).toBe('rpc move_group_page');
     expect(stepName(`${HOST}/auth/v1/user`, 'GET')).toBe('GET auth/user');
     expect(stepName(`${HOST}/storage/v1/object/ripple-media/${ID}/beach.jpg`, 'POST')).toBe(
@@ -26,8 +24,8 @@ describe('a server action step, by name', () => {
     expect(
       describeSteps([
         { name: 'GET auth/user', ms: 91.6, outcome: 200 },
-        { name: 'PATCH splashes', ms: 30_000.2, outcome: 'timeout' },
+        { name: 'PATCH pages', ms: 30_000.2, outcome: 'timeout' },
       ]),
-    ).toBe('GET auth/user 92ms 200 · PATCH splashes 30000ms timeout');
+    ).toBe('GET auth/user 92ms 200 · PATCH pages 30000ms timeout');
   });
 });

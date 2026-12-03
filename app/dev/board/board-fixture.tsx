@@ -14,11 +14,11 @@ import { BoardFrame, MonthBoard } from '@/features/month-board/month-board';
 import { useBoardEditing, useLayoutHistory } from '@/features/month-board/use-board-editing';
 import { useLayoutDrafts } from '@/features/month-board/use-layout-drafts';
 import { PeopleProvider } from '@/features/people/people-provider';
-import { summarizeSplash, type Splash } from '@/features/splash/summary';
+import { summarizePage, type Page } from '@/features/page/summary';
 
 const TZ = 'America/Vancouver';
 const TODAY = '2026-10-23';
-const LANES = [{ id: 'c-food', name: 'Food', icon: '🍜' }];
+const CATEGORIES = [{ id: 'c-food', name: 'Food', icon: '🍜' }];
 
 function fixture(
   id: string,
@@ -27,7 +27,7 @@ function fixture(
   over: Partial<Card> = {},
   icon: string | null = null,
 ): Card {
-  const splash = summarizeSplash(
+  const page = summarizePage(
     {
       id,
       owner_id: 'fixture',
@@ -47,7 +47,7 @@ function fixture(
       ends_at: null,
       created_at: `${day}T18:00:00.000Z`,
       written_on: day,
-    } as unknown as Splash,
+    } as unknown as Page,
     [
       {
         id: `${id}-b`,
@@ -60,7 +60,7 @@ function fixture(
     TZ,
     new Date('2026-10-26T20:00:00.000Z'),
   );
-  return { ...placeCard(splash, '', TZ), ...over };
+  return { ...placeCard(page, '', TZ), ...over };
 }
 
 /** The fixture's scenes: `resize` (the default), `layers`, `captions`, `photos`. */
@@ -96,7 +96,7 @@ const PHOTO_URLS = {
  */
 function photoCards(): Card[] {
   const of = (id: string, paths: string[]): Pick<Card, 'photos'> => ({
-    photos: paths.map((path, at) => ({ rippleId: `${id}-b${at}`, path })),
+    photos: paths.map((path, at) => ({ noteId: `${id}-b${at}`, path })),
   });
   return [
     fixture('ratio-wide', 'Beach', '2026-10-18', of('ratio-wide', ['fixture/wide-2.png'])),
@@ -113,7 +113,7 @@ function photoCards(): Card[] {
 }
 
 const photo = (id: string): Pick<Card, 'photos'> => ({
-  photos: [{ rippleId: `${id}-b`, path: `fixture/${id}.webp` }],
+  photos: [{ noteId: `${id}-b`, path: `fixture/${id}.webp` }],
 });
 
 /**
@@ -162,7 +162,7 @@ function toolbarCards(saved: Record<string, BoardLayoutJson>): Card[] {
   return [
     fixture('full', 'Every part', TODAY, {
       photos: [TALL, SQUARE, 'fixture/square-2.png'].map((path, at) => ({
-        rippleId: `full-b${at}`,
+        noteId: `full-b${at}`,
         path,
       })),
       layout: saved.full ?? { wave: { on: true } },
@@ -196,7 +196,7 @@ function cards(
     fixture('label', 'Lost Ruins of Arnak', '2026-10-19', { layout: layout('label') }),
     fixture('sticker', 'Lynn Canyon', '2026-10-21', { layout: layout('sticker') }),
     fixture('photo', 'Beef Short Rib', '2026-10-23', {
-      photos: [{ rippleId: 'photo-b', path: 'fixture/photo.webp' }],
+      photos: [{ noteId: 'photo-b', path: 'fixture/photo.webp' }],
       layout: layout('photo'),
     }),
   ];
@@ -215,12 +215,12 @@ export function BoardFixture({
   const [saved, setSaved] = useState<Record<string, BoardLayoutJson>>({});
   const shown = useMemo(() => cards(tilt, saved, scene, moved), [tilt, saved, scene, moved]);
   const keep = useCallback<typeof setBoardLayout>(
-    async ({ splashId, patch, clear }) => {
+    async ({ pageId, patch, clear }) => {
       let next: BoardLayoutJson = {};
       setSaved((all) => {
-        const was = all[splashId] ?? shown.find((c) => c.splash.id === splashId)?.layout ?? {};
+        const was = all[pageId] ?? shown.find((c) => c.page.id === pageId)?.layout ?? {};
         next = clearLayout(mergeLayout(was, patch ?? {}), clear ?? []);
-        return { ...all, [splashId]: next };
+        return { ...all, [pageId]: next };
       });
       return { ok: true, layout: next };
     },
@@ -241,7 +241,7 @@ export function BoardFixture({
   });
   const [sheetOpen, setSheetOpen] = useState(false);
   if (sheetOpen && editing.activeId === null) setSheetOpen(false);
-  const topCard = shown.find((c) => c.splash.id === top) ?? null;
+  const topCard = shown.find((c) => c.page.id === top) ?? null;
   return (
     <PeopleProvider me="fixture" people={{}}>
       <div data-board-fixture className="water-ground flex h-dvh flex-col">
@@ -252,7 +252,7 @@ export function BoardFixture({
             onMonth={() => {}}
             today={TODAY}
             onPick={setTop}
-            lanes={LANES}
+            categories={CATEGORIES}
             editing={editing}
             fixturePhotos={PHOTO_URLS}
           />
@@ -262,13 +262,13 @@ export function BoardFixture({
             editing={editing}
             card={topCard}
             recipe={null}
-            layout={drafts.shown(topCard.splash.id).layout}
-            source={drafts.shown(topCard.splash.id).source}
+            layout={drafts.shown(topCard.page.id).layout}
+            source={drafts.shown(topCard.page.id).source}
             home
             view="calendar"
             message={drafts.message}
-            onEdit={(patch, clear) => drafts.edit(topCard.splash.id, patch, clear)}
-            // No pool here to give a layout back to.
+            onEdit={(patch, clear) => drafts.edit(topCard.page.id, patch, clear)}
+            // No group here to give a layout back to.
             onRevert={() => {}}
             onClose={() => setSheetOpen(false)}
           />

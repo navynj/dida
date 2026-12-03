@@ -1,9 +1,9 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
-// Skipped (H24, H20b): Every describe here but the media one: they write a ripple's own date, time, span or
-// parent — fields 0029 freezes: a ripple takes its lane and date from its
-// splash, and nothing writes them again. The machinery they test is the
-// dormant Timer's (inner ripples, timed spans), kept for P3's Swim (H20b);
+// Skipped (H24, H20b): Every describe here but the media one: they write a note's own date, time, span or
+// parent — fields 0029 freezes: a note takes its category and date from its
+// page, and nothing writes them again. The machinery they test is the
+// dormant Timer's (inner notes, timed spans), kept for P3's Swim (H20b);
 // the tests stay, skipped rather than rewritten, until Swim decides what a
 // live record's time belongs to.
 
@@ -11,7 +11,7 @@ import { asAdmin, asUser } from './as-user';
 
 /**
  * Editing and deleting, at the level the rules live: the containment trigger
- * (dormant with inner ripples, H20b), the cascade, and the storage policy.
+ * (dormant with inner notes, H20b), the cascade, and the storage policy.
  * The exclusion constraint is gone (H20c): where a move used to be refused
  * for landing on another record, it now lands.
  */
@@ -323,7 +323,7 @@ describe.skip('correcting a finished end (H17)', () => {
   });
 });
 
-describe.skip('inner ripples are records like any other', () => {
+describe.skip('inner notes are records like any other', () => {
   it('is clamped by the parent when its own time moves', async () => {
     const parent = await insert({ time: '09:00', endedAt: utc('11:00') });
     const inside = await insert({
@@ -368,7 +368,7 @@ describe.skip('inner ripples are records like any other', () => {
       parent: inside.data![0].id,
     });
 
-    expect(error?.message).toMatch(/cannot carry inner ripples/i);
+    expect(error?.message).toMatch(/cannot carry inner notes/i);
   });
 
   it('takes its own media when deleted, leaving the session alone', async () => {

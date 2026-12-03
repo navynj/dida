@@ -36,7 +36,7 @@ export async function dispatchPushes(actorId: string): Promise<void> {
   if (error) throw error;
   const keys = vapidKeys();
   const now = Date.now();
-  // About a record only: one about the pool ("owner", 0063) is written as
+  // About a record only: one about the group ("owner", 0063) is written as
   // pushed already, and would never be claimed here.
   const due = (claimed ?? []).flatMap((row) =>
     row.page_id && row.type !== 'owner' && now - Date.parse(row.created_at) < TOO_LATE_MS
@@ -46,7 +46,7 @@ export async function dispatchPushes(actorId: string): Promise<void> {
   if (!keys || due.length === 0) return;
 
   const recipients = [...new Set(due.map((row) => row.recipient_id))];
-  const [subscriptions, settings, pools, actor] = await Promise.all([
+  const [subscriptions, settings, groups, actor] = await Promise.all([
     service
       .from('push_subscriptions')
       .select('id, user_id, endpoint, p256dh, auth')
@@ -65,7 +65,7 @@ export async function dispatchPushes(actorId: string): Promise<void> {
   const showsTitles = new Set(
     (settings.data ?? []).filter((s) => s.show_titles).map((s) => s.user_id),
   );
-  const poolNames = new Map((pools.data ?? []).map((p) => [p.id, p.name]));
+  const groupNames = new Map((groups.data ?? []).map((p) => [p.id, p.name]));
   const titled = due.filter((row) => showsTitles.has(row.recipient_id));
   const titles = new Map<string, string>();
   if (titled.length > 0) {
@@ -98,7 +98,7 @@ export async function dispatchPushes(actorId: string): Promise<void> {
       .is('read_at', null);
     const payload = pushPayload(row as PushRow, {
       actorName: actor.data?.display_name ?? 'Someone',
-      poolName: poolNames.get(row.group_id) ?? 'a group',
+      groupName: groupNames.get(row.group_id) ?? 'a group',
       title: showsTitles.has(row.recipient_id) ? (titles.get(row.page_id) ?? null) : null,
       unread: unread ?? 0,
     });

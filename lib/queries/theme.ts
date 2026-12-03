@@ -7,13 +7,13 @@ import {
   DEFAULT_THEME,
   SIGNED_OUT_THEME,
   type MyTheme,
-  type PoolColors,
+  type GroupColors,
 } from '@/lib/theme';
 import { getAuthUser, getMyProfile, type DuringClient } from '@/lib/queries/profile';
 
 /**
  * My theme (0059): my Home colour, my mode, whether my colour applies in
- * every pool — from my own settings, which nobody else reads; before I
+ * every group — from my own settings, which nobody else reads; before I
  * have a row, what my profile held (0032), then the app's.
  */
 export const getMyTheme = cache(async (supabase: DuringClient): Promise<MyTheme> => {
@@ -35,25 +35,25 @@ export const getMyTheme = cache(async (supabase: DuringClient): Promise<MyTheme>
   return { home: theme.color, mode: theme.mode, everywhere: false };
 });
 
-/** A pool's colour and mine there (0059), each with its mode (0062). */
-export async function getPoolColors(
+/** A group's colour and mine there (0059), each with its mode (0062). */
+export async function getGroupColors(
   supabase: DuringClient,
-  poolId: string,
+  groupId: string,
   me: string,
-): Promise<PoolColors> {
-  const [pool, mine] = await Promise.all([
-    supabase.from('groups').select('theme, theme_mode').eq('id', poolId).maybeSingle(),
+): Promise<GroupColors> {
+  const [group, mine] = await Promise.all([
+    supabase.from('groups').select('theme, theme_mode').eq('id', groupId).maybeSingle(),
     supabase
       .from('member_group_settings')
       .select('theme, theme_mode')
-      .eq('group_id', poolId)
+      .eq('group_id', groupId)
       .eq('user_id', me)
       .maybeSingle(),
   ]);
   return {
-    pool: asThemeColor(pool.data?.theme),
+    group: asThemeColor(group.data?.theme),
     mine: asThemeColor(mine.data?.theme),
-    poolMode: asThemeMode(pool.data?.theme_mode),
+    groupMode: asThemeMode(group.data?.theme_mode),
     mineMode: asThemeMode(mine.data?.theme_mode),
   };
 }

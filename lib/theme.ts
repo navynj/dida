@@ -164,7 +164,7 @@ export const THEMES = [
  * Pastel mode (0036, Yoonji's mockups): a white ground; its words and marks
  * in each colour's soft `tone` (below 3:1 on white, by her choice for this
  * mode); its accent and filled labels in the `fill`; cards in a near-white
- * `card` tint, the ones beneath deepening through `stack`; lane rules in
+ * `card` tint, the ones beneath deepening through `stack`; category rules in
  * `rule`. Words on a fill and body text take this soft grey, 4.5:1 or
  * better on every fill (tests/theme.test.tsx).
  */
@@ -205,34 +205,34 @@ export function asTheme(color: unknown, mode: unknown): Theme {
   };
 }
 
-/** What I set for my theme (0059): my Home colour, my mode, and whether my colour applies in every pool. */
+/** What I set for my theme (0059): my Home colour, my mode, and whether my colour applies in every group. */
 export type MyTheme = { home: ThemeColor; mode: ThemeMode; everywhere: boolean };
 
 /**
- * A pool's two sources (0059): its members' colour, and mine there; each
+ * A group's two sources (0059): its members' colour, and mine there; each
  * with the mode chosen with it (0062), absent or null for my Home mode.
  */
-export type PoolColors = {
-  pool: ThemeColor | null;
+export type GroupColors = {
+  group: ThemeColor | null;
   mine: ThemeColor | null;
-  poolMode?: ThemeMode | null;
+  groupMode?: ThemeMode | null;
   mineMode?: ThemeMode | null;
 };
 
 /**
- * What a place wears (0059, Yoonji, in the session). In a pool: my colour
- * here ?? my Home colour if I apply it everywhere ?? the pool's ?? my Home
- * colour ?? the app's. On Home (no pool): my Home colour ?? the app's. A
+ * What a place wears (0059, Yoonji, in the session). In a group: my colour
+ * here ?? my Home colour if I apply it everywhere ?? the group's ?? my Home
+ * colour ?? the app's. On Home (no group): my Home colour ?? the app's. A
  * colour and its mode are one choice (0062): the mode comes from the source
- * the colour came from — mine here or the pool's when chosen with it — and
+ * the colour came from — mine here or the group's when chosen with it — and
  * is otherwise my Home mode.
  */
-export function resolveTheme(mine: Partial<MyTheme> | null, place: PoolColors | null): Theme {
+export function resolveTheme(mine: Partial<MyTheme> | null, place: GroupColors | null): Theme {
   const home = mine?.home ?? null;
   const homeMode = mine?.mode ?? DEFAULT_THEME.mode;
   if (place?.mine) return { color: place.mine, mode: place.mineMode ?? homeMode };
   if (place && mine?.everywhere && home) return { color: home, mode: homeMode };
-  if (place?.pool) return { color: place.pool, mode: place.poolMode ?? homeMode };
+  if (place?.group) return { color: place.group, mode: place.groupMode ?? homeMode };
   return { color: home ?? DEFAULT_THEME.color, mode: homeMode };
 }
 
@@ -247,9 +247,9 @@ export function asThemeMode(value: unknown): ThemeMode | null {
 }
 
 /**
- * The first paint of a pool loaded directly (a reload, a link): <html> is
+ * The first paint of a group loaded directly (a reload, a link): <html> is
  * the root layout's, Home's, so a line run as the page is read puts the
- * pool's colour and mode on it before anything shows. Both values are the
+ * group's colour and mode on it before anything shows. Both values are the
  * fixed keys of lib/theme.ts, never anyone's text.
  */
 export function wornHere(theme: Theme): string {

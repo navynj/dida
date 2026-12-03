@@ -1,9 +1,9 @@
 import { dayOf, flowInstant } from '@/lib/flow-key';
 import type { DuringClient } from '@/lib/queries/profile';
-import { WITH_SPLASH, type RippleWithSplash } from '@/lib/queries/ripples';
+import { WITH_PAGE, type NoteWithPage } from '@/lib/queries/notes';
 import type { IsoDate } from '@/lib/time';
 
-export type TrailDay = { date: IsoDate; ripples: RippleWithSplash[] };
+export type TrailDay = { date: IsoDate; notes: NoteWithPage[] };
 
 /**
  * My whole archive, newest first: every top-level block, with its post.
@@ -25,17 +25,17 @@ export type TrailDay = { date: IsoDate; ripples: RippleWithSplash[] };
 export async function getMyTrail(
   supabase: DuringClient,
   authorId: string,
-): Promise<RippleWithSplash[]> {
+): Promise<NoteWithPage[]> {
   // Newest written first (H24): a block is placed by its post, and within it
   // by when it was written; its own date orders nothing.
   const { data, error } = await supabase
     .from('notes')
-    .select(WITH_SPLASH)
+    .select(WITH_PAGE)
     .eq('author_id', authorId)
     .is('parent_note_id', null)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
-    .returns<RippleWithSplash[]>();
+    .returns<NoteWithPage[]>();
 
   if (error) throw error;
   return data;
@@ -49,19 +49,19 @@ export async function getMyTrail(
  * the coalesced day (H20c, H21f): the annotation's date, else the post's
  * declared date, else the author-local date the block was written.
  */
-export function groupByDay(ripples: RippleWithSplash[], timeZone: string): TrailDay[] {
-  const byDay = new Map<IsoDate, RippleWithSplash[]>();
-  for (const ripple of ripples) {
-    const date = dayOf(ripple, timeZone);
+export function groupByDay(notes: NoteWithPage[], timeZone: string): TrailDay[] {
+  const byDay = new Map<IsoDate, NoteWithPage[]>();
+  for (const note of notes) {
+    const date = dayOf(note, timeZone);
     const day = byDay.get(date);
-    if (day) day.push(ripple);
-    else byDay.set(date, [ripple]);
+    if (day) day.push(note);
+    else byDay.set(date, [note]);
   }
 
   return [...byDay.entries()]
     .sort(([a], [b]) => (a < b ? 1 : a > b ? -1 : 0))
     .map(([date, rows]) => ({
       date,
-      ripples: [...rows].sort((a, b) => flowInstant(a, timeZone) - flowInstant(b, timeZone)),
+      notes: [...rows].sort((a, b) => flowInstant(a, timeZone) - flowInstant(b, timeZone)),
     }));
 }

@@ -45,7 +45,7 @@ import {
   UNSUPPORTED_PHOTO,
 } from '@/features/people/crop';
 import { PeopleProvider } from '@/features/people/people-provider';
-import { RippleThread } from '@/features/splash/ripple-thread';
+import { NoteThread } from '@/features/page/note-thread';
 import type { Person } from '@/lib/queries/people';
 
 const TZ = 'America/Vancouver';
@@ -71,8 +71,8 @@ function home(people: Record<string, Person>) {
           topParam={null}
           board="stair"
         />
-        {/* Elsewhere a face is drawn: a thread with one ripple of mine and one of Mina's. */}
-        <RippleThread
+        {/* Elsewhere a face is drawn: a thread with one note of mine and one of Mina's. */}
+        <NoteThread
           initials="YL"
           authorId={ME}
           entries={[
@@ -85,7 +85,7 @@ function home(people: Record<string, Person>) {
   );
 }
 
-/** My face on Home: the foot's Home place (no face floats above the lanes any more, review). */
+/** My face on Home: the foot's Home place (no face floats above the categories any more, review). */
 const avatar = (root: Element) =>
   root.querySelector<HTMLElement>(
     '[data-home-foot="phone"] [data-home-tab] [data-avatar-photo], [data-home-foot="phone"] [data-home-tab] span',

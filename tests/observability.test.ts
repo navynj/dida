@@ -31,7 +31,7 @@ describe('what reaches Sentry (privacy first)', () => {
       message: `Invalid key: ${USER}/beach day.jpg`,
       request: {
         method: 'POST',
-        url: 'https://example.app/splash/42?write=1&token=secret',
+        url: 'https://example.app/page/42?write=1&token=secret',
         data: { title: 'my diary', note: 'what I wrote' },
         cookies: { 'sb-access-token': 'x' },
         headers: { authorization: 'Bearer x' },
@@ -61,7 +61,7 @@ describe('what reaches Sentry (privacy first)', () => {
         }[];
       };
     };
-    expect(event.request).toEqual({ method: 'POST', url: '/splash/42' });
+    expect(event.request).toEqual({ method: 'POST', url: '/page/42' });
     expect(event.user).toEqual({ id: USER });
     expect(event.extra).toBeUndefined();
     expect(event.breadcrumbs).toBeUndefined();
@@ -84,11 +84,11 @@ describe('what reaches Sentry (privacy first)', () => {
   });
 
   it('sends a span as its route pattern: no record url, no id, no title', () => {
-    const SPLASH = '0b9c6f1e-3d2a-4c8b-9e7f-1a2b3c4d5e6f';
+    const PAGE = '0b9c6f1e-3d2a-4c8b-9e7f-1a2b3c4d5e6f';
     const span = sentryOptions('production', 'abc').beforeSendSpan({
       trace_id: 't',
       span_id: 's',
-      name: `GET https://example.app/splash/${SPLASH}?write=1&token=secret`,
+      name: `GET https://example.app/page/${PAGE}?write=1&token=secret`,
       start_timestamp: 1,
       end_timestamp: 2,
       status: 'ok',
@@ -97,11 +97,11 @@ describe('what reaches Sentry (privacy first)', () => {
         'sentry.op': 'http.server',
         'http.request.method': 'GET',
         'http.response.status_code': 200,
-        'sentry.segment.name': `GET /splash/${SPLASH}`,
-        'url.full': `https://example.app/splash/${SPLASH}?write=1`,
+        'sentry.segment.name': `GET /page/${PAGE}`,
+        'url.full': `https://example.app/page/${PAGE}?write=1`,
         'http.query': 'write=1&token=secret',
-        'splash.id': SPLASH,
-        'splash.title': 'my diary',
+        'page.id': PAGE,
+        'page.title': 'my diary',
         'http.request.body': '{"note":"what I wrote"}',
         'http.request.header.cookie': 'sb-access-token=x',
         'lcp.url': `https://x.supabase.co/storage/${USER}/beach day.jpg`,
@@ -110,30 +110,30 @@ describe('what reaches Sentry (privacy first)', () => {
       },
       links: [{ context: { traceId: 't', spanId: 'l' }, attributes: { title: 'my diary' } }],
     } as never);
-    expect(span.name).toBe('GET /splash/[id]');
+    expect(span.name).toBe('GET /page/[id]');
     expect(span.attributes).toEqual({
       'sentry.op': 'http.server',
       'http.request.method': 'GET',
       'http.response.status_code': 200,
-      'sentry.segment.name': 'GET /splash/[id]',
-      'url.full': '/splash/[id]',
+      'sentry.segment.name': 'GET /page/[id]',
+      'url.full': '/page/[id]',
       'browser.web_vital.lcp.value': { value: 812, unit: 'millisecond' },
     });
     expect(JSON.stringify(span)).not.toMatch(
-      new RegExp(`${SPLASH}|diary|what I wrote|secret|beach|me@example|sb-access`),
+      new RegExp(`${PAGE}|diary|what I wrote|secret|beach|me@example|sb-access`),
     );
   });
 
   it('puts every dynamic segment back to its pattern, and leaves pages alone', () => {
     const ID = '0b9c6f1e-3d2a-4c8b-9e7f-1a2b3c4d5e6f';
-    expect(scrubName(`/pool/${ID}/splash/${ID}`)).toBe('/pool/[id]/splash/[id]');
-    expect(scrubName(`/pool/${ID}/lane/7`)).toBe('/pool/[id]/lane/[id]');
+    expect(scrubName(`/group/${ID}/page/${ID}`)).toBe('/group/[id]/page/[id]');
+    expect(scrubName(`/group/${ID}/category/7`)).toBe('/group/[id]/category/[id]');
     expect(scrubName('/join/k3yS3cr3t')).toBe('/join/[token]');
-    expect(scrubName('/lane/12')).toBe('/lane/[id]');
-    expect(scrubName('/pool/new')).toBe('/pool/new');
-    expect(scrubName('GET /splash/[id]')).toBe('GET /splash/[id]');
-    expect(scrubName(`select from ripples where id = '${ID}'`)).toBe(
-      "select from ripples where id = '[id]'",
+    expect(scrubName('/category/12')).toBe('/category/[id]');
+    expect(scrubName('/group/new')).toBe('/group/new');
+    expect(scrubName('GET /page/[id]')).toBe('GET /page/[id]');
+    expect(scrubName(`select from notes where id = '${ID}'`)).toBe(
+      "select from notes where id = '[id]'",
     );
   });
 
@@ -165,7 +165,7 @@ describe('a server action’s timing (lib/action-timing.ts)', () => {
       level: 'warn',
       message: 'server action timing',
       attributes: {
-        'action.steps': 'GET auth/user 92ms 200 · PATCH splashes 5003ms timeout',
+        'action.steps': 'GET auth/user 92ms 200 · PATCH pages 5003ms timeout',
         'action.duration_ms': 5095,
         'sentry.release': 'abc',
         'user.id': USER,
@@ -174,7 +174,7 @@ describe('a server action’s timing (lib/action-timing.ts)', () => {
       },
     });
     expect(log.attributes).toEqual({
-      'action.steps': 'GET auth/user 92ms 200 · PATCH splashes 5003ms timeout',
+      'action.steps': 'GET auth/user 92ms 200 · PATCH pages 5003ms timeout',
       'action.duration_ms': 5095,
       'sentry.release': 'abc',
       'user.id': USER,
@@ -185,9 +185,9 @@ describe('a server action’s timing (lib/action-timing.ts)', () => {
   it('rides on an error as its `action` context', () => {
     const event = scrubEvent({
       type: undefined,
-      contexts: { action: { steps: 'PATCH splashes 5003ms timeout' }, secret: { a: 1 } },
+      contexts: { action: { steps: 'PATCH pages 5003ms timeout' }, secret: { a: 1 } },
     });
-    expect(event.contexts).toEqual({ action: { steps: 'PATCH splashes 5003ms timeout' } });
+    expect(event.contexts).toEqual({ action: { steps: 'PATCH pages 5003ms timeout' } });
   });
 });
 
@@ -225,24 +225,24 @@ describe('the watchdog’s reports (lib/watchdog.ts)', () => {
   it('keep their route patterns and times, and nothing written into them leaves as a path', () => {
     const event = scrubEvent({
       message: 'Page rendered nothing for 3s',
-      tags: { watchdog: 'blank', route: '/pool/P3TxKv9YLYpbrwUwiJ9ydE', title: 'my diary' },
+      tags: { watchdog: 'blank', route: '/group/P3TxKv9YLYpbrwUwiJ9ydE', title: 'my diary' },
       contexts: {
         watchdog: {
           blank_ms: 3_004,
           recovery: 'refresh',
-          route: '/pool/P3TxKv9YLYpbrwUwiJ9ydE',
-          navigated_from: '/splash/8a8046d5-5b9c-4598-9550-ffff4fd9cdd5?x=1',
+          route: '/group/P3TxKv9YLYpbrwUwiJ9ydE',
+          navigated_from: '/page/8a8046d5-5b9c-4598-9550-ffff4fd9cdd5?x=1',
           navigated_ms_before: 412,
         },
       },
     } as never) as unknown as { tags: unknown; contexts: unknown };
-    expect(event.tags).toEqual({ watchdog: 'blank', route: '/pool/[id]' });
+    expect(event.tags).toEqual({ watchdog: 'blank', route: '/group/[id]' });
     expect(event.contexts).toEqual({
       watchdog: {
         blank_ms: 3_004,
         recovery: 'refresh',
-        route: '/pool/[id]',
-        navigated_from: '/splash/[id]',
+        route: '/group/[id]',
+        navigated_from: '/page/[id]',
         navigated_ms_before: 412,
       },
     });

@@ -28,7 +28,7 @@ const BASE_MINUTES = 15;
 const LINES_PER_DOUBLING = 1.5;
 
 /**
- * Line count for a timed Ripple, log-scaled on duration.
+ * Line count for a timed Note, log-scaled on duration.
  *
  *   5m -> 1    15m -> 2    25m -> 3    1h -> 5    2h -> 7    4h -> 8    8h -> 10
  *
@@ -47,7 +47,7 @@ export function bundleLineCount(durationMinutes: number): number {
  * The same law applied to a count of records rather than to a duration
  * (law 2): calm / some / lots, log-scaled, never a tally.
  *
- * Lanes cells are counts, so they cannot borrow `bundleLineCount` — four
+ * Categories cells are counts, so they cannot borrow `bundleLineCount` — four
  * records and a four-minute session are not the same impression. Capped
  * lower, too: a cell is a glance, and past four lines a matrix row starts to
  * look like a chart.

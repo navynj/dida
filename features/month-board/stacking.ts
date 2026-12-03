@@ -170,18 +170,18 @@ export function stackingOf(pieces: BoardPiece[], column: number): Stacking {
     if (how === 'forward' || how === 'front') {
       if (over.length === 0) return null;
       // One step past the nearest above; or past every piece in the view.
-      const pool = how === 'forward' ? [over[0]] : sorted.filter((o) => o !== id);
-      const top = Math.max(...pool.map((o) => layer.get(o)!));
+      const group = how === 'forward' ? [over[0]] : sorted.filter((o) => o !== id);
+      const top = Math.max(...group.map((o) => layer.get(o)!));
       const highest = Math.max(
-        ...pool.filter((o) => layer.get(o) === top).map((o) => auto.get(o)!),
+        ...group.filter((o) => layer.get(o) === top).map((o) => auto.get(o)!),
       );
       next = top + (a > highest ? 0 : 1);
     } else {
       if (under.length === 0) return null;
-      const pool = how === 'backward' ? [under[under.length - 1]] : sorted.filter((o) => o !== id);
-      const bottom = Math.min(...pool.map((o) => layer.get(o)!));
+      const group = how === 'backward' ? [under[under.length - 1]] : sorted.filter((o) => o !== id);
+      const bottom = Math.min(...group.map((o) => layer.get(o)!));
       const lowest = Math.min(
-        ...pool.filter((o) => layer.get(o) === bottom).map((o) => auto.get(o)!),
+        ...group.filter((o) => layer.get(o) === bottom).map((o) => auto.get(o)!),
       );
       next = bottom - (a < lowest ? 0 : 1);
     }

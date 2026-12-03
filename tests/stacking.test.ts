@@ -13,13 +13,13 @@ import {
   stackingOf,
   zOf,
 } from '@/features/month-board/stacking';
-import { summarizeSplash, type Splash } from '@/features/splash/summary';
+import { summarizePage, type Page } from '@/features/page/summary';
 import { written } from './written-on';
 
 const TZ = 'America/Vancouver';
 
 function card(id: string, day: string, layout?: BoardLayoutJson): Card {
-  const splash = summarizeSplash(
+  const page = summarizePage(
     written({
       id,
       owner_id: 'a1',
@@ -38,7 +38,7 @@ function card(id: string, day: string, layout?: BoardLayoutJson): Card {
       prompt: null,
       ends_at: null,
       created_at: `${day}T18:00:00.000Z`,
-    } as Splash),
+    } as Page),
     [
       {
         id: `${id}-b`,
@@ -51,7 +51,7 @@ function card(id: string, day: string, layout?: BoardLayoutJson): Card {
     TZ,
     new Date('2026-10-26T20:00:00.000Z'),
   );
-  return { ...placeCard(splash, '', TZ), layout };
+  return { ...placeCard(page, '', TZ), layout };
 }
 
 const view = (cards: Card[]) => {
@@ -88,7 +88,7 @@ describe('one stacking order for a board view (review, 2026-10-27)', () => {
   });
 
   it('moves one step past the nearest overlapping piece, or past every piece; none when nothing it overlaps is there', () => {
-    // Wednesday's label moved a lane right, over Thursday's; Saturday far off.
+    // Wednesday's label moved a category right, over Thursday's; Saturday far off.
     const cards = [
       card('wed', '2026-10-21', { label: { x: 1 } }),
       card('thu', '2026-10-22'),

@@ -7,7 +7,7 @@ import { WaveLine, WAVE_WIDTH } from './wave-line';
 
 /**
  * The trail on a live record: two more lines below the bundle, each fainter
- * than the last, as the ripple spreading past what has already happened.
+ * than the last, as the note spreading past what has already happened.
  *
  * Wave lines rather than rings — the ring figure belongs to the commit, and
  * reusing it here would say "something just landed" about a record that has
@@ -34,7 +34,7 @@ export type WaveBundleProps = {
 };
 
 /**
- * A timed Ripple: a bundle of wave lines with the category badge at its head
+ * A timed Note: a bundle of wave lines with the category badge at its head
  * (SPEC 7, "category badge at the bundle head").
  *
  * The gap is constant, so a longer record is denser-looking only because it
@@ -94,7 +94,7 @@ function BundleHead({ emoji, compact }: { emoji: string; compact: boolean }) {
   return (
     <span
       aria-hidden
-      className={`bg-pool-100 mb-1 flex items-center justify-center rounded-full ${
+      className={`mb-1 flex items-center justify-center rounded-full bg-gray-100 ${
         compact ? 'h-5 w-5 text-[10px]' : 'h-7 w-7 text-sm'
       }`}
     >

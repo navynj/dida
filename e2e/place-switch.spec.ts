@@ -3,14 +3,14 @@ import { expect, test, type Page } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 
 import type { Database } from '@/lib/database.types';
-import { poolPath } from '@/lib/routes';
+import { groupPath } from '@/lib/routes';
 
 config({ path: '.env.local', quiet: true });
 
 /**
  * Switching places (review): a place visited before is drawn from the
  * browser at once, with no round trip, and read again behind. A throwaway
- * person with one pool, against the local stack; nothing of anyone else's is
+ * person with one group, against the local stack; nothing of anyone else's is
  * read or touched, and both are removed after.
  */
 const admin = createClient<Database>(
@@ -20,7 +20,7 @@ const admin = createClient<Database>(
 );
 
 let user = '';
-let pool = '';
+let group = '';
 let cookie = '';
 
 test.beforeAll(async () => {
@@ -62,11 +62,11 @@ test.beforeAll(async () => {
     p_include_history: false,
   });
   if (created.error) throw created.error;
-  pool = created.data!;
+  group = created.data!;
 });
 
 test.afterAll(async () => {
-  if (pool) await admin.from('groups').delete().eq('id', pool);
+  if (group) await admin.from('groups').delete().eq('id', group);
   if (user) await admin.auth.admin.deleteUser(user);
 });
 
@@ -77,26 +77,26 @@ async function signIn(page: Page, baseURL: string): Promise<void> {
 
 const place = (page: Page, selector: string) => page.locator(`${selector}:visible`).first();
 
-test('a pool visited before comes back without a round trip', async ({ page, baseURL }) => {
+test('a group visited before comes back without a round trip', async ({ page, baseURL }) => {
   test.setTimeout(120_000);
   await signIn(page, baseURL!);
   await page.goto('/');
-  await expect(place(page, `[data-strip-pool="${pool}"]`)).toBeVisible({ timeout: 60_000 });
+  await expect(place(page, `[data-strip-group="${group}"]`)).toBeVisible({ timeout: 60_000 });
 
   // There and back once: both places are now in the browser.
-  await place(page, `[data-strip-pool="${pool}"]`).click();
-  await expect(page.locator(`[data-pool-ground="${pool}"]`)).toBeVisible({ timeout: 60_000 });
+  await place(page, `[data-strip-group="${group}"]`).click();
+  await expect(page.locator(`[data-group-ground="${group}"]`)).toBeVisible({ timeout: 60_000 });
   await place(page, '[data-strip-home]').click();
   await expect(page.locator('[data-strip-home][data-strip-current]:visible')).toBeVisible({
     timeout: 60_000,
   });
   await page.waitForLoadState('networkidle');
 
-  // From here a navigation to the pool would have to wait on the server:
+  // From here a navigation to the group would have to wait on the server:
   // hold every such request, so only the browser's copy can draw it.
   // Prefetches pass; the refresh behind the switch is held too.
   const held: string[] = [];
-  await page.route(`**${poolPath(pool)}**`, (route) => {
+  await page.route(`**${groupPath(group)}**`, (route) => {
     const headers = route.request().headers();
     if (headers.rsc && !headers['next-router-prefetch']) {
       held.push(route.request().url());
@@ -107,8 +107,8 @@ test('a pool visited before comes back without a round trip', async ({ page, bas
   // A full reload would lose this.
   await page.evaluate(() => ((window as unknown as { stayed: boolean }).stayed = true));
 
-  await place(page, `[data-strip-pool="${pool}"]`).click();
-  await expect(page.locator(`[data-pool-ground="${pool}"]`)).toBeVisible({ timeout: 2_000 });
+  await place(page, `[data-strip-group="${group}"]`).click();
+  await expect(page.locator(`[data-group-ground="${group}"]`)).toBeVisible({ timeout: 2_000 });
   expect(await page.locator('[data-board-skeleton]').count()).toBe(0);
   expect(
     await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed === true),
@@ -125,14 +125,14 @@ async function headerOrder(page: Page): Promise<string[]> {
     .evaluate((row) =>
       [
         ...row.querySelectorAll(
-          '[data-notifications-bell], [data-place-face], [data-pool-invite], [data-place-settings]',
+          '[data-notifications-bell], [data-place-face], [data-group-invite], [data-place-settings]',
         ),
       ].map((el) =>
         el.hasAttribute('data-notifications-bell')
           ? 'bell'
           : el.hasAttribute('data-place-face')
             ? 'face'
-            : el.hasAttribute('data-pool-invite')
+            : el.hasAttribute('data-group-invite')
               ? 'invite'
               : 'gear',
       ),
@@ -151,7 +151,7 @@ async function everyHeaderControlOnScreen(page: Page, where: string): Promise<vo
   }
 }
 
-test('one header on Home and in a pool, at a phone’s width and a desktop’s; the gear’s sheet (0059)', async ({
+test('one header on Home and in a group, at a phone’s width and a desktop’s; the gear’s sheet (0059)', async ({
   page,
   baseURL,
 }) => {
@@ -169,17 +169,17 @@ test('one header on Home and in a pool, at a phone’s width and a desktop’s; 
     expect(await headerOrder(page)).toEqual(['bell', 'face', 'gear']);
     await everyHeaderControlOnScreen(page, `Home at ${size.width}`);
 
-    await page.goto(poolPath(pool));
-    await expect(page.locator(`[data-pool-ground="${pool}"]`)).toBeVisible({ timeout: 60_000 });
+    await page.goto(groupPath(group));
+    await expect(page.locator(`[data-group-ground="${group}"]`)).toBeVisible({ timeout: 60_000 });
     expect(await headerOrder(page)).toEqual(['bell', 'face', 'invite', 'gear']);
-    await everyHeaderControlOnScreen(page, `the pool at ${size.width}`);
+    await everyHeaderControlOnScreen(page, `the group at ${size.width}`);
   }
 
-  // The gear opens its sheet over the pool, in the URL, with no page load; back closes it.
+  // The gear opens its sheet over the group, in the URL, with no page load; back closes it.
   await page.evaluate(() => ((window as unknown as { stayed: boolean }).stayed = true));
   await page.locator('[data-place-settings]:visible').first().click();
-  await expect(page.locator('[data-settings-sheet="pool"]')).toBeVisible();
-  expect(new URL(page.url()).searchParams.get('settings')).toBe('pool');
+  await expect(page.locator('[data-settings-sheet="group"]')).toBeVisible();
+  expect(new URL(page.url()).searchParams.get('settings')).toBe('group');
   await page.locator('[data-settings-tab="theme"]').click();
   await expect(page.locator('[data-settings-sheet="theme"]')).toBeVisible();
   await page.goBack();

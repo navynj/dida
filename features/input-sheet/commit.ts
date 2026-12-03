@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase/server';
 import { getAuthUser } from '@/lib/queries/profile';
 import { reported } from '@/lib/report-failure';
 import { MediaMetaInput, mediaMetaFor } from '@/lib/ripple-media';
-import { splashPath } from '@/lib/routes';
+import { pagePath } from '@/lib/routes';
 
 /**
  * What the sheet can tell the author when a write is refused. The collision
@@ -15,7 +15,7 @@ import { splashPath } from '@/lib/routes';
  * Timer (H20b, H20c); the notices that render them stay for P3's Swim.
  */
 export type CommitResult =
-  | { ok: true; rippleId: string }
+  | { ok: true; noteId: string }
   | { ok: false; reason: 'collision'; withNote: string | null; withId: string; canNest: boolean }
   | { ok: false; reason: 'straddles' }
   | { ok: false; reason: 'error'; message: string };
@@ -26,7 +26,7 @@ const CLOCK = /^\d{2}:\d{2}$/;
 const Draft = z.object({
   /** Minted in the browser, so the block shown at once is the real one (CLAUDE.md, the principle). */
   id: z.uuid().optional(),
-  /** Null = no lane chosen: the residual lane takes it (H20i). */
+  /** Null = no category chosen: the residual category takes it (H20i). */
   categoryId: z.uuid().nullable(),
   note: z.string().trim().max(2000).optional(),
   media: z.array(z.string()).max(8),
@@ -38,20 +38,20 @@ const Draft = z.object({
   /** The instants the wall clock refers to, resolved in the browser. */
   startInstant: z.iso.datetime().nullable(),
   endInstant: z.iso.datetime().nullable(),
-  splashId: z.uuid().nullable(),
+  pageId: z.uuid().nullable(),
 });
 
 export type Draft = z.infer<typeof Draft>;
 
 /**
- * Writes one block (H21a): into a post when `splashId` is set, else as a
- * splashless block that renders as an untitled post of one.
+ * Writes one block (H21a): into a post when `pageId` is set, else as a
+ * pageless block that renders as an untitled post of one.
  */
-export async function commitRipple(input: Draft): Promise<CommitResult> {
-  return reported('compose', () => commitRippleWork(input));
+export async function commitNote(input: Draft): Promise<CommitResult> {
+  return reported('compose', () => commitNoteWork(input));
 }
 
-async function commitRippleWork(input: Draft): Promise<CommitResult> {
+async function commitNoteWork(input: Draft): Promise<CommitResult> {
   const parsed = Draft.safeParse(input);
   if (!parsed.success) return { ok: false, reason: 'error', message: 'That draft is incomplete.' };
   const draft = parsed.data;
@@ -78,7 +78,7 @@ async function commitRippleWork(input: Draft): Promise<CommitResult> {
       occurred_on: draft.occurredOn,
       occurred_time: draft.occurredTime,
       ended_at: endedAt,
-      page_id: draft.splashId,
+      page_id: draft.pageId,
     })
     .select('id')
     .single();
@@ -86,8 +86,8 @@ async function commitRippleWork(input: Draft): Promise<CommitResult> {
   if (error) return { ok: false, reason: 'error', message: error.message };
 
   revalidatePath('/');
-  if (draft.splashId) revalidatePath(splashPath(draft.splashId));
-  return { ok: true, rippleId: data.id };
+  if (draft.pageId) revalidatePath(pagePath(draft.pageId));
+  return { ok: true, noteId: data.id };
 }
 
 /**
@@ -118,16 +118,16 @@ function checkAnnotation(draft: Draft): Extract<CommitResult, { ok: false }> | n
  * Stops a running timer. Dormant (H20b): no surface starts one any more, and
  * the focus screen that calls this waits for P3's Swim.
  */
-export async function stopSession(rippleId: string): Promise<CommitResult> {
+export async function stopSession(noteId: string): Promise<CommitResult> {
   const supabase = await createClient();
   const { error } = await supabase
     .from('notes')
     .update({ ended_at: new Date().toISOString() })
-    .eq('id', rippleId)
+    .eq('id', noteId)
     .is('ended_at', null);
 
   if (error) return { ok: false, reason: 'error', message: error.message };
 
   revalidatePath('/');
-  return { ok: true, rippleId };
+  return { ok: true, noteId };
 }

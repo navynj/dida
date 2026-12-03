@@ -141,7 +141,7 @@ describe('the activity charts', () => {
     ]);
   });
 
-  it('says inline how much of a pool’s splash count was shared in from Home', () => {
+  it('says inline how much of a group’s page count was shared in from Home', () => {
     const shared: ActivityData = {
       days: ['2026-10-28'],
       trackingStartIndex: null,

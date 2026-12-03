@@ -1,7 +1,7 @@
 import { config } from 'dotenv';
 import { expect, test, type Page } from '@playwright/test';
 
-import { lanePath, poolPath } from '@/lib/routes';
+import { categoryPath, groupPath } from '@/lib/routes';
 
 import { asAdmin, asUser } from '../tests/as-user';
 
@@ -9,7 +9,7 @@ config({ path: '.env.local', quiet: true });
 
 /**
  * Compose on a phone (H80) is the page sheet, from every ground that has
- * the compose disc on a phone: Home, a diary and the diary list (a lane's
+ * the compose disc on a phone: Home, a diary and the diary list (a category's
  * page has it only in the wide rail, and there opens the same composer in
  * the post sheet's frame). With the keyboard up —
  * simulated by a visual viewport 340px shorter — the sheet keeps its 56px
@@ -25,8 +25,8 @@ const TOP_GAP_PX = 56;
 type Person = { id: string; cookie: string };
 let writer: Person = { id: '', cookie: '' };
 let alone: Person = { id: '', cookie: '' };
-let pool = '';
-let lane = '';
+let group = '';
+let category = '';
 
 async function person(name: string): Promise<Person> {
   const email = `sheet-keyboard-${name}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@during.today`;
@@ -58,20 +58,20 @@ test.beforeAll(async () => {
     .select('id')
     .single();
   if (made.error) throw made.error;
-  lane = made.data.id;
+  category = made.data.id;
   await admin.from('my_categories').insert({ user_id: alone.id, name: 'Day', icon: '🌊' });
   const created = await asUser(writer.id).rpc('create_group', {
-    p_name: 'Our Pool',
+    p_name: 'Our Group',
     p_kind: null as unknown as 'friends',
     p_categories: [{ name: 'Day', icon: '☀', my_category_id: null }],
     p_include_history: false,
   });
   if (created.error) throw created.error;
-  pool = created.data!;
+  group = created.data!;
 });
 
 test.afterAll(async () => {
-  if (pool) await admin.from('groups').delete().eq('id', pool);
+  if (group) await admin.from('groups').delete().eq('id', group);
   for (const who of [writer, alone]) {
     if (!who.id) continue;
     await admin.from('pages').delete().eq('owner_id', who.id);
@@ -119,8 +119,8 @@ const frames = (page: Page) =>
 
 const GROUNDS = [
   { name: 'home', who: () => writer, path: () => '/' },
-  { name: 'diary', who: () => writer, path: () => poolPath(pool) },
-  { name: 'diary-list', who: () => alone, path: () => '/pool' },
+  { name: 'diary', who: () => writer, path: () => groupPath(group) },
+  { name: 'diary-list', who: () => alone, path: () => '/group' },
 ] as const;
 
 async function signIn(page: Page, baseURL: string, who: Person): Promise<void> {
@@ -130,16 +130,18 @@ async function signIn(page: Page, baseURL: string, who: Person): Promise<void> {
     .addCookies([{ name: `sb-${ref}-auth-token`, value: who.cookie, url: baseURL }]);
 }
 
-test('a lane’s page composes in the post sheet’s frame on a wide screen, the same fields', async ({
+test('a category’s page composes in the post sheet’s frame on a wide screen, the same fields', async ({
   page,
   baseURL,
 }, info) => {
   test.setTimeout(120_000);
   await signIn(page, baseURL!, writer);
-  await page.goto(lanePath(lane));
+  await page.goto(categoryPath(category));
   if (info.project.name === 'phone') {
-    // No compose disc on a lane's page on a phone: its foot is the wide rail's.
-    await expect(page.locator('[data-lane-page], main').first()).toBeVisible({ timeout: 90_000 });
+    // No compose disc on a category's page on a phone: its foot is the wide rail's.
+    await expect(page.locator('[data-category-page], main').first()).toBeVisible({
+      timeout: 90_000,
+    });
     await page.waitForTimeout(1_000);
     await expect(page.locator('[data-compose]:visible')).toHaveCount(0);
     return;
@@ -151,7 +153,7 @@ test('a lane’s page composes in the post sheet’s frame on a wide screen, the
     await compose.click();
     await expect(sheet).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 60_000 });
-  await expect(page.locator('[data-splash-modal]')).toHaveCount(0);
+  await expect(page.locator('[data-page-modal]')).toHaveCount(0);
   const draft = sheet.locator('[data-draft-card]');
   await expect(draft.locator('[data-category-line]')).toBeVisible();
   await expect(draft.locator('[data-draft-save]')).toBeInViewport();
@@ -173,7 +175,7 @@ test('a lane’s page composes in the post sheet’s frame on a wide screen, the
   await draft.locator('[data-draft-discard]').click();
   await expect(sheet).toHaveCount(0);
   if (process.env.SHOT_DIR) {
-    await page.screenshot({ path: `${process.env.SHOT_DIR}/compose-lane-desktop.png` });
+    await page.screenshot({ path: `${process.env.SHOT_DIR}/compose-category-desktop.png` });
   }
 });
 
@@ -189,7 +191,7 @@ for (const ground of GROUNDS) {
     await page.goto(ground.path());
     const compose = page.locator('[data-compose]:visible').first();
     await expect(compose).toBeVisible({ timeout: 90_000 });
-    const sheet = page.locator('[data-splash-modal] [data-compose-sheet]');
+    const sheet = page.locator('[data-page-modal] [data-compose-sheet]');
     // Tapped again until the page has hydrated and the sheet answers.
     await expect(async () => {
       await compose.click();
@@ -262,7 +264,7 @@ for (const ground of GROUNDS) {
 
     // Written: the dimmed screen asks, Keep writing keeps it.
     await page
-      .locator('[data-splash-modal] [data-sheet-scrim]')
+      .locator('[data-page-modal] [data-sheet-scrim]')
       .click({ position: { x: 20, y: 20 } });
     await expect(draft.locator('[data-draft-confirm]')).toBeVisible();
     await draft.locator('[data-draft-keep]').click();

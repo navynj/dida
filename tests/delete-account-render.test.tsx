@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-/** The confirm sheet (H53): what goes, what stays, the pools, the backups, the checks. */
+/** The confirm sheet (H53): what goes, what stays, the groups, the backups, the checks. */
 
 const state = vi.hoisted(() => ({ recent: true, query: '' }));
 
@@ -23,14 +23,14 @@ vi.mock('@/features/account/actions', () => ({
     preview: {
       recent: state.recent,
       records: 3,
-      ripples: 7,
+      notes: 7,
       replies: 2,
       reactions: 1,
       photos: 4,
-      lanes: 5,
-      pools: [
-        { poolId: 'p-crew', name: 'Crew', heirId: 'u-ben', heirName: 'Ben' },
-        { poolId: 'p-solo', name: 'Solo', heirId: null, heirName: null },
+      categories: 5,
+      groups: [
+        { groupId: 'p-crew', name: 'Crew', heirId: 'u-ben', heirName: 'Ben' },
+        { groupId: 'p-solo', name: 'Solo', heirId: null, heirName: null },
       ],
     },
   }),
@@ -46,7 +46,7 @@ afterEach(() => {
 });
 
 describe('Delete my account', () => {
-  it('lists what goes, what stays, each pool’s fate and the backups, then asks for the word', async () => {
+  it('lists what goes, what stays, each group’s fate and the backups, then asks for the word', async () => {
     const { container, getByText } = render(<DeleteAccount />);
     fireEvent.click(getByText('Delete my account'));
     await waitFor(() =>

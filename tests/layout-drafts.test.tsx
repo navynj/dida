@@ -8,7 +8,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/',
   useRouter: () => ({ push: () => {}, replace: () => {}, refresh: refreshed }),
 }));
-type Sent = { splashId: string; poolId: string | null; patch: unknown; clear: string[] };
+type Sent = { pageId: string; groupId: string | null; patch: unknown; clear: string[] };
 const sent: Sent[] = [];
 let answer: (sent: Sent) => Promise<unknown> = async () => ({ ok: true, layout: {} });
 const reverted: string[] = [];
@@ -17,7 +17,7 @@ vi.mock('@/features/month-board/actions', () => ({
     sent.push(input);
     return answer(input);
   },
-  revertToPoolLayout: (id: string) => {
+  revertToGroupLayout: (id: string) => {
     reverted.push(id);
     return Promise.resolve({ ok: true, layout: {} });
   },
@@ -28,15 +28,15 @@ import { LAYOUT_SAVE_MS, useLayoutDrafts } from '@/features/month-board/use-layo
 
 /** A card as far as the hook reads one: its id and what was saved. */
 function card(id: string, over: Partial<Card> = {}): Card {
-  return { splash: { id }, ...over } as unknown as Card;
+  return { page: { id }, ...over } as unknown as Card;
 }
 
 /** The hook as the panel holds it; `api()` reads its latest answer. */
-function mount(cards: Card[], poolId: string | null) {
-  const { result } = renderHook(() => useLayoutDrafts(cards, poolId));
+function mount(cards: Card[], groupId: string | null) {
+  const { result } = renderHook(() => useLayoutDrafts(cards, groupId));
   return () => result.current;
 }
-const SAVED = card('s1', { layout: { label: { x: 0.1 } }, layoutSource: 'pool' });
+const SAVED = card('s1', { layout: { label: { x: 0.1 } }, layoutSource: 'group' });
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -77,9 +77,9 @@ describe('the Layout panel’s drafts (review)', () => {
     await rest();
     expect(sent).toEqual([
       {
-        splashId: 's1',
-        poolId: 'p1',
-        // The Calendar's, unless the drafts are the Lane view's (0045).
+        pageId: 's1',
+        groupId: 'p1',
+        // The Calendar's, unless the drafts are the Category view's (0045).
         view: 'calendar',
         patch: { label: { tilt: 5 }, icon: { size: 2, x: 0.2 } },
         clear: ['label.x'],
@@ -146,19 +146,19 @@ describe('the Layout panel’s drafts (review)', () => {
     expect(sent[1].patch).toEqual({ label: { tilt: 9 } });
   });
 
-  it('writes my Home layout on Home, and "Use pool layout" draws the pool’s at once', async () => {
+  it('writes my Home layout on Home, and "Use group layout" draws the group’s at once', async () => {
     const home = card('s2', {
       layout: { label: { y: 2 } },
       layoutSource: 'home',
-      poolLayout: { label: { y: -1 } },
+      groupLayout: { label: { y: -1 } },
     });
     const api = mount([home], null);
     act(() => api().edit('s2', { label: { tilt: 3 } }));
     expect(api().shown('s2').source).toBe('home');
     await rest();
-    expect(sent[0].poolId).toBeNull();
+    expect(sent[0].groupId).toBeNull();
     await act(async () => {
-      api().revertToPool('s2');
+      api().revertToGroup('s2');
       await Promise.resolve();
     });
     expect(reverted).toEqual(['s2']);

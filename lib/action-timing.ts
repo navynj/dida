@@ -5,10 +5,10 @@ import { after } from 'next/server';
 import { isReadRequest, type StepOutcome } from '@/lib/supabase/fetch';
 
 /**
- * Where a server action's time went (the 5-second edit on a pool's page,
+ * Where a server action's time went (the 5-second edit on a group's page,
  * 2026-10-28: the error said only that it timed out). Every request the
  * server's Supabase client makes is a step, named by what it touched —
- * "PATCH splashes", "rpc move_group_page", "GET auth/user" — never by what
+ * "PATCH pages", "rpc move_group_page", "GET auth/user" — never by what
  * it carried: no query string, no id, no body. A server action that wrote
  * sends one Sentry log when it ends, with its steps and their times, whether
  * or not its trace was sampled; an error in that request carries the steps
@@ -47,7 +47,7 @@ export function stepName(url: string, method: string): string {
   return name.replace(UUID, '[id]');
 }
 
-/** The steps as one line: "GET auth/user 92ms 200 · PATCH splashes 5003ms timeout". */
+/** The steps as one line: "GET auth/user 92ms 200 · PATCH pages 5003ms timeout". */
 export function describeSteps(steps: Step[]): string {
   return steps.map((s) => `${s.name} ${Math.round(s.ms)}ms ${s.outcome}`).join(' · ');
 }

@@ -27,32 +27,32 @@ export function idFromUrl(segment: string): string {
   return fromShortId(segment) ?? NO_RECORD;
 }
 
-export function splashPath(id: string): string {
-  return `/splash/${urlId(id)}`;
+export function pagePath(id: string): string {
+  return `/page/${urlId(id)}`;
 }
 
-export function lanePath(id: string): string {
-  return `/lane/${urlId(id)}`;
+export function categoryPath(id: string): string {
+  return `/category/${urlId(id)}`;
 }
 
-export function poolPath(id: string): string {
-  return `/pool/${urlId(id)}`;
+export function groupPath(id: string): string {
+  return `/group/${urlId(id)}`;
 }
 
-export function poolSplashPath(poolId: string, splashId: string): string {
-  return `${poolPath(poolId)}/splash/${urlId(splashId)}`;
+export function groupPagePath(groupId: string, pageId: string): string {
+  return `${groupPath(groupId)}/page/${urlId(pageId)}`;
 }
 
-export function poolLanePath(poolId: string, laneId: string): string {
-  return `${poolPath(poolId)}/lane/${urlId(laneId)}`;
+export function groupCategoryPath(groupId: string, categoryId: string): string {
+  return `${groupPath(groupId)}/category/${urlId(categoryId)}`;
 }
 
 /** Segments whose next segment is an id. */
-const KEYED = new Set(['pool', 'splash', 'lane']);
+const KEYED = new Set(['group', 'page', 'category']);
 
 /**
- * The short-id spelling of a path that carries a uuid after pool, splash or
- * lane, for the proxy to redirect an old link to; null when it has none.
+ * The short-id spelling of a path that carries a uuid after group, page or
+ * category, for the proxy to redirect an old link to; null when it has none.
  * Says nothing about whether the record exists.
  */
 export function canonicalPath(pathname: string): string | null {

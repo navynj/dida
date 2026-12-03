@@ -120,7 +120,7 @@ export function PushSetup() {
             data-disable-push
             disabled={busy}
             onClick={() => void run(disablePush)}
-            className="text-pool-500 shrink-0"
+            className="shrink-0 text-gray-500"
           >
             Turn off
           </button>
@@ -128,19 +128,19 @@ export function PushSetup() {
       ) : null}
 
       {state === 'blocked' ? (
-        <p className="text-pool-500 text-sm">
+        <p className="text-sm text-gray-500">
           Notifications are blocked for Dida in this browser’s settings.
         </p>
       ) : null}
 
       {state === 'unsupported' ? (
-        <p className="text-pool-500 text-sm">
+        <p className="text-sm text-gray-500">
           This browser can’t show notifications. The bell still collects them.
         </p>
       ) : null}
 
       {message ? (
-        <p role="alert" className="text-pool-500 text-sm">
+        <p role="alert" className="text-sm text-gray-500">
           {message}
         </p>
       ) : null}

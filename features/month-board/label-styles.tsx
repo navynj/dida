@@ -83,7 +83,7 @@ export function AutoSwatch({ px = 24 }: { px?: number }) {
     <span
       aria-hidden
       data-label-swatch="auto"
-      className="border-pool-500 text-pool-500 relative flex shrink-0 items-center justify-center rounded-md border border-dashed"
+      className="relative flex shrink-0 items-center justify-center rounded-md border border-dashed border-gray-500 text-gray-500"
       style={{ width: px, height: px }}
     >
       <span className="text-[10px] leading-none font-semibold">A</span>

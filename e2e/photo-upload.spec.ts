@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 
 import type { Database } from '@/lib/database.types';
-import { splashPath } from '@/lib/routes';
+import { pagePath } from '@/lib/routes';
 
 config({ path: '.env.local', quiet: true });
 
@@ -21,7 +21,7 @@ const admin = createClient<Database>(
 );
 
 let user = '';
-let splash = '';
+let pageId = '';
 let cookie = '';
 
 test.beforeAll(async () => {
@@ -32,24 +32,24 @@ test.beforeAll(async () => {
   await admin
     .from('profiles')
     .insert({ id: user, display_name: 'Photographer', timezone: 'America/Vancouver' });
-  const lane = await admin
+  const category = await admin
     .from('my_categories')
     .insert({ user_id: user, name: 'Walks', icon: '🚶' })
     .select('id')
     .single();
-  if (lane.error) throw lane.error;
+  if (category.error) throw category.error;
   const post = await admin
     .from('pages')
     .insert({
       owner_id: user,
       created_by: user,
       title: 'A walk',
-      declared_category_id: lane.data.id,
+      declared_category_id: category.data.id,
     })
     .select('id')
     .single();
   if (post.error) throw post.error;
-  splash = post.data.id;
+  pageId = post.data.id;
 
   const link = await admin.auth.admin.generateLink({ type: 'magiclink', email });
   if (link.error) throw link.error;
@@ -72,7 +72,7 @@ test.afterAll(async () => {
     const paths = (data ?? []).map((o) => `${user}/${o.name}`);
     if (paths.length) await admin.storage.from('ripple-media').remove(paths); // storage-boundary: allow
   }
-  if (splash) await admin.from('pages').delete().eq('id', splash);
+  if (pageId) await admin.from('pages').delete().eq('id', pageId);
   if (user) await admin.auth.admin.deleteUser(user);
 });
 
@@ -84,7 +84,7 @@ test('a picked photo goes up ready, with its display copy, thumbnail and size, a
   test.setTimeout(120_000);
   const ref = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).hostname.split('.')[0];
   await page.context().addCookies([{ name: `sb-${ref}-auth-token`, value: cookie, url: baseURL! }]);
-  await page.goto(splashPath(splash));
+  await page.goto(pagePath(pageId));
 
   // A 3000×2000 JPEG, made in the page so it is a real one.
   const jpeg = await page.evaluate(async () => {
@@ -120,7 +120,7 @@ test('a picked photo goes up ready, with its display copy, thumbnail and size, a
         const { data } = await admin
           .from('notes')
           .select('media, media_meta')
-          .eq('page_id', splash)
+          .eq('page_id', pageId)
           .maybeSingle();
         row = data;
         return data?.media.length ?? 0;

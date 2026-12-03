@@ -16,7 +16,7 @@
 // With --apply it needs a backup from today in backups/ (pnpm backup), names
 // the project and waits for its ref to be typed, then rewrites what carries
 // metadata, checks each result carries none, and moves the photo version of
-// each avatar and pool photo it rewrote, so a cached signed URL is reissued.
+// each avatar and group photo it rewrote, so a cached signed URL is reissued.
 // Run again, it finds nothing left to do.
 import { createClient } from '@supabase/supabase-js';
 import { readdirSync } from 'node:fs';

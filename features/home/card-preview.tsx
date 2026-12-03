@@ -3,7 +3,7 @@
 import Link from 'next/link';
 
 import { LinkedText } from '@/components/ui/linked-text';
-import type { RippleResponsesValue } from '@/features/responses/model';
+import type { NoteResponsesValue } from '@/features/responses/model';
 import type { SignedMedia } from '@/lib/media';
 
 import type { Card } from './grid';
@@ -15,7 +15,7 @@ import type { Card } from './grid';
  * keeps its height; what does not fit runs under the card's fade.
  */
 export function CardPreview({ card, signed }: { card: Card; signed: SignedMedia }) {
-  const words = (card.ripples.length > 0 ? card.ripples.map((r) => r.note) : [card.body])
+  const words = (card.notes.length > 0 ? card.notes.map((r) => r.note) : [card.body])
     .map((note) => note?.trim() ?? '')
     .filter((note) => note.length > 0);
   const first = card.photos?.[0];
@@ -34,7 +34,7 @@ export function CardPreview({ card, signed }: { card: Card; signed: SignedMedia 
       {first ? (
         <span
           data-card-preview-photo={first.path}
-          className={`block h-16 self-start overflow-hidden rounded-md ${url ? '' : 'bg-pool-100 aspect-[4/3]'}`}
+          className={`block h-16 self-start overflow-hidden rounded-md ${url ? '' : 'aspect-[4/3] bg-gray-100'}`}
         >
           {url ? (
             // A signed URL kept by path (lib/media-url-cache), or YouTube's own thumbnail: next/image would cache it past its life.
@@ -53,7 +53,7 @@ export function CardPreview({ card, signed }: { card: Card; signed: SignedMedia 
  * when there are any. A tap opens the sheet at the first block anyone
  * reacted or replied to (`#responded`, H25). Nothing at all when there are none.
  */
-export function CardResponseLine({ value, href }: { value: RippleResponsesValue; href: string }) {
+export function CardResponseLine({ value, href }: { value: NoteResponsesValue; href: string }) {
   const total = value.reactions.length;
   // The replies I can read: a hidden one I may not is not counted.
   const replies = value.replies.filter((r) => r.body !== null).length;
@@ -73,7 +73,7 @@ export function CardResponseLine({ value, href }: { value: RippleResponsesValue;
     <Link
       href={`${href}#responded`}
       data-card-response-line
-      className="text-pool-500 pointer-events-auto flex shrink-0 items-center gap-2 pt-1.5 text-xs/none"
+      className="pointer-events-auto flex shrink-0 items-center gap-2 pt-1.5 text-xs/none text-gray-500"
     >
       {top ? (
         <span data-card-reactions className="flex items-center gap-1 tabular-nums">

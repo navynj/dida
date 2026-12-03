@@ -1,5 +1,5 @@
 /**
- * The ground behind a Ripple's waves, so the rope passes behind the stack
+ * The ground behind a Note's waves, so the rope passes behind the stack
  * rather than through it.
  *
  * White by default, because Home Daily pages one day at a time and keeps its

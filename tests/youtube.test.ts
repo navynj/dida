@@ -4,7 +4,7 @@ import { playerUrl, videoOf, videosIn } from '@/lib/youtube';
 
 const ID = 'dQw4w9WgXcQ';
 
-describe('YouTube links in a ripple (part 5)', () => {
+describe('YouTube links in a note (part 5)', () => {
   it('reads every link form, with or without a time', () => {
     expect(videoOf(`https://www.youtube.com/watch?v=${ID}`)).toEqual({
       id: ID,

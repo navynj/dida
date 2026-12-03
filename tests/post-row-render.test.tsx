@@ -10,36 +10,36 @@ afterEach(cleanup);
 /** The fields a List row reads, and nothing else. */
 function row(over: Partial<Card> = {}): Card {
   return {
-    splash: { id: 's1', title: 'Hoppers', ghostTitle: null, icon: null },
+    page: { id: 's1', title: 'Hoppers', ghostTitle: null, icon: null },
     ...over,
   } as unknown as Card;
 }
 
 const draw = (card: Card) =>
-  render(<PostRow card={card} lane={null} current ring={null} onPick={() => {}} />);
+  render(<PostRow card={card} category={null} current ring={null} onPick={() => {}} />);
 
 describe('a List row says where a record is shared, and nothing when it is not (H78)', () => {
   it('draws no marker for Only me: private is the default', () => {
     const { container } = draw(row());
-    expect(container.querySelector('[data-row-pool]')).toBeNull();
+    expect(container.querySelector('[data-row-group]')).toBeNull();
     expect(container.querySelector('[data-only-me]')).toBeNull();
     expect(container.querySelector('svg.lucide-lock')).toBeNull();
   });
 
-  it('names every pool my record is shared to', () => {
+  it('names every group my record is shared to', () => {
     const { container } = draw(
       row({
-        sharedPools: [
+        sharedGroups: [
           { name: 'Pancake', photo: null },
           { name: 'Crew', photo: null },
         ],
       }),
     );
-    expect(container.querySelectorAll('[data-row-pool]')).toHaveLength(2);
+    expect(container.querySelectorAll('[data-row-group]')).toHaveLength(2);
   });
 
-  it('names a pool’s own record by its pool', () => {
-    const { container } = draw(row({ pools: ['Pancake'], poolPhoto: null }));
-    expect(container.querySelectorAll('[data-row-pool]')).toHaveLength(1);
+  it('names a group’s own record by its group', () => {
+    const { container } = draw(row({ groups: ['Pancake'], groupPhoto: null }));
+    expect(container.querySelectorAll('[data-row-group]')).toHaveLength(1);
   });
 });

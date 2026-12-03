@@ -1,18 +1,18 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
-// Skipped (H24, H20b): these dormant Timer tests write a ripple's own date,
-// time and parent — fields 0029 freezes: a ripple takes its lane and date
-// from its splash, and nothing writes them again. The modules stay dormant
+// Skipped (H24, H20b): these dormant Timer tests write a note's own date,
+// time and parent — fields 0029 freezes: a note takes its category and date
+// from its page, and nothing writes them again. The modules stay dormant
 // and untouched for P3's Swim (H20b); the tests stay too, skipped rather than
 // rewritten, until Swim decides what a live record's time belongs to.
 
-import { getRipplesForDate } from '@/lib/queries/ripples';
+import { getNotesForDate } from '@/lib/queries/notes';
 import { asAdmin } from './as-user';
 
 /**
  * H20c: the display axis is the diary's own order, so two overlapping spans
  * are two legitimate records and the exclusion constraint H10 wrote is gone
- * (migration 0005). What survives, dormant, is containment: an inner ripple
+ * (migration 0005). What survives, dormant, is containment: an inner note
  * still has to lie inside its parent, because the modules that compose one
  * are P3's. These go through the service role — the point is what the
  * database accepts and refuses, not what a policy hides.
@@ -147,8 +147,8 @@ describe.skip('overlap is allowed (H20c)', () => {
   });
 });
 
-describe.skip('containment (dormant with inner ripples, H20b)', () => {
-  it('refuses an inner ripple outside its parent span', async () => {
+describe.skip('containment (dormant with inner notes, H20b)', () => {
+  it('refuses an inner note outside its parent span', async () => {
     const parent = await session('09:00', '10:30');
 
     const { error } = await insert({
@@ -159,7 +159,7 @@ describe.skip('containment (dormant with inner ripples, H20b)', () => {
     expect(error?.message).toMatch(/within its parent/i);
   });
 
-  it('refuses an inner ripple inside an inner ripple', async () => {
+  it('refuses an inner note inside an inner note', async () => {
     const parent = await session('09:00', '10:30');
     const { data } = await insert({
       occurred_time: '09:20',
@@ -172,11 +172,11 @@ describe.skip('containment (dormant with inner ripples, H20b)', () => {
       ended_at: utc('09:30'),
       parent_note_id: data![0].id,
     });
-    expect(error?.message).toMatch(/cannot carry inner ripples/i);
+    expect(error?.message).toMatch(/cannot carry inner notes/i);
   });
 });
 
-describe.skip('inner ripples on the axis (dormant, H20b)', () => {
+describe.skip('inner notes on the axis (dormant, H20b)', () => {
   it('are not returned for the timeline: the parent owns the row', async () => {
     const parent = await session('09:00', '10:30');
     const inner = await insert({
@@ -186,8 +186,8 @@ describe.skip('inner ripples on the axis (dormant, H20b)', () => {
     });
     expect(inner.error).toBeNull();
 
-    const { data } = await getRipplesForDate(
-      asAdmin() as unknown as Parameters<typeof getRipplesForDate>[0],
+    const { data } = await getNotesForDate(
+      asAdmin() as unknown as Parameters<typeof getNotesForDate>[0],
       author,
       DAY,
     ).then((rows) => ({ data: rows }));

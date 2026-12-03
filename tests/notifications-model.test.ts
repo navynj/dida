@@ -14,76 +14,70 @@ import { deliver, pushPayload, type PushRow, type Subscription } from '@/lib/not
 /** Notifications' shared model (H32): resolution, words, URLs, delivery. */
 
 describe('the effective value', () => {
-  it('is paused ? off : mine ?? the pool default ?? the app default, in every combination', () => {
+  it('is paused ? off : mine ?? the group default ?? the app default, in every combination', () => {
     for (const type of NOTIFICATION_TYPES) {
       const options: (NotificationValue | null)[] = [null, ...VALUES[type]];
       for (const paused of [false, true]) {
         for (const personal of options) {
-          for (const poolDefault of options) {
-            const expected = paused ? 'off' : (personal ?? poolDefault ?? APP_DEFAULTS[type]);
-            expect(effectiveValue(type, { paused, personal, poolDefault })).toBe(expected);
+          for (const groupDefault of options) {
+            const expected = paused ? 'off' : (personal ?? groupDefault ?? APP_DEFAULTS[type]);
+            expect(effectiveValue(type, { paused, personal, groupDefault })).toBe(expected);
           }
         }
       }
     }
   });
 
-  it('starts a pool on Only when invited, Replies on, Reactions off', () => {
+  it('starts a group on Only when invited, Replies on, Reactions off', () => {
     expect(APP_DEFAULTS).toEqual({ new_post: 'invited', reply: 'on', reaction: 'off' });
   });
 });
 
 describe('the words', () => {
-  const base = { invited: false, count: 1, actorName: 'Mina', poolName: 'Our Pool' };
+  const base = { invited: false, count: 1, actorName: 'Mina', groupName: 'Our Group' };
 
   it('says who and where, never what', () => {
-    expect(notificationText({ ...base, type: 'reply' })).toBe('Mina replied in Our Pool');
-    expect(notificationText({ ...base, type: 'new_post' })).toBe('Mina posted in Our Pool');
-    expect(notificationText({ ...base, type: 'reaction' })).toBe('Mina reacted in Our Pool');
+    expect(notificationText({ ...base, type: 'reply' })).toBe('Mina replied in Our Group');
+    expect(notificationText({ ...base, type: 'new_post' })).toBe('Mina posted in Our Group');
+    expect(notificationText({ ...base, type: 'reaction' })).toBe('Mina reacted in Our Group');
   });
 
-  it('tells the new owner who handed the pool on (0063)', () => {
+  it('tells the new owner who handed the group on (0063)', () => {
     expect(notificationText({ ...base, type: 'owner' })).toBe(
-      'Mina made you the owner of Our Pool',
+      'Mina made you the owner of Our Group',
     );
   });
 
   it('phrases an invited post as an invite', () => {
     expect(notificationText({ ...base, type: 'new_post', invited: true })).toBe(
-      'Mina invited you to add your side in Our Pool',
+      'Mina invited you to add your side in Our Group',
     );
   });
 
   it('counts reactions folded within the hour', () => {
     expect(notificationText({ ...base, type: 'reaction', count: 3 })).toBe(
-      '3 reactions in Our Pool, the latest from Mina',
+      '3 reactions in Our Group, the latest from Mina',
     );
   });
 
   it('carries a title only when given', () => {
     expect(notificationText({ ...base, type: 'reply', title: 'Tofino' })).toBe(
-      'Mina replied on “Tofino” in Our Pool',
+      'Mina replied on “Tofino” in Our Group',
     );
     expect(notificationText({ ...base, type: 'reply', title: '  ' })).toBe(
-      'Mina replied in Our Pool',
+      'Mina replied in Our Group',
     );
   });
 });
 
 describe('where a notification opens', () => {
-  it('opens the record in its pool, at the reply, else the block, else the top (H42d)', () => {
-    const at = { poolId: 'p', splashId: 's' };
-    expect(notificationPath({ ...at, rippleId: 'r', replyId: 'y' })).toBe(
-      '/pool/p/splash/s#reply-y',
-    );
-    expect(notificationPath({ ...at, rippleId: 'r', replyId: null })).toBe(
-      '/pool/p/splash/s#block-r',
-    );
-    expect(notificationPath({ ...at, rippleId: null, replyId: null })).toBe('/pool/p/splash/s');
-    // About the pool itself (0063): the pool.
-    expect(notificationPath({ ...at, splashId: null, rippleId: null, replyId: null })).toBe(
-      '/pool/p',
-    );
+  it('opens the record in its group, at the reply, else the block, else the top (H42d)', () => {
+    const at = { groupId: 'p', pageId: 's' };
+    expect(notificationPath({ ...at, noteId: 'r', replyId: 'y' })).toBe('/group/p/page/s#reply-y');
+    expect(notificationPath({ ...at, noteId: 'r', replyId: null })).toBe('/group/p/page/s#block-r');
+    expect(notificationPath({ ...at, noteId: null, replyId: null })).toBe('/group/p/page/s');
+    // About the group itself (0063): the group.
+    expect(notificationPath({ ...at, pageId: null, noteId: null, replyId: null })).toBe('/group/p');
   });
 });
 
@@ -102,32 +96,32 @@ describe('the push payload', () => {
   it('carries no title unless the recipient shows titles', () => {
     const plain = pushPayload(row, {
       actorName: 'Mina',
-      poolName: 'Our Pool',
+      groupName: 'Our Group',
       title: null,
       unread: 2,
     });
     expect(plain).toEqual({
       title: 'Dida',
-      body: 'Mina replied in Our Pool',
+      body: 'Mina replied in Our Group',
       // Marked as this push's (H71), the hash kept last.
-      url: '/pool/p1/splash/s1?src=notif&nid=n1#reply-y1',
+      url: '/group/p1/page/s1?src=notif&nid=n1#reply-y1',
       tag: 'n1',
       unread: 2,
     });
     expect(JSON.stringify(plain)).not.toContain('Tofino');
     const titled = pushPayload(row, {
       actorName: 'Mina',
-      poolName: 'Our Pool',
+      groupName: 'Our Group',
       title: 'Tofino',
       unread: 2,
     });
-    expect(titled.body).toBe('Mina replied on “Tofino” in Our Pool');
+    expect(titled.body).toBe('Mina replied on “Tofino” in Our Group');
   });
 
-  it('lets a pool’s reactions replace one another', () => {
+  it('lets a group’s reactions replace one another', () => {
     const reaction = pushPayload(
       { ...row, type: 'reaction', reply_id: null },
-      { actorName: 'Mina', poolName: 'Our Pool', title: null, unread: 1 },
+      { actorName: 'Mina', groupName: 'Our Group', title: null, unread: 1 },
     );
     expect(reaction.tag).toBe('reaction:p1');
   });
@@ -151,7 +145,7 @@ describe('delivery', () => {
       invited: true,
       count: 1,
     },
-    { actorName: 'Mina', poolName: 'Our Pool', title: null, unread: 1 },
+    { actorName: 'Mina', groupName: 'Our Group', title: null, unread: 1 },
   );
   const refusal = (statusCode: number) => Object.assign(new Error('refused'), { statusCode });
 
@@ -196,8 +190,8 @@ describe('delivery', () => {
     });
     expect(JSON.parse(bodies[0])).toEqual({
       title: 'Dida',
-      body: 'Mina invited you to add your side in Our Pool',
-      url: '/pool/p/splash/s?src=notif&nid=n',
+      body: 'Mina invited you to add your side in Our Group',
+      url: '/group/p/page/s?src=notif&nid=n',
       tag: 'n',
       unread: 1,
     });

@@ -57,7 +57,7 @@ export type OnStep = (url: string, method: string, ms: number, outcome: StepOutc
  * A write gets its own, longer deadline. Aborting a request does not abort
  * the statement: a PATCH cut off at five seconds can still commit, and the
  * author is told it failed while the row changed (Sentry, an edit on a
- * pool's page). Past this a write is reported as failed; until then a slow
+ * group's page). Past this a write is reported as failed; until then a slow
  * one is waited for. A read — READ_RPCS included — keeps the short one.
  */
 export function fetchWithDeadline(

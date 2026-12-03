@@ -1,13 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { anonymous, asAdmin, asUser } from './as-user';
-import { plantWelcomeSplash } from '@/features/auth/welcome-splash';
+import { plantWelcomePage } from '@/features/auth/welcome-page';
 
 /**
  * 0071 against the real schema (H71): opens and taps are written only as
  * their own person and read by nobody but the admin_* functions; invite
  * opens and link visits count; the views carry no content column; a locked
- * ripple is not pool activity; an untapped push followed by a direct open
+ * note is not group activity; an untapped push followed by a direct open
  * reads as influenced.
  *
  * Needs the local stack; the db project runs it.
@@ -15,8 +15,8 @@ import { plantWelcomeSplash } from '@/features/auth/welcome-splash';
 let ana: string;
 let ben: string;
 let cy: string;
-let pool: string;
-let lane: string;
+let group: string;
+let category: string;
 let token: string;
 const people: string[] = [];
 
@@ -34,12 +34,12 @@ async function person(name: string): Promise<string> {
   return data.user.id;
 }
 
-async function jointSplash(title: string): Promise<string> {
+async function jointPage(title: string): Promise<string> {
   const id = crypto.randomUUID();
   const made = await asUser(ana).rpc('create_together_page', {
     p_id: id,
-    p_group: pool,
-    p_group_category: lane,
+    p_group: group,
+    p_group_category: category,
     p_title: title,
     p_icon: '',
     p_declared_start: null as unknown as string,
@@ -60,10 +60,11 @@ beforeAll(async () => {
     p_include_history: false,
   });
   if (made.error) throw made.error;
-  pool = made.data!;
-  lane = (await asUser(ana).from('group_categories').select('id').eq('group_id', pool).single())
-    .data!.id;
-  token = (await asUser(ana).rpc('create_invite', { p_group: pool })).data![0].token;
+  group = made.data!;
+  category = (
+    await asUser(ana).from('group_categories').select('id').eq('group_id', group).single()
+  ).data!.id;
+  token = (await asUser(ana).rpc('create_invite', { p_group: group })).data![0].token;
   const joined = await asUser(ben).rpc('join_group', {
     p_token: token,
     p_links: [],
@@ -75,19 +76,19 @@ beforeAll(async () => {
 afterAll(async () => {
   const admin = asAdmin();
   await admin.from('notes').delete().in('author_id', people);
-  await admin.from('groups').delete().eq('id', pool);
+  await admin.from('groups').delete().eq('id', group);
   for (const id of people) await admin.auth.admin.deleteUser(id);
 });
 
 describe('who can reach what', () => {
   it('lets no API role but the service role call an admin_* function', async () => {
     for (const client of [anonymous(), asUser(ana)]) {
-      const { error } = await client.rpc('admin_group_events', { p_group: pool });
+      const { error } = await client.rpc('admin_group_events', { p_group: group });
       expect(error?.message).toMatch(/permission denied/);
       const counted = await client.rpc('count_invite_link_open', { p_token: token });
       expect(counted.error?.message).toMatch(/permission denied/);
     }
-    const { error } = await asAdmin().rpc('admin_group_events', { p_group: pool });
+    const { error } = await asAdmin().rpc('admin_group_events', { p_group: group });
     expect(error).toBeNull();
   });
 
@@ -101,11 +102,11 @@ describe('who can reach what', () => {
 
 describe('opens and taps', () => {
   it("marks my own push tapped, and drops someone else's id as a direct open", async () => {
-    await jointSplash('A secret title');
+    await jointPage('A secret title');
     const { data: notes } = await asAdmin()
       .from('notifications')
       .select('id, recipient_id')
-      .eq('group_id', pool)
+      .eq('group_id', group)
       .eq('recipient_id', ben);
     const mine = notes![0].id;
 
@@ -137,7 +138,7 @@ describe('opens and taps', () => {
     const opens = (await asAdmin().rpc('admin_app_opens', { p_users: [ben, cy] })).data!;
     expect(opens.find((o) => o.user_id === ben)).toMatchObject({
       kind: 'notification',
-      notification_group_id: pool,
+      notification_group_id: group,
     });
     expect(opens.find((o) => o.user_id === cy)).toMatchObject({
       kind: 'direct',
@@ -146,7 +147,7 @@ describe('opens and taps', () => {
   });
 
   it('reads a direct open within 30 minutes of an untapped push as influenced', async () => {
-    const record = await jointSplash('Another');
+    const record = await jointPage('Another');
     const { data: note } = await asAdmin()
       .from('notifications')
       .select('id')
@@ -177,7 +178,7 @@ describe('invites', () => {
     await asUser(cy).rpc('record_invite_open', { p_token: token });
     // A member opening the link is not a new invitee.
     await asUser(ben).rpc('record_invite_open', { p_token: token });
-    const reached = (await asAdmin().rpc('admin_group_people', { p_group: pool })).data!;
+    const reached = (await asAdmin().rpc('admin_group_people', { p_group: group })).data!;
     expect(reached.find((p) => p.user_id === cy)).toMatchObject({
       joined_at: null,
       is_owner: false,
@@ -191,69 +192,69 @@ describe('invites', () => {
     await asAdmin().rpc('count_invite_link_open', { p_token: token });
     await asAdmin().rpc('count_invite_link_open', { p_token: 'no-such-token' });
     const visits = (await asAdmin().rpc('admin_invite_link_visits')).data!.filter(
-      (v) => v.group_id === pool,
+      (v) => v.group_id === group,
     );
     expect(visits).toHaveLength(2);
     expect(Object.keys(visits[0]).sort()).toEqual(['group_id', 'opened_at']);
   });
 });
 
-describe('a record shared into a pool', () => {
-  it('brings no ripple written before it entered; one written after counts (0072)', async () => {
+describe('a record shared into a group', () => {
+  it('brings no note written before it entered; one written after counts (0072)', async () => {
     const admin = asAdmin();
-    const splash = crypto.randomUUID();
+    const page = crypto.randomUUID();
     const early = crypto.randomUUID();
     const late = crypto.randomUUID();
     const before = new Date(Date.now() - 30 * 86_400_000).toISOString();
-    // A Home record lives on one of its owner's lanes.
-    const homeLane = crypto.randomUUID();
-    const laned = await admin
+    // A Home record lives on one of its owner's categories.
+    const homeCategory = crypto.randomUUID();
+    const categorized = await admin
       .from('my_categories')
-      .insert({ id: homeLane, user_id: ana, name: 'Home' });
-    if (laned.error) throw laned.error;
+      .insert({ id: homeCategory, user_id: ana, name: 'Home' });
+    if (categorized.error) throw categorized.error;
     const made = await admin.from('pages').insert({
-      id: splash,
+      id: page,
       owner_id: ana,
       created_by: ana,
       title: 'An old Home record',
-      declared_category_id: homeLane,
+      declared_category_id: homeCategory,
       created_at: before,
     });
     if (made.error) throw made.error;
     const wrote = await admin.from('notes').insert({
       id: early,
       author_id: ana,
-      page_id: splash,
+      page_id: page,
       body: 'written at home',
       created_at: before,
     });
     if (wrote.error) throw wrote.error;
     const placed = await admin
       .from('page_placements')
-      .insert({ page_id: splash, group_id: pool, group_category_id: lane, shared: true });
+      .insert({ page_id: page, group_id: group, group_category_id: category, shared: true });
     if (placed.error) throw placed.error;
     const after = await admin
       .from('notes')
-      .insert({ id: late, author_id: ana, page_id: splash, body: 'written after' });
+      .insert({ id: late, author_id: ana, page_id: page, body: 'written after' });
     if (after.error) throw after.error;
 
-    const ripples = (await admin.rpc('admin_group_events', { p_group: pool })).data!.filter(
-      (e) => e.page_id === splash && e.kind === 'ripple',
+    const notes = (await admin.rpc('admin_group_events', { p_group: group })).data!.filter(
+      (e) => e.page_id === page && e.kind === 'note',
     );
-    expect(ripples).toHaveLength(1);
-    expect(Date.parse(ripples[0].at)).toBeGreaterThan(Date.parse(before));
-    await admin.from('pages').delete().eq('id', splash);
-    await admin.from('my_categories').delete().eq('id', homeLane);
+    expect(notes).toHaveLength(1);
+    expect(Date.parse(notes[0].at)).toBeGreaterThan(Date.parse(before));
+    await admin.from('pages').delete().eq('id', page);
+    await admin.from('my_categories').delete().eq('id', homeCategory);
   });
 });
 
-describe('pool events', () => {
-  it('carries ids, kinds, times and a photo flag, never content, and leaves locked ripples out', async () => {
-    const record = await jointSplash('Title nobody should read');
-    const events = (await asAdmin().rpc('admin_group_events', { p_group: pool })).data!;
-    expect(
-      events.some((e) => e.page_id === record && e.kind === 'splash' && e.user_id === ana),
-    ).toBe(true);
+describe('group events', () => {
+  it('carries ids, kinds, times and a photo flag, never content, and leaves locked notes out', async () => {
+    const record = await jointPage('Title nobody should read');
+    const events = (await asAdmin().rpc('admin_group_events', { p_group: group })).data!;
+    expect(events.some((e) => e.page_id === record && e.kind === 'page' && e.user_id === ana)).toBe(
+      true,
+    );
     for (const e of events) {
       expect(Object.keys(e).sort()).toEqual([
         'at',
@@ -266,19 +267,19 @@ describe('pool events', () => {
     }
     expect(JSON.stringify(events)).not.toContain('Title nobody should read');
 
-    // A locked ripple on the record is nobody's pool activity.
-    const ripple = crypto.randomUUID();
+    // A locked note on the record is nobody's group activity.
+    const note = crypto.randomUUID();
     const admin = asAdmin();
     const wrote = await admin
       .from('notes')
-      .insert({ id: ripple, author_id: ana, page_id: record, body: 'private words' });
+      .insert({ id: note, author_id: ana, page_id: record, body: 'private words' });
     if (wrote.error) throw wrote.error;
-    const before = (await admin.rpc('admin_group_events', { p_group: pool })).data!.filter(
-      (e) => e.kind === 'ripple',
+    const before = (await admin.rpc('admin_group_events', { p_group: group })).data!.filter(
+      (e) => e.kind === 'note',
     ).length;
-    await admin.from('note_audience').insert({ note_id: ripple, target_type: 'lock' });
-    const after = (await admin.rpc('admin_group_events', { p_group: pool })).data!.filter(
-      (e) => e.kind === 'ripple',
+    await admin.from('note_audience').insert({ note_id: note, target_type: 'lock' });
+    const after = (await admin.rpc('admin_group_events', { p_group: group })).data!.filter(
+      (e) => e.kind === 'note',
     ).length;
     expect(after).toBe(before - 1);
   });
@@ -318,12 +319,12 @@ describe('one person (0073)', () => {
     expect(Object.keys(latest!).sort()).toEqual(['at', 'permission', 'user_id']);
   });
 
-  it('leaves the welcome splash and its planted block out, but counts what they write on it', async () => {
+  it('leaves the welcome page and its planted block out, but counts what they write on it', async () => {
     const admin = asAdmin();
     const dee = await person('Dee');
     await admin.from('profiles').update({ welcome_page_created: false }).eq('id', dee);
     await admin.from('my_categories').insert({ user_id: dee, name: 'Day' });
-    const welcome = await plantWelcomeSplash(asUser(dee), dee);
+    const welcome = await plantWelcomePage(asUser(dee), dee);
     expect(welcome).not.toBeNull();
     const flagged = await admin.from('pages').select('is_welcome').eq('id', welcome!).single();
     expect(flagged.data!.is_welcome).toBe(true);
@@ -338,41 +339,41 @@ describe('one person (0073)', () => {
       .insert({ author_id: dee, page_id: welcome!, body: 'my first words' });
     if (wrote.error) throw wrote.error;
     const events = (await admin.rpc('admin_user_events', { p_user: dee })).data!;
-    expect(events.map((e) => [e.kind, e.group_id])).toEqual([['ripple', null]]);
+    expect(events.map((e) => [e.kind, e.group_id])).toEqual([['note', null]]);
     expect(JSON.stringify(events)).not.toContain('my first words');
   });
 
-  it("counts a locked Home ripple as the person's write, never as pool activity", async () => {
+  it("counts a locked Home note as the person's write, never as group activity", async () => {
     const admin = asAdmin();
-    const homeLane = crypto.randomUUID();
-    await admin.from('my_categories').insert({ id: homeLane, user_id: ana, name: 'Notes' });
-    const splash = crypto.randomUUID();
+    const homeCategory = crypto.randomUUID();
+    await admin.from('my_categories').insert({ id: homeCategory, user_id: ana, name: 'Notes' });
+    const page = crypto.randomUUID();
     const made = await admin.from('pages').insert({
-      id: splash,
+      id: page,
       owner_id: ana,
       created_by: ana,
       title: 'Private',
-      declared_category_id: homeLane,
+      declared_category_id: homeCategory,
     });
     if (made.error) throw made.error;
-    const ripple = crypto.randomUUID();
+    const note = crypto.randomUUID();
     await admin
       .from('notes')
-      .insert({ id: ripple, author_id: ana, page_id: splash, body: 'locked words' });
-    await admin.from('note_audience').insert({ note_id: ripple, target_type: 'lock' });
-    // Shared into the pool, so the record is in both places.
+      .insert({ id: note, author_id: ana, page_id: page, body: 'locked words' });
+    await admin.from('note_audience').insert({ note_id: note, target_type: 'lock' });
+    // Shared into the group, so the record is in both places.
     await admin
       .from('page_placements')
-      .insert({ page_id: splash, group_id: pool, group_category_id: lane });
+      .insert({ page_id: page, group_id: group, group_category_id: category });
 
     const mine = (await admin.rpc('admin_user_events', { p_user: ana })).data!;
-    expect(mine.some((e) => e.item_key === ripple && e.group_id === null)).toBe(true);
-    expect(mine.some((e) => e.item_key === ripple && e.group_id === pool)).toBe(false);
-    const inPool = (await admin.rpc('admin_group_events', { p_group: pool })).data!;
-    expect(inPool.some((e) => e.page_id === splash && e.kind === 'ripple')).toBe(false);
+    expect(mine.some((e) => e.item_key === note && e.group_id === null)).toBe(true);
+    expect(mine.some((e) => e.item_key === note && e.group_id === group)).toBe(false);
+    const inGroup = (await admin.rpc('admin_group_events', { p_group: group })).data!;
+    expect(inGroup.some((e) => e.page_id === page && e.kind === 'note')).toBe(false);
 
     const record = (await admin.rpc('admin_user_records', { p_user: ana })).data!.find(
-      (r) => r.page_id === splash,
+      (r) => r.page_id === page,
     );
     expect(record).toMatchObject({ is_home: true, group_count: 1 });
     expect(Object.keys(record!).sort()).toEqual([
@@ -383,7 +384,7 @@ describe('one person (0073)', () => {
       'page_id',
       'user_id',
     ]);
-    await admin.from('pages').delete().eq('id', splash);
-    await admin.from('my_categories').delete().eq('id', homeLane);
+    await admin.from('pages').delete().eq('id', page);
+    await admin.from('my_categories').delete().eq('id', homeCategory);
   });
 });

@@ -7,28 +7,28 @@ import { SentryUser } from '@/features/auth/sentry-user';
 import { PageSlot } from '@/features/auth/page-slot';
 import { initialsOf } from '@/features/home/grid';
 import { PeopleProvider } from '@/features/people/people-provider';
-import { PoolActivityProvider } from '@/features/pool/activity';
+import { GroupActivityProvider } from '@/features/group/activity';
 import { NotificationsProvider } from '@/features/notifications/notifications-provider';
-import { SplashOpeningHost, SplashOpeningProvider } from '@/features/splash/splash-opening';
+import { PageOpeningHost, PageOpeningProvider } from '@/features/page/page-opening';
 import { getPeople } from '@/lib/queries/people';
 import { getMyCategories, getMyProfile } from '@/lib/queries/profile';
 import {
-  getMyPoolNames,
-  getPoolActivityItems,
+  getMyGroupNames,
+  getGroupActivityItems,
   getSeenMarks,
   unseenActivity,
-} from '@/lib/queries/pools';
+} from '@/lib/queries/groups';
 import { getUnreadCount } from '@/lib/queries/notifications';
 import { createClient } from '@/lib/supabase/server';
 import { todayIn } from '@/lib/time';
-import { signPoolPhotos } from '@/lib/avatars';
+import { signGroupPhotos } from '@/lib/avatars';
 
 /**
  * The shell: the page and the composer, a bottom sheet from the compose
  * disc at every width (review: the wide screen's standing composer
  * retired; its right half is the board's). Each page lays out its own
  * column, because Home's ground is full-bleed and the white pages are not.
- * The composer needs the lanes only: sessions are date-based, so it has no
+ * The composer needs the categories only: sessions are date-based, so it has no
  * session field.
  */
 export default async function ShellLayout({ children, modal }: LayoutProps<'/'>) {
@@ -37,11 +37,11 @@ export default async function ShellLayout({ children, modal }: LayoutProps<'/'>)
 
   // A page without a profile redirects to sign-in on its own, so the shell
   // just renders around it. Everything needing only the profile is read in
-  // one wave, and what needs the pools in the next (review: round trips).
-  const [categories, pools, people, unread] = profile
+  // one wave, and what needs the groups in the next (review: round trips).
+  const [categories, groups, people, unread] = profile
     ? await Promise.all([
         getMyCategories(supabase),
-        getMyPoolNames(supabase, profile.id),
+        getMyGroupNames(supabase, profile.id),
         // Every face the shell draws, signed once here (0018).
         getPeople(supabase),
         // The bell's dot (H32); a failed count is no dot, never a broken shell.
@@ -53,38 +53,38 @@ export default async function ShellLayout({ children, modal }: LayoutProps<'/'>)
         categories,
         timeZone: profile.timezone,
         today: todayIn(profile.timezone),
-        pools,
+        groups,
         initials: initialsOf(profile.display_name),
       }
     : null;
-  const [activityItems, seen, poolPhotos] = context
+  const [activityItems, seen, groupPhotos] = context
     ? await Promise.all([
-        // What others did in each pool, for the Pool tab's dot (review).
-        getPoolActivityItems(
+        // What others did in each group, for the Group tab's dot (review).
+        getGroupActivityItems(
           supabase,
           profile!.id,
-          pools.map((p) => p.id),
+          groups.map((p) => p.id),
         ),
         // What I have seen on any device (H86); none is every dot, never a broken shell.
         getSeenMarks(supabase).catch(() => null),
-        // Each pool's photo for the strip (0024), signed once here.
-        signPoolPhotos(
+        // Each group's photo for the strip (0024), signed once here.
+        signGroupPhotos(
           supabase,
-          pools.map((p) => ({ id: p.id, version: p.photoVersion })),
+          groups.map((p) => ({ id: p.id, version: p.photoVersion })),
         ),
       ])
     : [[], null, {} as Record<string, string | null>];
-  const stripPools = pools.map((p) => ({
+  const stripGroups = groups.map((p) => ({
     id: p.id,
     name: p.name,
-    photo: poolPhotos[p.id] ?? null,
+    photo: groupPhotos[p.id] ?? null,
   }));
   // Only what may still be new travels to the browser (H86).
   const activity = seen ? unseenActivity(activityItems, seen) : activityItems;
   return (
     <PeopleProvider me={profile?.id ?? null} people={people}>
-      <PoolActivityProvider items={activity} seen={seen} pools={stripPools}>
-        <SplashOpeningProvider>
+      <GroupActivityProvider items={activity} seen={seen} groups={stripGroups}>
+        <PageOpeningProvider>
           <NotificationsProvider initialUnread={unread}>
             <InputSheetProvider>
               <ShellDataProvider value={{ categories, compose: context }}>
@@ -92,10 +92,10 @@ export default async function ShellLayout({ children, modal }: LayoutProps<'/'>)
                   {/* Watched: a page that draws nothing is reported and recovered. */}
                   <PageSlot>{children}</PageSlot>
                 </div>
-                {/* A splash opened from inside the app: a sheet over the screen (review). */}
+                {/* A page opened from inside the app: a sheet over the screen (review). */}
                 {modal}
                 {/* A record opened from a notification, before its page lands. */}
-                <SplashOpeningHost />
+                <PageOpeningHost />
                 {context ? <SheetHost context={context} /> : null}
                 {profile ? <TimezoneSync profileZone={profile.timezone} /> : null}
                 {profile ? <AppOpenLog /> : null}
@@ -103,8 +103,8 @@ export default async function ShellLayout({ children, modal }: LayoutProps<'/'>)
               </ShellDataProvider>
             </InputSheetProvider>
           </NotificationsProvider>
-        </SplashOpeningProvider>
-      </PoolActivityProvider>
+        </PageOpeningProvider>
+      </GroupActivityProvider>
     </PeopleProvider>
   );
 }

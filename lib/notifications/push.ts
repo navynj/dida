@@ -28,7 +28,7 @@ export type PushRow = {
 
 export function pushPayload(
   row: PushRow,
-  facts: { actorName: string; poolName: string; title: string | null; unread: number },
+  facts: { actorName: string; groupName: string; title: string | null; unread: number },
 ): PushPayload {
   return {
     title: 'Dida',
@@ -37,21 +37,21 @@ export function pushPayload(
       invited: row.invited,
       count: row.count,
       actorName: facts.actorName,
-      poolName: facts.poolName,
+      groupName: facts.groupName,
       title: facts.title,
     }),
     // Marked as this push's (H71), so a tap is counted as one; the app
     // takes the marker out of the address as it lands.
     url: withOpenMarker(
       notificationPath({
-        poolId: row.group_id,
-        splashId: row.page_id,
-        rippleId: row.note_id,
+        groupId: row.group_id,
+        pageId: row.page_id,
+        noteId: row.note_id,
         replyId: row.reply_id,
       }),
       row.id,
     ),
-    // A pool's reactions replace one another on the lock screen, as they
+    // A group's reactions replace one another on the lock screen, as they
     // fold into one notification in the list.
     tag: row.type === 'reaction' ? `reaction:${row.group_id}` : row.id,
     unread: facts.unread,

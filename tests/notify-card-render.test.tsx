@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const nav = vi.hoisted(() => ({ search: 'welcome=1', path: '/pool/p-a' }));
+const nav = vi.hoisted(() => ({ search: 'welcome=1', path: '/group/p-a' }));
 vi.mock('next/navigation', () => ({
   usePathname: () => nav.path,
   useSearchParams: () => new URLSearchParams(nav.search),
@@ -54,7 +54,7 @@ afterEach(cleanup);
 
 const popup = () => render(<NotifyCard />);
 
-describe('the Get notified popup after joining, opening a pool, or a first sign-in (review)', () => {
+describe('the Get notified popup after joining, opening a group, or a first sign-in (review)', () => {
   it('is one button and nothing to set: the defaults apply', async () => {
     const { container } = popup();
     await waitFor(() =>
@@ -74,7 +74,7 @@ describe('the Get notified popup after joining, opening a pool, or a first sign-
     });
     fireEvent.click(notNow);
     expect(container.querySelector('[data-notify-card]')).toBeNull();
-    expect(replace).toHaveBeenCalledWith(null, '', '/pool/p-a');
+    expect(replace).toHaveBeenCalledWith(null, '', '/group/p-a');
     expect(saved).toEqual([]);
     replace.mockRestore();
   });
@@ -122,7 +122,7 @@ describe('Turn on notifications does what the device needs (review)', () => {
     device.state = 'on';
     const replace = vi.spyOn(window.history, 'replaceState');
     const { container } = popup();
-    await waitFor(() => expect(replace).toHaveBeenCalledWith(null, '', '/pool/p-a'));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(null, '', '/group/p-a'));
     expect(container.querySelector('[data-notify-card]')).toBeNull();
     replace.mockRestore();
   });

@@ -3,8 +3,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { asAdmin, asUser } from './as-user';
 
 /**
- * A name is global (H60): joining a pool never renames me. Against the real
- * schema with throwaway users: Ana's pool, Ben joining with a name of his
+ * A name is global (H60): joining a group never renames me. Against the real
+ * schema with throwaway users: Ana's group, Ben joining with a name of his
  * own, Cal joining with none.
  *
  * Needs the local stack; excluded from the CI config like every DB test.
@@ -25,12 +25,12 @@ vi.mock('@/lib/supabase/server', async () => {
   };
 });
 
-import { joinPool } from '@/features/pool/actions';
+import { joinGroup } from '@/features/group/actions';
 
 let ana: string;
 let ben: string;
 let cal: string;
-let pool: string;
+let group: string;
 let token: string;
 
 async function person(name: string): Promise<string> {
@@ -52,7 +52,7 @@ const memberOf = async (id: string) =>
     await asAdmin()
       .from('group_members')
       .select('user_id')
-      .eq('group_id', pool)
+      .eq('group_id', group)
       .eq('user_id', id)
       .is('left_at', null)
   ).data!.length === 1;
@@ -68,20 +68,20 @@ beforeAll(async () => {
     p_include_history: false,
   });
   if (made.error) throw made.error;
-  pool = made.data!;
-  token = (await asUser(ana).rpc('create_invite', { p_group: pool })).data![0].token;
+  group = made.data!;
+  token = (await asUser(ana).rpc('create_invite', { p_group: group })).data![0].token;
 });
 
 afterAll(async () => {
   const admin = asAdmin();
-  if (pool) await admin.from('groups').delete().eq('id', pool);
+  if (group) await admin.from('groups').delete().eq('id', group);
   for (const id of [ana, ben, cal].filter(Boolean)) await admin.auth.admin.deleteUser(id);
 });
 
-describe('joining a pool and my name (H60)', () => {
+describe('joining a group and my name (H60)', () => {
   it('leaves a name that is there alone, even when one is sent', async () => {
     as.user = ben;
-    const joined = await joinPool({ token, name: 'Pool Ben' });
+    const joined = await joinGroup({ token, name: 'Group Ben' });
     expect(joined.ok).toBe(true);
     expect(await memberOf(ben)).toBe(true);
     expect(await nameOf(ben)).toBe('Ben');
@@ -89,10 +89,10 @@ describe('joining a pool and my name (H60)', () => {
 
   it('needs a name from a profile with none, and saves it', async () => {
     as.user = cal;
-    expect(await joinPool({ token })).toEqual({ ok: false, message: 'Add your name to join.' });
-    expect(await joinPool({ token, name: '   ' })).toMatchObject({ ok: false });
+    expect(await joinGroup({ token })).toEqual({ ok: false, message: 'Add your name to join.' });
+    expect(await joinGroup({ token, name: '   ' })).toMatchObject({ ok: false });
     expect(await memberOf(cal)).toBe(false);
-    const joined = await joinPool({ token, name: ' Cal ' });
+    const joined = await joinGroup({ token, name: ' Cal ' });
     expect(joined.ok).toBe(true);
     expect(await nameOf(cal)).toBe('Cal');
     expect(await memberOf(cal)).toBe(true);
