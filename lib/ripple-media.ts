@@ -43,7 +43,7 @@ export type MediaSize = { w: number; h: number };
  */
 export type MediaMetaEntry = MediaSize & { d?: MediaSize; t?: MediaSize };
 
-/** `ripples.media_meta`, keyed by path. A path missing here is a photo from before 0070. */
+/** `notes.media_meta`, keyed by path. A path missing here is a photo from before 0070. */
 export type MediaMeta = Record<string, MediaMetaEntry>;
 
 const Size = z.object({
