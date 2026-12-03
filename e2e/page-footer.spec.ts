@@ -66,10 +66,10 @@ test.beforeAll(async () => {
   ]);
   if (pages.error) throw pages.error;
   const notes = await admin.from('notes').insert([
-    { author_id: id, note: 'Coffee by the window.', page_id: short },
+    { author_id: id, body: 'Coffee by the window.', page_id: short },
     ...Array.from({ length: 24 }, (_, i) => ({
       author_id: id,
-      note: `Note ${i + 1}. A paragraph long enough to take a few lines on a phone, so the page runs well past the sheet and its notes scroll under the add row.`,
+      body: `Note ${i + 1}. A paragraph long enough to take a few lines on a phone, so the page runs well past the sheet and its notes scroll under the add row.`,
       page_id: long,
     })),
   ]);
