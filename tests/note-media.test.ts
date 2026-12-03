@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { drawnLayout, storedClear, storedLayout } from '@/features/month-board/board-layout';
-import { noteMedia } from '@/lib/ripple-media';
+import { noteMedia } from '@/lib/note-media';
 
 const ID = 'dQw4w9WgXcQ';
 

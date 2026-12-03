@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
 import { removeNoteMedia } from '@/lib/media';
-import { MediaMetaInput, mediaMetaFor } from '@/lib/ripple-media';
+import { MediaMetaInput, mediaMetaFor } from '@/lib/note-media';
 import { createClient } from '@/lib/supabase/server';
 import { getAuthUser } from '@/lib/queries/profile';
 import { reported } from '@/lib/report-failure';

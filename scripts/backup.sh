@@ -2,7 +2,7 @@
 # A backup of the production project, because the free tier keeps none.
 #
 #   backups/<stamp>.sql                  schema then data
-#   backups/<stamp>/storage/<bucket>/…   every object in ripple-media, avatars, pool-photos
+#   backups/<stamp>/storage/<bucket>/…   every object in every stored bucket (lib/storage/types.ts)
 #   backups/<stamp>/storage/manifest.json  object count, bytes, one row per object
 #
 # All gitignored. Locally it uses the linked project and, for storage, the

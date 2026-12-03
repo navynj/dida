@@ -17,7 +17,7 @@ function urlFor(path: string, ms: number, nonce = 'a'): string {
     .replace(/\+/g, '-')
     .replace(/\//g, '_')
     .replace(/=+$/, '');
-  return `https://x.supabase.co/storage/v1/object/sign/ripple-media/${path}?token=h.${payload}.${nonce}`;
+  return `https://x.supabase.co/storage/v1/object/sign/note-media/${path}?token=h.${payload}.${nonce}`;
 }
 
 async function freshModule() {
@@ -93,7 +93,7 @@ describe('one URL per photo copy', () => {
 
 describe('a face or a group photo (2026-10-30)', () => {
   const face = (nonce: string, version = 1) =>
-    urlFor('ben', 7 * DAY, nonce).replace('ripple-media', 'avatars') + `#v${version}`;
+    urlFor('ben', 7 * DAY, nonce).replace('note-media', 'avatars') + `#v${version}`;
 
   it('draws the first URL kept for the same object and version', async () => {
     const cache = await freshModule();

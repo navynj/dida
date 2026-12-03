@@ -8,7 +8,7 @@ import { useInputSheet } from '@/features/input-sheet/sheet-provider';
 import { deleteNote, setNoteLock } from '@/features/note-sheet/actions';
 import type { MyCategory } from '@/lib/queries/profile';
 import type { NoteWithPage } from '@/lib/queries/notes';
-import { mediaMetaOf } from '@/lib/ripple-media';
+import { mediaMetaOf } from '@/lib/note-media';
 import type { IsoDate } from '@/lib/time';
 import { useOptimisticAction, type ActionOutcome } from '@/lib/use-optimistic-action';
 import { discardingOnRefusal } from '@/features/input-sheet/media-field';

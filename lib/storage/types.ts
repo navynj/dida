@@ -12,8 +12,16 @@
  * these files with Node's own type stripping, no bundler.
  */
 
-export const BUCKETS = ['ripple-media', 'avatars', 'pool-photos'] as const;
+export const BUCKETS = ['note-media', 'avatars', 'group-photos'] as const;
 export type Bucket = (typeof BUCKETS)[number];
+
+/**
+ * Every bucket that holds objects, the app's and the two it left at 0083
+ * (ripple-media, pool-photos) until scripts/move-buckets.mjs has emptied
+ * them and a migration drops them. Backups and restores walk this list, so
+ * no photo goes unbacked while it waits to move; the app never names these.
+ */
+export const STORED_BUCKETS = [...BUCKETS, 'ripple-media', 'pool-photos'] as const;
 
 export type BackendName = 'supabase' | 'r2';
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Draws the photos already in `ripple-media` again the way an upload draws
+// Draws the photos already in `note-media` again the way an upload draws
 // them now (2026-10-30, scripts/media-copies.mjs): a one-off for photos from
 // before the browser made them small — some PNGs are megabytes, and a photo
 // with no display copy was loaded whole on every board.
@@ -65,7 +65,7 @@ const ref = new URL(url).hostname.split('.')[0];
 const storage = createStorage({ supabaseUrl: url, serviceRoleKey: key });
 const db = createClient(url, key, { auth: { persistSession: false } });
 
-const BUCKET = 'ripple-media';
+const BUCKET = 'note-media';
 /** The upload's own (features/input-sheet/upload-actions.ts): a path never changes. */
 const IMMUTABLE_SECONDS = 365 * 24 * 60 * 60;
 const PARALLEL = 4;

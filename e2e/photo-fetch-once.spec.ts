@@ -74,7 +74,7 @@ test.beforeAll(async () => {
       ['.t', 400, 300],
     ] as const) {
       const { error } = await admin.storage // storage-boundary: allow
-        .from('ripple-media')
+        .from('note-media')
         .upload(path.replace(/\.webp$/, `${suffix}.webp`), await webp(w, h, hue), {
           contentType: 'image/webp',
           cacheControl: '31536000',
@@ -127,7 +127,7 @@ test.beforeAll(async () => {
   if (created.error) throw created.error;
   group = created.data!;
   const tile = await admin.storage // storage-boundary: allow
-    .from('pool-photos')
+    .from('group-photos')
     .upload(group, await webp(256, 256, 220), { contentType: 'image/webp' });
   if (tile.error) throw tile.error;
   await admin.from('groups').update({ photo_path: group, photo_version: 1 }).eq('id', group);
@@ -135,13 +135,13 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   if (user) {
-    const { data } = await admin.storage.from('ripple-media').list(user); // storage-boundary: allow
+    const { data } = await admin.storage.from('note-media').list(user); // storage-boundary: allow
     const stored = (data ?? []).map((o) => `${user}/${o.name}`);
-    if (stored.length) await admin.storage.from('ripple-media').remove(stored); // storage-boundary: allow
+    if (stored.length) await admin.storage.from('note-media').remove(stored); // storage-boundary: allow
   }
   if (pageId) await admin.from('pages').delete().eq('id', pageId);
   if (group) {
-    await admin.storage.from('pool-photos').remove([group]); // storage-boundary: allow
+    await admin.storage.from('group-photos').remove([group]); // storage-boundary: allow
     await admin.from('groups').delete().eq('id', group);
   }
   if (user) await admin.storage.from('avatars').remove([user]); // storage-boundary: allow
@@ -177,7 +177,7 @@ test('each photo copy is fetched once, by one URL, across reloads and the page',
   // Bucket and object: a photo's copies, a face, a group's photo.
   const objectOf = (url: string) => {
     const match = new URL(url).pathname.match(
-      /\/storage\/v1\/object\/sign\/(ripple-media|avatars|pool-photos)\/(.+)$/,
+      /\/storage\/v1\/object\/sign\/(note-media|avatars|group-photos)\/(.+)$/,
     );
     return match ? `${match[1]}/${decodeURIComponent(match[2])}` : null;
   };
@@ -224,12 +224,12 @@ test('each photo copy is fetched once, by one URL, across reloads and the page',
   await page.reload();
   await loaded(page, card, 2);
 
-  const thumbs = paths.map((p) => `ripple-media/${p.replace(/\.webp$/, '.t.webp')}`);
-  const displays = paths.map((p) => `ripple-media/${p.replace(/\.webp$/, '.d.webp')}`);
+  const thumbs = paths.map((p) => `note-media/${p.replace(/\.webp$/, '.t.webp')}`);
+  const displays = paths.map((p) => `note-media/${p.replace(/\.webp$/, '.d.webp')}`);
   // Cards load the thumbnail, the page the display copy, nothing the full
   // photo; the face and the group's photo load too.
   expect([...urls.keys()].sort()).toEqual(
-    [...thumbs, ...displays, `avatars/${user}`, `pool-photos/${group}`].sort(),
+    [...thumbs, ...displays, `avatars/${user}`, `group-photos/${group}`].sort(),
   );
   for (const object of urls.keys()) {
     expect(urls.get(object)!.size, `one URL for ${object.slice(-12)}`).toBe(1);

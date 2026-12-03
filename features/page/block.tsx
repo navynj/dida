@@ -6,7 +6,7 @@ import { DurationChip } from '@/components/ui/chips/duration-chip';
 import { draftFrom } from '@/features/input-sheet/draft';
 import type { NoteWithPage } from '@/lib/queries/notes';
 import { noteDurationMinutes, noteKind } from '@/lib/note-kind';
-import { mediaMetaOf } from '@/lib/ripple-media';
+import { mediaMetaOf } from '@/lib/note-media';
 import { useStableMedia } from '@/lib/use-stable-media';
 import type { IsoDate } from '@/lib/time';
 

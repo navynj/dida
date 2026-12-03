@@ -47,7 +47,7 @@ import type { Page } from '@/features/page/summary';
 import { createClient } from '@/lib/supabase/server';
 import { todayIn } from '@/lib/time';
 import { signGroupPhotos } from '@/lib/avatars';
-import { noteMedia } from '@/lib/ripple-media';
+import { noteMedia } from '@/lib/note-media';
 
 /**
  * Home (SPEC 5, H22): the water ground — the category grid or the date list

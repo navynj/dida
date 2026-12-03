@@ -7,7 +7,7 @@ import { PageView } from '@/features/page/page-view';
 import { declaredRange, orderBlocks } from '@/features/page/block-day';
 import { summarizeOrphan, summarizePage } from '@/features/page/summary';
 import { signOwnMedia, signNoteMedia } from '@/lib/media';
-import { mediaMetaOf } from '@/lib/ripple-media';
+import { mediaMetaOf } from '@/lib/note-media';
 import { getMyCategories, getMyProfile } from '@/lib/queries/profile';
 import { audienceFor } from '@/features/group/audience-for';
 import {

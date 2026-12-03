@@ -1,6 +1,6 @@
 import { notFound, redirect } from 'next/navigation';
 
-import { noteMedia } from '@/lib/ripple-media';
+import { noteMedia } from '@/lib/note-media';
 import {
   byNewest,
   cardCategory,

@@ -17,7 +17,7 @@ import { defaultBlockDay, isRange } from '@/features/page/block-day';
 import { summarizePage } from '@/features/page/summary';
 import type { IsoDate } from '@/lib/time';
 import { usePeople } from '@/features/people/people-provider';
-import type { MediaMeta } from '@/lib/ripple-media';
+import type { MediaMeta } from '@/lib/note-media';
 
 import { composeDrop } from './split-title';
 import type { DropHandoff, SheetContext } from './page-composer';

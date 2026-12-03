@@ -16,7 +16,7 @@ import {
   videoIdOf,
   type MediaMeta,
   type MediaVariant,
-} from '@/lib/ripple-media';
+} from '@/lib/note-media';
 import { thumbnailUrl } from '@/lib/youtube';
 import { signMediaObjects } from '@/lib/signed-media-objects';
 import { storage } from '@/lib/storage';

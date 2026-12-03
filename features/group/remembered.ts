@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react';
 
 import { markSeen } from '@/features/responses/seen-sync';
+import { readMovedKey } from '@/lib/moved-key';
 
 import type { GroupActivityItem } from './activity-model';
 
@@ -15,17 +16,17 @@ import type { GroupActivityItem } from './activity-model';
  * Browser storage only — a convenience, never a record — so
  * every read and write survives storage being unavailable.
  */
-// Saved before the rename (0079) under these keys; kept so a device remembers.
-const LAST_GROUP = 'weming.last-pool';
-const VISITS = 'weming.pool-visits';
+const LAST_GROUP = 'weming.last-group';
+const VISITS = 'weming.group-visits';
+// The names these were saved under before the rename; read once and moved.
+const MOVED: Record<string, string> = {
+  [LAST_GROUP]: 'weming.last-pool',
+  [VISITS]: 'weming.pool-visits',
+};
 const VISIT_EVENT = 'weming:group-visit';
 
 function read(key: string): string | null {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
+  return readMovedKey(key, MOVED[key]);
 }
 
 function write(key: string, value: string): void {

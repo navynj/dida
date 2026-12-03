@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
 import type { CommitResult } from '@/features/input-sheet/commit';
-import { MediaMetaInput, mediaMetaFor, mediaMetaOf } from '@/lib/ripple-media';
+import { MediaMetaInput, mediaMetaFor, mediaMetaOf } from '@/lib/note-media';
 import { createClient } from '@/lib/supabase/server';
 import { getAuthUser } from '@/lib/queries/profile';
 import { pagePath } from '@/lib/routes';

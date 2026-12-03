@@ -9,7 +9,7 @@ import {
   stableSignedUrl,
   subscribeMediaUrls,
 } from '@/lib/media-url-cache';
-import type { MediaVariant } from '@/lib/ripple-media';
+import type { MediaVariant } from '@/lib/note-media';
 
 const ON_SERVER = -1;
 

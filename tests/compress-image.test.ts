@@ -20,7 +20,7 @@ import {
   mediaMetaOf,
   thumbPathOf,
   variantPath,
-} from '@/lib/ripple-media';
+} from '@/lib/note-media';
 
 /**
  * What a photo becomes before it leaves the phone (2026-10-28, sizes

@@ -1,5 +1,5 @@
 import { isHeic, readableImage } from './heic';
-import type { MediaSize } from './ripple-media';
+import type { MediaSize } from './note-media';
 
 /**
  * A photo, made ready before it leaves the phone (2026-10-28, sizes

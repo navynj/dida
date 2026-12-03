@@ -39,7 +39,7 @@ const ref = new URL(url).hostname.split('.')[0];
 const storage = createStorage({ supabaseUrl: url, serviceRoleKey: key });
 
 const TYPES = { jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
-const CACHE = { 'ripple-media': 3600, avatars: 86400, 'pool-photos': 86400 };
+const CACHE = { 'note-media': 3600, avatars: 86400, 'group-photos': 86400 };
 const PARALLEL = 4;
 
 if (apply) {
@@ -75,7 +75,7 @@ const empty = () => ({
   failed: 0,
 });
 const report = Object.fromEntries(BUCKETS.map((bucket) => [bucket, empty()]));
-const rewritten = { avatars: [], 'pool-photos': [] };
+const rewritten = { avatars: [], 'group-photos': [] };
 
 async function visit(bucket, info) {
   const tally = report[bucket];
@@ -133,7 +133,7 @@ if (apply) {
   const db = createClient(url, key, { auth: { persistSession: false } });
   for (const [table, idColumn, versionColumn, bucket] of [
     ['profiles', 'id', 'avatar_version', 'avatars'],
-    ['groups', 'id', 'photo_version', 'pool-photos'],
+    ['groups', 'id', 'photo_version', 'group-photos'],
   ]) {
     for (const id of rewritten[bucket]) {
       const { data, error } = await db

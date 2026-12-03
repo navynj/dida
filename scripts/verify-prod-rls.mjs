@@ -145,14 +145,14 @@ for (const [fn, args] of FUNCTIONS) {
 // too. A 400/404 is fine: what matters is that it is not 200 with bytes.
 // Outside the adapter on purpose: this asks the bucket as a stranger would.
 // storage-boundary: allow
-const object = await fetch(`${url}/storage/v1/object/ripple-media/probe.jpg`, {
+const object = await fetch(`${url}/storage/v1/object/note-media/probe.jpg`, {
   headers: { apikey: key, Authorization: `Bearer ${key}` },
 });
 if (object.ok) {
-  console.error('  ✖ ripple-media — served an object unsigned');
+  console.error('  ✖ note-media — served an object unsigned');
   leaked += 1;
 } else {
-  console.log(`  ✓ ripple-media — unsigned read refused (${object.status})`);
+  console.log(`  ✓ note-media — unsigned read refused (${object.status})`);
 }
 
 console.log('');

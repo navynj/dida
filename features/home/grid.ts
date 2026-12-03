@@ -1,7 +1,7 @@
 import { monthKey, representativeCategory, type PageSummary } from '@/features/page/summary';
 import type { BoardLayoutJson, LayoutSource } from '@/features/month-board/board-layout';
 import type { NoteResponsesValue, ThreadLabels } from '@/features/responses/model';
-import type { NoteMediaItem } from '@/lib/ripple-media';
+import type { NoteMediaItem } from '@/lib/note-media';
 import type { MyCategory } from '@/lib/queries/profile';
 import type { IsoDate } from '@/lib/time';
 

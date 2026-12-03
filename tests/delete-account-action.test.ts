@@ -134,10 +134,10 @@ describe('deleteMyAccount', () => {
     expect(await deleteMyAccount(' Delete ')).toEqual({ ok: true });
     expect(calls).toEqual([
       'rpc:delete_my_account',
-      'list:ripple-media:u-ana/',
-      'remove:ripple-media:u-ana/a.webp,u-ana/b.jpg',
+      'list:note-media:u-ana/',
+      'remove:note-media:u-ana/a.webp,u-ana/b.jpg',
       'remove:avatars:u-ana',
-      'remove:pool-photos:p-solo',
+      'remove:group-photos:p-solo',
       'deleteUser:u-ana',
       'signOut',
     ]);

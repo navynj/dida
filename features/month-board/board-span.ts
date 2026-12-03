@@ -2,6 +2,8 @@
 
 import { useSyncExternalStore } from 'react';
 
+import { readMovedKey } from '@/lib/moved-key';
+
 /**
  * The board shows a week (the default) or a month; remembered per device
  * (review), and per board: Home's choice is Home's, and each group opens on
@@ -16,12 +18,13 @@ function keyOf(scope: string | null): string {
   return scope === null ? KEY : `${KEY}.${scope}`;
 }
 
+/** A group's span was saved under `pool.<id>` before the rename; moved on first read. */
+function oldKeyOf(scope: string | null): string {
+  return scope?.startsWith('group.') ? `${KEY}.pool.${scope.slice('group.'.length)}` : keyOf(scope);
+}
+
 function read(scope: string | null): BoardSpan {
-  try {
-    return window.localStorage.getItem(keyOf(scope)) === 'month' ? 'month' : 'week';
-  } catch {
-    return 'week';
-  }
+  return readMovedKey(keyOf(scope), oldKeyOf(scope)) === 'month' ? 'month' : 'week';
 }
 
 function subscribe(onChange: () => void): () => void {
@@ -33,11 +36,7 @@ function subscribe(onChange: () => void): () => void {
   };
 }
 
-/**
- * `scope`: `pool.<group id>` for a group's own span, none for Home's. The
- * `pool.` prefix is the key a device saved it under before the rename (0079),
- * kept so a remembered choice survives it.
- */
+/** `scope`: `group.<group id>` for a group's own span, none for Home's. */
 export function useBoardSpan(scope: string | null = null): [BoardSpan, (span: BoardSpan) => void] {
   const span = useSyncExternalStore(
     subscribe,

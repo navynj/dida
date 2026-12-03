@@ -1,5 +1,5 @@
 import { signBoardPhotos, type SignedMedia } from '@/lib/media';
-import { isStoragePath, type MediaVariant } from '@/lib/ripple-media';
+import { isStoragePath, type MediaVariant } from '@/lib/note-media';
 
 /**
  * The browser's signed media URLs, one per (copy, path), kept until they near
