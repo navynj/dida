@@ -31,7 +31,7 @@ export function openPicker(input: HTMLInputElement | null): void {
 }
 
 /** A date written as the card writes it, opening its own picker on a tap. */
-function DateButton({
+export function DateButton({
   value,
   label,
   data,

@@ -108,7 +108,7 @@ export function useMediaAttach(
           continue;
         }
         setProgress(`Adding… ${formatBytes(bytesOf(ready))}`);
-        const sent = await send(ready);
+        const sent = await sendPhoto(ready);
         if ('error' in sent) {
           // Storage's own words, scrubbed of paths and names: never the photo.
           reportFailure('upload', sent.error);
@@ -165,7 +165,7 @@ export function discardingOnRefusal<R extends { ok: boolean }>(
 type UploadError = { message?: string; statusCode?: string | number };
 
 /** One photo up: its URLs asked for, its bytes sent, its display copy and thumbnail beside it. */
-async function send(
+export async function sendPhoto(
   ready: Compressed,
 ): Promise<{ path: string; entry: MediaMetaEntry } | { error: UploadError }> {
   const asked = await requestMediaUploads([

@@ -3,7 +3,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Pencil, Plus } from 'lucide-react';
+import { Images, Pencil, Plus } from 'lucide-react';
 
 import { Monogram } from '@/components/ui/monogram';
 import { useAxisLock } from '@/components/ui/use-axis-lock';
@@ -61,6 +61,7 @@ export function GroundFoot({
   here,
   groupId = null,
   onCompose,
+  onDump,
   currentLinks = false,
 }: {
   slot?: 'phone' | 'wide';
@@ -68,6 +69,11 @@ export function GroundFoot({
   here: 'home' | 'group';
   groupId?: string | null;
   onCompose: () => void;
+  /**
+   * The photo dump (H88): photos picked from the gallery, one page per day
+   * they were taken. Home only; absent, no button.
+   */
+  onDump?: (files: FileList) => void;
   /** Below a place (a category's page): the place I am in is a link back to it, not a marker. */
   currentLinks?: boolean;
 }) {
@@ -172,6 +178,7 @@ export function GroundFoot({
           <Plus aria-hidden size={18} />
         </Link>
       </nav>
+      {onDump ? <DumpButton onDump={onDump} /> : null}
       <button
         type="button"
         aria-label="Add new page"
@@ -182,6 +189,39 @@ export function GroundFoot({
         <Pencil aria-hidden size={22} />
       </button>
     </div>
+  );
+}
+
+/**
+ * The photo dump's way in (H88): the gallery, several photos at once. Beside
+ * compose and quieter than it, white at a quarter like a place on the strip.
+ */
+function DumpButton({ onDump }: { onDump: (files: FileList) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="Photo dump"
+        data-dump
+        onClick={() => input.current?.click()}
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/25 text-white"
+      >
+        <Images aria-hidden size={20} />
+      </button>
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        data-dump-input
+        onChange={(event) => {
+          if (event.target.files?.length) onDump(event.target.files);
+          event.target.value = '';
+        }}
+      />
+    </>
   );
 }
 

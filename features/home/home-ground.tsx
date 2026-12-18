@@ -46,6 +46,9 @@ import { SettingsSheet } from '@/features/settings/settings-sheet';
 import { ShareSheet } from '@/features/share-image/share-sheet';
 import type { ShareView } from '@/features/share-image/range';
 import { useSettings } from '@/features/settings/use-settings';
+import { DumpSheet } from '@/features/photo-dump/dump-sheet';
+import { releaseDump, startDump, type DumpBatch } from '@/features/photo-dump/batch';
+import type { DumpHandoff } from '@/features/photo-dump/handoff';
 
 /**
  * Which board Home shows (review, 2026-10-22): the **stair** — read cards
@@ -130,7 +133,47 @@ export function HomeGround({
     markDeleted,
     pendingEdits,
     openSheet,
+    markDropped,
+    dropFailed,
   } = useInputSheet();
+  // The photo dump (H88): the photos picked, going up, and the pages it
+  // dropped a moment ago, seated before the server has them.
+  const [dumpBatch, setDumpBatch] = useState<DumpBatch | null>(null);
+  const [dumped, setDumped] = useState<DumpHandoff['pages']>([]);
+  const openDump = (files: FileList): void => {
+    const batch = startDump(files);
+    if (batch) setDumpBatch(batch);
+  };
+  const closeDump = (dropped: boolean): void => {
+    if (!dumpBatch) return;
+    if (!dropped) dumpBatch.uploader.discard();
+    releaseDump(dumpBatch);
+    setDumpBatch(null);
+  };
+  const commitDump = (handoff: DumpHandoff): void => {
+    closeDump(true);
+    if (handoff.pages.length === 0) return;
+    // The newest page takes the ring and the top of the stack; the rest are seated with it.
+    const dayOf = (p: DumpHandoff['pages'][number]): string =>
+      p.page.range?.end ?? p.page.writtenOn;
+    const newest = [...handoff.pages].sort((a, b) => dayOf(b).localeCompare(dayOf(a)))[0];
+    markDropped({ page: newest.page, month: dayOf(newest).slice(0, 7), note: newest.note });
+    setDumped(handoff.pages.filter((p) => p !== newest));
+    void handoff.commit().then((result) => {
+      if (!result.ok) {
+        setDumped([]);
+        dropFailed(result.message);
+        return;
+      }
+      // The rows have come back with the action's own render; the seats step aside.
+      window.setTimeout(() => setDumped([]), RING_MS);
+      if (result.skipped) {
+        dropFailed(
+          `Dropped, but ${result.skipped} ${result.skipped === 1 ? 'photo' : 'photos'} would not upload.`,
+        );
+      }
+    });
+  };
   // Compose writes on the stack on a wide screen (H80): a draft card, seated
   // by its date. On a phone it opens the page sheet (`ComposeSheet`).
   const { compose } = useShellData();
@@ -165,15 +208,22 @@ export function HomeGround({
     const kept = withEdits(cards, pendingEdits).filter(
       ({ page }) => !pendingDeletes.includes(page.id),
     );
-    if (!pendingDrop || landed) return kept;
+    // The photo dump's other pages, each until its own row is on the ground.
+    const seen = new Set(cards.map(({ page }) => page.id));
+    const fromDump = dumped
+      .filter(({ page }) => !seen.has(page.id) && !pendingDeletes.includes(page.id))
+      .map(({ page, note }) => placeCard(page, note ?? '', timeZone));
+    if (!pendingDrop || landed)
+      return fromDump.length ? [...kept, ...fromDump].sort(byNewest) : kept;
     return [
       ...kept,
+      ...fromDump,
       {
         ...placeCard(pendingDrop.page, pendingDrop.note ?? '', timeZone),
         ...pendingDrop.home?.card,
       },
     ].sort(byNewest);
-  }, [cards, pendingEdits, pendingDeletes, pendingDrop, landed, timeZone]);
+  }, [cards, pendingEdits, pendingDeletes, pendingDrop, landed, timeZone, dumped]);
 
   useEffect(() => {
     if (!landed) return;
@@ -570,12 +620,24 @@ export function HomeGround({
 
           {/* The foot (H23): Home — each tap switches the view, Category to
               Date and back (review) — then Group, and compose at the right. */}
-          <GroundFoot here="home" onCompose={() => startCompose()} />
+          <GroundFoot here="home" onCompose={() => startCompose()} onDump={openDump} />
         </div>
 
         {/* Wide: the same three, stacked at the right edge (review). */}
-        <GroundFoot slot="wide" here="home" onCompose={() => startCompose()} />
+        <GroundFoot slot="wide" here="home" onCompose={() => startCompose()} onDump={openDump} />
       </div>
+
+      {dumpBatch ? (
+        <DumpSheet
+          key={dumpBatch.id}
+          batch={dumpBatch}
+          categories={categoryState.value}
+          today={today}
+          timeZone={timeZone}
+          onClose={() => closeDump(false)}
+          onCommit={commitDump}
+        />
+      ) : null}
 
       {newCategory ? (
         <CategorySheet
