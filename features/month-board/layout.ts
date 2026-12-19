@@ -330,6 +330,11 @@ export function isOpenJoint(card: Card): boolean {
   return (card.joint === true || card.together === true) && card.waitsForMe === true;
 }
 
+/** A page of photos alone: no title, no words to stand for one (H88). */
+export function photosOnly(card: Card): boolean {
+  return !card.page.title.trim() && !card.page.ghostTitle && (card.photos?.length ?? 0) > 0;
+}
+
 export function captionOf(card: Card): string {
   return card.page.title.trim() || card.page.ghostTitle || 'Untitled';
 }
@@ -1303,6 +1308,10 @@ function layoutBoard(
           if (compact) return shapeCompact(card, ctx);
           // Its label hidden (0055): the icon alone, as a phone's month draws
           // it; with photos, the photos with no caption under them.
+          // Photos with no title and no words (a photo dump's page, H88):
+          // the photos alone too, never an icon over "Untitled".
+          if (plan.recipe === 'C' && photosOnly(card))
+            return withoutCaption(shapeC(card, plan, ctx));
           if (labelHidden(card.layout)) {
             return plan.recipe === 'C'
               ? withoutCaption(shapeC(card, plan, ctx))

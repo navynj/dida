@@ -15,6 +15,7 @@ import { UnseenDot, useStripGroups } from '@/features/group/activity';
 import { PendingPlace } from './ground-skeleton';
 import { placesToWarm, recentPlaces, rememberPlace } from './recent-places';
 import { groupPath } from '@/lib/routes';
+import { DUMP_ACCEPT } from '@/features/photo-dump/plan';
 
 type Router = ReturnType<typeof useRouter>;
 type PrefetchKind = NonNullable<Parameters<Router['prefetch']>[1]>['kind'];
@@ -212,7 +213,10 @@ function DumpButton({ onDump }: { onDump: (files: FileList) => void }) {
       <input
         ref={input}
         type="file"
-        accept="image/*"
+        // HEIC named outright: with only image/* an iPhone converts every
+        // photo to JPEG before handing any over, and fifty of them keep the
+        // gallery open for a long while. Decoded here instead (lib/heic).
+        accept={DUMP_ACCEPT}
         multiple
         hidden
         data-dump-input

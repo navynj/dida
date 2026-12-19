@@ -161,7 +161,9 @@ export function HomeGround({
     setDumped(handoff.pages.filter((p) => p !== newest));
     void handoff.commit().then((result) => {
       if (!result.ok) {
-        setDumped([]);
+        // Past the pages (not shared), they stand: only the message does.
+        if (!result.landed) setDumped([]);
+        else window.setTimeout(() => setDumped([]), RING_MS);
         dropFailed(result.message);
         return;
       }
@@ -632,6 +634,7 @@ export function HomeGround({
           key={dumpBatch.id}
           batch={dumpBatch}
           categories={categoryState.value}
+          groups={compose?.groups ?? []}
           today={today}
           timeZone={timeZone}
           onClose={() => closeDump(false)}

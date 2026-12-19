@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { exifTakenAt, parseExifStamp } from '@/lib/exif-date';
+import { exifTakenAt, heicExifRange, parseExifStamp, readTakenAt } from '@/lib/exif-date';
 import {
   inNotes,
   PAGE_PHOTOS_MAX,
@@ -48,6 +48,56 @@ describe('exif date', () => {
   it('never throws on a truncated file', () => {
     const whole = new Uint8Array(jpegWithDate('2026:12:03 21:14:05'));
     expect(exifTakenAt(whole.slice(0, 30).buffer)).toBeNull();
+  });
+});
+
+/** The TIFF inside a JPEG built by jpegWithDate: past SOI, APP1 and "Exif\0\0". */
+function tiffOf(stamp: string): number[] {
+  return [...new Uint8Array(jpegWithDate(stamp))].slice(12, -2);
+}
+
+/** A minimal HEIC: ftyp, meta (iinf with an Exif item, iloc), mdat holding the item far in. */
+function heicWithDate(stamp: string, padding = 0): Uint8Array<ArrayBuffer> {
+  const u32 = (n: number): number[] => [n >>> 24, (n >> 16) & 255, (n >> 8) & 255, n & 255];
+  const u16 = (n: number): number[] => [n >> 8, n & 255];
+  const ascii = (w: string): number[] => [...w].map((c) => c.charCodeAt(0));
+  const box = (type: string, body: number[]): number[] => [
+    ...u32(8 + body.length),
+    ...ascii(type),
+    ...body,
+  ];
+  const ftyp = box('ftyp', [...ascii('heic'), ...u32(0), ...ascii('mif1heic')]);
+  const infe = box('infe', [2, 0, 0, 0, ...u16(1), ...u16(0), ...ascii('Exif'), 0]);
+  const iinf = box('iinf', [0, 0, 0, 0, ...u16(1), ...infe]);
+  // No "Exif\0\0" before the TIFF (offset 0): found by the item's place alone.
+  const item = [...u32(0), ...tiffOf(stamp)];
+  const ilocBody = (offset: number): number[] => [
+    0,
+    0,
+    0,
+    0,
+    0x44,
+    0x00,
+    ...u16(1),
+    ...u16(1),
+    ...u16(0),
+    ...u16(1),
+    ...u32(offset),
+    ...u32(item.length),
+  ];
+  const metaLength = 8 + 4 + iinf.length + 8 + ilocBody(0).length;
+  const offset = ftyp.length + metaLength + 8 + padding;
+  const meta = box('meta', [0, 0, 0, 0, ...iinf, ...box('iloc', ilocBody(offset))]);
+  const mdat = box('mdat', [...new Array(padding).fill(0), ...item]);
+  return new Uint8Array([...ftyp, ...meta, ...mdat]);
+}
+
+describe('HEIC exif', () => {
+  it('finds the Exif item by its location, even past the bytes read first', async () => {
+    const file = heicWithDate('2026:12:05 13:20:00', 600 * 1024);
+    expect(heicExifRange(file.slice(0, 4096).buffer)).not.toBeNull();
+    expect(exifTakenAt(file.buffer)).toBeNull();
+    expect(await readTakenAt(new Blob([file]))).toEqual({ date: '2026-12-05', time: '13:20:00' });
   });
 });
 

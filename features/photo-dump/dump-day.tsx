@@ -1,14 +1,18 @@
 'use client';
 
-import { AlertCircle, Loader2, X } from 'lucide-react';
-
 import { cardDate } from '@/features/home/grid';
 import { DateButton } from '@/features/home/draft-pickers';
 import type { MyCategory } from '@/lib/queries/profile';
+import type { AudienceGroup } from '@/features/group/audience-sheet';
 
 import type { DumpBatch } from './batch';
+import { DumpPhotos } from './dump-photos';
+import { DumpShare } from './dump-share';
 import type { DayDraft } from './handoff';
 import type { Dump } from './use-dump';
+
+/** A category a page can be filed on: mine, or a group's. */
+export type DumpCategory = Pick<MyCategory, 'id' | 'name' | 'icon'>;
 
 /**
  * One page of the dump in the review (H88): its date, movable with the
@@ -21,13 +25,18 @@ export function DumpDay({
   dump,
   batch,
   categories,
+  groups,
+  required = false,
 }: {
   day: DayDraft;
   dump: Dump;
   batch: DumpBatch;
-  categories: MyCategory[];
+  /** My categories, or from a group its categories. */
+  categories: DumpCategory[];
+  /** A group record needs its category: a chosen chip stays chosen. */
+  required?: boolean;
+  groups: AudienceGroup[];
 }) {
-  const previews = Object.fromEntries(batch.photos.map((p) => [p.key, p.preview]));
   const guessed = day.photos.some((key) => dump.photos[key]?.source !== 'exif');
   return (
     <div data-dump-day={day.key} className="flex flex-col gap-4">
@@ -48,52 +57,7 @@ export function DumpDay({
         ) : null}
       </div>
 
-      <ul data-dump-photos className="no-scrollbar -mx-7 flex gap-2 overflow-x-auto px-7">
-        {day.photos.map((key) => {
-          const state = batch.uploader.state(key);
-          return (
-            <li
-              key={key}
-              className="relative flex h-40 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gray-100"
-            >
-              {/* Never cropped: each photo keeps its own ratio (SPEC, review 2026-10-27). */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={previews[key]}
-                alt=""
-                className="h-full w-auto max-w-[70vw] object-contain"
-              />
-              {state.status === 'waiting' || state.status === 'sending' ? (
-                <span className="absolute bottom-1.5 left-1.5 rounded-full bg-white/85 p-1 text-gray-500">
-                  <Loader2
-                    aria-label="Uploading"
-                    size={12}
-                    className="animate-spin motion-reduce:animate-none"
-                  />
-                </span>
-              ) : state.status === 'failed' ? (
-                <span
-                  role="img"
-                  aria-label={`Would not upload: ${state.reason}`}
-                  title={state.reason}
-                  className="text-ink absolute bottom-1.5 left-1.5 rounded-full bg-white/85 p-1"
-                >
-                  <AlertCircle aria-hidden size={12} />
-                </span>
-              ) : null}
-              <button
-                type="button"
-                aria-label="Remove photo"
-                data-dump-remove
-                onClick={() => dump.removePhoto(day.key, key)}
-                className="text-ink absolute top-1.5 right-1.5 rounded-full bg-white/85 p-1"
-              >
-                <X aria-hidden size={12} />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <DumpPhotos day={day} dump={dump} batch={batch} />
 
       {categories.length > 0 ? (
         <div
@@ -110,7 +74,9 @@ export function DumpDay({
                 role="radio"
                 aria-checked={on}
                 data-dump-category={category.id}
-                onClick={() => dump.update(day.key, { categoryId: on ? null : category.id })}
+                onClick={() =>
+                  dump.update(day.key, { categoryId: on && !required ? null : category.id })
+                }
                 className={`shrink-0 rounded-full px-3 py-1 text-sm whitespace-nowrap ${
                   on
                     ? 'bg-(--accent-fill) text-(--accent-contrast)'
@@ -144,6 +110,12 @@ export function DumpDay({
         data-dump-body
         onChange={(event) => dump.update(day.key, { body: event.target.value })}
         className="writing-field text-ink w-full resize-none bg-transparent text-base leading-relaxed outline-none placeholder:text-(--text-inactive)"
+      />
+      <DumpShare
+        groups={groups}
+        share={day.share}
+        categoryName={categories.find((c) => c.id === day.categoryId)?.name ?? null}
+        onChange={(share) => dump.update(day.key, { share })}
       />
     </div>
   );

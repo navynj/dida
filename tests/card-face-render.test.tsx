@@ -9,7 +9,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 import { CardFace } from '@/features/home/card-face';
-import { placeCard, type Card } from '@/features/home/grid';
+import { placeCard, type Card, type CardPhoto } from '@/features/home/grid';
 import { PeopleProvider } from '@/features/people/people-provider';
 import type { PageSummary } from '@/features/page/summary';
 
@@ -212,5 +212,38 @@ describe('a card face is the page’s skeleton (H80, tenth pass)', () => {
       expect(container.querySelector('[data-card-date-row], [data-card-meta-row]')).toBeNull();
       cleanup();
     }
+  });
+});
+
+describe('a page of photos alone (H88)', () => {
+  const photo: CardPhoto = { noteId: 'n1', path: 'app:welcome/one.webp' };
+  const photosOnly = {
+    ...placeCard({ ...SUMMARY, title: '', icon: null }, '', 'UTC'),
+    notes: [],
+    photos: [photo],
+  };
+
+  it('draws no title row, so no icon over Untitled, on a wide card and a phone’s', () => {
+    for (const compact of [false, true]) {
+      const { container, queryByText } = render(
+        <PeopleProvider me="u-me" people={{ 'u-me': { name: 'Yoonji', photo: null } }}>
+          <CardFace
+            card={photosOnly}
+            category={CATEGORY}
+            initials="YL"
+            edge="full"
+            compact={compact}
+          />
+        </PeopleProvider>,
+      );
+      expect(container.querySelector('[data-card-title]')).toBeNull();
+      expect(queryByText('Untitled')).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('keeps the title row for a page with words but no title', () => {
+    const { container } = face({ photos: [photo] });
+    expect(container.querySelector('[data-card-title]')).not.toBeNull();
   });
 });

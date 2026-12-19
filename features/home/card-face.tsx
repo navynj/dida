@@ -114,6 +114,11 @@ export function CardFace({
   // Only the full card shows photos: a peeking edge signs none.
   const signed = useSignedPhotos(edge === 'full' ? (card.photos ?? NO_PHOTOS) : NO_PHOTOS);
   const title = card.page.title.trim() || card.page.ghostTitle || 'Untitled';
+  // Photos with no title and no words (a photo dump's page, H88): the full
+  // card shows the photos alone, no icon over "Untitled".
+  const photosOnly =
+    !card.page.title.trim() && !card.page.ghostTitle && (card.photos?.length ?? 0) > 0;
+  const label = photosOnly ? 'Photos' : title;
   // The post's own icon, else its category's emoji (0008).
   const glyph = postIcon(card.page, category);
   const inkClass = ink === 'white' ? 'text-white' : 'text-main-900';
@@ -253,7 +258,7 @@ export function CardFace({
         <Link
           href={target}
           data-card-link={card.page.id}
-          aria-label={title}
+          aria-label={label}
           onClickCapture={onClickCapture}
           draggable={false}
           className="absolute inset-0"
@@ -264,7 +269,7 @@ export function CardFace({
           style={{ paddingTop: CARD_PAD_PX, paddingBottom: CARD_PAD_PX }}
         >
           {dateRow}
-          {titleLine}
+          {photosOnly ? null : titleLine}
           {/* Only when it says something (H80, eleventh pass): someone else's
             page, or one others wrote on. My own page of mine alone has none,
             and its notes take the room. */}
@@ -288,7 +293,7 @@ export function CardFace({
       <Link
         href={target}
         data-card-link={card.page.id}
-        aria-label={title}
+        aria-label={label}
         onClickCapture={onClickCapture}
         draggable={false}
         className="absolute inset-0"
@@ -298,7 +303,7 @@ export function CardFace({
         style={{ paddingTop: CARD_PAD_PX, paddingBottom: CARD_PAD_PX }}
       >
         {dateRow}
-        {titleLine}
+        {photosOnly ? null : titleLine}
         {metaRow(true)}
         {gone ? (
           <span data-card-gone className="text-[10px]/tight text-gray-500">

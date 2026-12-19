@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 
 import { SheetFooter, SheetFrame, SHEET_FULL_HEIGHT } from '@/features/page-sheet/sheet-frame';
 import type { MyCategory } from '@/lib/queries/profile';
+import type { GroupScope } from '@/features/group/compose-scope';
+import type { AudienceGroup } from '@/features/group/audience-sheet';
 import type { IsoDate } from '@/lib/time';
 
 import type { DumpBatch } from './batch';
@@ -28,7 +30,9 @@ const SECONDARY = 'text-ink rounded-full bg-gray-100 py-2.5 text-base font-mediu
  */
 export function DumpSheet({
   batch,
-  categories,
+  categories: mine,
+  groups: shareable = [],
+  group = null,
   today,
   timeZone,
   onClose,
@@ -36,19 +40,35 @@ export function DumpSheet({
 }: {
   batch: DumpBatch;
   categories: MyCategory[];
+  /**
+   * From a group's ground: every page my record there, filed on one of its
+   * categories (the first until changed), and no Share to.
+   */
+  group?: GroupScope | null;
+  /** The groups a dump from Home may be shared to (H75); none, no Share to. */
+  groups?: AudienceGroup[];
   today: IsoDate;
   timeZone: string;
   /** Closed without dropping: the caller removes what went up. */
   onClose: () => void;
   onCommit: (handoff: DumpHandoff) => void;
 }) {
-  const dump = useDump(batch, { today, timeZone });
+  const categories = group ? group.categories : mine;
+  const groups = group ? [] : shareable;
+  const dump = useDump(batch, {
+    today,
+    timeZone,
+    defaultCategory: group?.categories[0]?.id ?? null,
+  });
   const [reviewing, setReviewing] = useState<number | null>(null);
   const [confirming, setConfirming] = useState(false);
   const pages = dump.days.filter(hasContent);
 
   const ask = (): void => (dump.total > 0 ? setConfirming(true) : onClose());
-  const commit = (): void => onCommit(dumpHandoff(dump.days, batch.uploader, { today, timeZone }));
+  const commit = (): void =>
+    onCommit(
+      dumpHandoff(dump.days, batch.uploader, { today, timeZone, groupId: group?.groupId ?? null }),
+    );
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -83,6 +103,8 @@ export function DumpSheet({
           dump={dump}
           batch={batch}
           pages={pages.length}
+          groups={groups}
+          groupName={group?.groupName ?? null}
           onOpen={(at) => setReviewing(at)}
         />
       ) : (
@@ -90,6 +112,8 @@ export function DumpSheet({
           dump={dump}
           batch={batch}
           categories={categories}
+          required={group !== null}
+          groups={groups}
           at={Math.min(reviewing, Math.max(0, dump.days.length - 1))}
           onAt={setReviewing}
           onBack={() => setReviewing(null)}

@@ -3,10 +3,10 @@
 import { useEffect, useRef } from 'react';
 import { ChevronLeft } from 'lucide-react';
 
-import type { MyCategory } from '@/lib/queries/profile';
+import type { AudienceGroup } from '@/features/group/audience-sheet';
 
 import type { DumpBatch } from './batch';
-import { DumpDay } from './dump-day';
+import { DumpDay, type DumpCategory } from './dump-day';
 import type { Dump } from './use-dump';
 
 /** The review: one page at a time, swiped sideways (scroll snap), its place in the dump at the top. */
@@ -14,13 +14,17 @@ export function DumpPager({
   dump,
   batch,
   categories,
+  required = false,
+  groups,
   at,
   onAt,
   onBack,
 }: {
   dump: Dump;
   batch: DumpBatch;
-  categories: MyCategory[];
+  categories: DumpCategory[];
+  required?: boolean;
+  groups: AudienceGroup[];
   at: number;
   onAt: (at: number) => void;
   onBack: () => void;
@@ -83,7 +87,14 @@ export function DumpPager({
       >
         {dump.days.map((day) => (
           <div key={day.key} className="w-full shrink-0 snap-start px-7">
-            <DumpDay day={day} dump={dump} batch={batch} categories={categories} />
+            <DumpDay
+              day={day}
+              dump={dump}
+              batch={batch}
+              categories={categories}
+              groups={groups}
+              required={required}
+            />
           </div>
         ))}
       </div>

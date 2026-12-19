@@ -3,9 +3,14 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const dumps: unknown[][] = [];
+const groupDumps: Array<[string, unknown[]]> = [];
 vi.mock('@/features/photo-dump/actions', () => ({
   dropDump: (pages: unknown[]) => {
     dumps.push(pages);
+    return Promise.resolve({ ok: true });
+  },
+  dropGroupDump: (groupId: string, pages: unknown[]) => {
+    groupDumps.push([groupId, pages]);
     return Promise.resolve({ ok: true });
   },
 }));
@@ -122,6 +127,113 @@ describe('photo dump sheet', () => {
       categoryId: categories[1].id,
     });
     expect(pages[1].media).toHaveLength(1);
+  });
+
+  it('shares every page to a group from the list, on its category', async () => {
+    const batch = startDump([
+      jpeg('a.jpg', '2026:12:10 18:00:00'),
+      jpeg('b.jpg', '2026:12:08 09:00:00'),
+    ])!;
+    const handoffs: DumpHandoff[] = [];
+    const groups = [
+      {
+        id: '00000000-0000-4000-8000-0000000000a1',
+        name: 'Crew',
+        categories: [{ id: '00000000-0000-4000-8000-0000000000b1', name: 'Trips', icon: '🏕' }],
+      },
+    ];
+    render(
+      <DumpSheet
+        batch={batch}
+        categories={categories}
+        groups={groups}
+        today="2026-12-18"
+        timeZone="Asia/Seoul"
+        onClose={() => {}}
+        onCommit={(h) => handoffs.push(h)}
+      />,
+    );
+    await screen.findByText(/2 photos · 2 pages/);
+    const row = document.querySelector('[data-dump-share]')!;
+    fireEvent.click(
+      row.querySelector(
+        `[data-share-group="${groups[0].id}"] button, [data-share-group="${groups[0].id}"]`,
+      )!,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Upload all 2' }));
+    await handoffs[0].commit();
+    const [pages] = dumps as Array<Array<{ share: unknown[] }>>;
+    expect(pages.map((p) => p.share)).toEqual([
+      [{ groupId: groups[0].id, groupCategoryId: groups[0].categories[0].id }],
+      [{ groupId: groups[0].id, groupCategoryId: groups[0].categories[0].id }],
+    ]);
+  });
+
+  it('moves one photo to another day: onto that day’s page, or a new page', async () => {
+    const { handoffs } = open();
+    await screen.findByText(/3 photos · 2 pages/);
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    // Dec 10's earlier photo (c, 07:30) onto Dec 8, which has a page.
+    const tenth = document.querySelector('[data-dump-day="2026-12-10"]')!;
+    const firstMove = tenth.querySelector(
+      '[data-dump-move] ~ input[type="date"], [data-dump-move] + input',
+    )!;
+    fireEvent.change(firstMove, { target: { value: '2026-12-08' } });
+    // Dec 10's other photo (a) onto Dec 12, which has none: a new page.
+    const left = document.querySelector('[data-dump-day="2026-12-10"]')!;
+    fireEvent.change(left.querySelector('[data-dump-move] + input')!, {
+      target: { value: '2026-12-12' },
+    });
+    expect(document.querySelector('[data-dump-day="2026-12-10"]')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Upload all 2' }));
+    await handoffs[0].commit();
+    const [pages] = dumps as Array<Array<{ date: string; media: string[] }>>;
+    expect(pages.map((p) => [p.date, p.media.length])).toEqual([
+      ['2026-12-08', 2],
+      ['2026-12-12', 1],
+    ]);
+  });
+
+  it('from a group: every page my record there, on a group category, no Share to', async () => {
+    const batch = startDump([jpeg('a.jpg', '2026:12:10 18:00:00')])!;
+    const handoffs: DumpHandoff[] = [];
+    const group = {
+      groupId: '00000000-0000-4000-8000-0000000000c1',
+      groupName: 'Crew',
+      categories: [
+        { id: '00000000-0000-4000-8000-0000000000d1', name: 'Trips', icon: '🏕' },
+        { id: '00000000-0000-4000-8000-0000000000d2', name: 'Food', icon: '🍜' },
+      ],
+      members: [],
+    };
+    render(
+      <DumpSheet
+        batch={batch}
+        categories={categories}
+        groups={[{ id: 'x', name: 'Other', categories: [] }]}
+        group={group}
+        today="2026-12-18"
+        timeZone="Asia/Seoul"
+        onClose={() => {}}
+        onCommit={(h) => handoffs.push(h)}
+      />,
+    );
+    await screen.findByText(/in Crew/);
+    expect(document.querySelector('[data-dump-share]')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+    const chip = document.querySelector(`[data-dump-category="${group.categories[0].id}"]`)!;
+    // Chosen from the start, and a tap does not leave it with none.
+    expect(chip.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(chip);
+    expect(chip.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(document.querySelector(`[data-dump-category="${group.categories[1].id}"]`)!);
+    fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    expect(handoffs[0].pages[0].page.ownGroupId).toBe(group.groupId);
+    await handoffs[0].commit();
+    expect(groupDumps[0][0]).toBe(group.groupId);
+    expect(groupDumps[0][1]).toEqual([
+      expect.objectContaining({ date: '2026-12-10', groupCategoryId: group.categories[1].id }),
+    ]);
   });
 
   it('asks before discarding, and closes on Discard', async () => {

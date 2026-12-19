@@ -3,7 +3,7 @@
 import { DUMP_PHOTOS_MAX } from './plan';
 import { DumpUploader } from './uploader';
 
-export type PickedPhoto = { key: string; file: File; preview: string };
+export type PickedPhoto = { key: string; file: File };
 
 /** Photos picked for a dump, already going up (H88). */
 export type DumpBatch = {
@@ -25,11 +25,7 @@ export function startDump(list: FileList | File[]): DumpBatch | null {
   );
   if (images.length === 0) return null;
   const kept = images.slice(0, DUMP_PHOTOS_MAX);
-  const photos = kept.map((file, at) => ({
-    key: `p${at}`,
-    file,
-    preview: URL.createObjectURL(file),
-  }));
+  const photos = kept.map((file, at) => ({ key: `p${at}`, file }));
   return {
     id: crypto.randomUUID(),
     photos,
@@ -40,5 +36,5 @@ export function startDump(list: FileList | File[]): DumpBatch | null {
 
 /** The previews' object URLs, let go once the sheet is gone. */
 export function releaseDump(batch: DumpBatch): void {
-  batch.photos.forEach((p) => URL.revokeObjectURL(p.preview));
+  batch.uploader.release();
 }

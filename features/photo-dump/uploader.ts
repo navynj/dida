@@ -30,6 +30,8 @@ export class DumpUploader {
   /** Taken off in the review: removed once up, never handed over. */
   private readonly dropped = new Set<string>();
   private closed = false;
+  /** Each photo's preview, from its smallest copy once made ready: never the original. */
+  private readonly previews = new Map<string, string>();
   /** Bumped on every change, for React to read the store by. */
   version = 0;
 
@@ -43,6 +45,17 @@ export class DumpUploader {
 
   state(key: string): PhotoState {
     return this.states.get(key) ?? { status: 'failed', reason: 'it was not picked.' };
+  }
+
+  /** The photo's small preview, once made ready; none before. */
+  preview(key: string): string | null {
+    return this.previews.get(key) ?? null;
+  }
+
+  /** The previews let go, once the sheet is gone. */
+  release(): void {
+    this.previews.forEach((url) => URL.revokeObjectURL(url));
+    this.previews.clear();
   }
 
   /** How many of these are up. */
@@ -93,6 +106,12 @@ export class DumpUploader {
           this.set(key, { status: 'failed', reason: ready.refused });
           continue;
         }
+        // Shown as soon as it is ready, before it is sent: the thumbnail, not
+        // the 12MP original, so fifty photos never decode at full size.
+        const small = ready.thumb ?? ready.display ?? ready.full;
+        this.previews.set(key, URL.createObjectURL(small.blob));
+        this.version += 1;
+        this.listeners.forEach((listener) => listener());
         const sent = await sendPhoto(ready);
         if ('error' in sent) {
           reportFailure('upload', sent.error);

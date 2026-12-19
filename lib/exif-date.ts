@@ -69,9 +69,14 @@ function webpExif(bytes: Uint8Array): number {
 
 /** The moment in an image file's bytes, or null when it carries none. */
 export function exifTakenAt(buffer: ArrayBuffer): TakenAt | null {
+  const start = tiffStart(new Uint8Array(buffer));
+  return start < 0 ? null : tiffTakenAt(buffer, start);
+}
+
+/** The moment in a TIFF structure (EXIF's) starting at `start`, or null. */
+export function tiffTakenAt(buffer: ArrayBuffer, start: number): TakenAt | null {
   const bytes = new Uint8Array(buffer);
-  const start = tiffStart(bytes);
-  if (start < 0) return null;
+  if (start < 0 || start + 8 > bytes.length) return null;
   const view = new DataView(buffer);
   const little = bytes[start] === 0x49;
   const u16 = (at: number): number => view.getUint16(at, little);
@@ -123,10 +128,105 @@ export function exifTakenAt(buffer: ArrayBuffer): TakenAt | null {
   }
 }
 
+/**
+ * Where a HEIC keeps its Exif item: the item info names an item of type
+ * `Exif`, and the item locations say where its bytes are in the file. An
+ * iPhone puts them anywhere in `mdat`, so they are found, not scanned for.
+ * Read from the file's first bytes, which hold the `meta` box.
+ */
+export function heicExifRange(buffer: ArrayBuffer): { offset: number; length: number } | null {
+  const bytes = new Uint8Array(buffer);
+  const view = new DataView(buffer);
+  const type = (at: number): string => String.fromCharCode(...bytes.subarray(at + 4, at + 8));
+  /** The boxes between `from` and `to`: each its type, where its content starts, and its end. */
+  const boxes = (from: number, to: number): Array<{ type: string; body: number; end: number }> => {
+    const found: Array<{ type: string; body: number; end: number }> = [];
+    let at = from;
+    while (at + 8 <= to) {
+      let size = view.getUint32(at);
+      let body = at + 8;
+      if (size === 1) {
+        if (at + 16 > to) break;
+        size = Number(view.getBigUint64(at + 8));
+        body = at + 16;
+      } else if (size === 0) size = to - at;
+      if (size < 8) break;
+      found.push({ type: type(at), body, end: Math.min(at + size, to) });
+      at += size;
+    }
+    return found;
+  };
+  try {
+    const meta = boxes(0, bytes.length).find((b) => b.type === 'meta');
+    if (!meta) return null;
+    // A full box: version and flags before its children.
+    const inside = boxes(meta.body + 4, meta.end);
+    const iinf = inside.find((b) => b.type === 'iinf');
+    const iloc = inside.find((b) => b.type === 'iloc');
+    if (!iinf || !iloc) return null;
+
+    const infVersion = bytes[iinf.body];
+    const entries = infVersion === 0 ? 2 : 4;
+    let exifId: number | null = null;
+    for (const infe of boxes(iinf.body + 4 + entries, iinf.end)) {
+      if (infe.type !== 'infe') continue;
+      const v = bytes[infe.body];
+      if (v < 2) continue;
+      const id = v === 2 ? view.getUint16(infe.body + 4) : view.getUint32(infe.body + 4);
+      const typeAt = infe.body + 4 + (v === 2 ? 2 : 4) + 2;
+      if (String.fromCharCode(...bytes.subarray(typeAt, typeAt + 4)) === 'Exif') exifId = id;
+    }
+    if (exifId === null) return null;
+
+    const v = bytes[iloc.body];
+    let at = iloc.body + 4;
+    const offsetSize = bytes[at] >> 4;
+    const lengthSize = bytes[at] & 15;
+    const baseSize = bytes[at + 1] >> 4;
+    const indexSize = v === 1 || v === 2 ? bytes[at + 1] & 15 : 0;
+    at += 2;
+    const read = (size: number): number => {
+      let n = 0;
+      for (let k = 0; k < size; k++) n = n * 256 + bytes[at + k];
+      at += size;
+      return n;
+    };
+    const count = v < 2 ? read(2) : read(4);
+    for (let item = 0; item < count; item++) {
+      const id = v < 2 ? read(2) : read(4);
+      const method = v === 1 || v === 2 ? read(2) & 15 : 0;
+      read(2); // data reference index
+      const base = read(baseSize);
+      const extents = read(2);
+      let first: { offset: number; length: number } | null = null;
+      for (let e = 0; e < extents; e++) {
+        if (indexSize > 0) read(indexSize);
+        const offset = read(offsetSize);
+        const length = read(lengthSize);
+        first ??= { offset: base + offset, length };
+      }
+      // In the file itself (method 0); one extent is what every camera writes.
+      if (id === exifId) return method === 0 && first ? first : null;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 /** When the file was taken, from its EXIF; null when it carries none or cannot be read. */
 export async function readTakenAt(file: Blob): Promise<TakenAt | null> {
   try {
-    return exifTakenAt(await file.slice(0, HEAD_BYTES).arrayBuffer());
+    const head = await file.slice(0, HEAD_BYTES).arrayBuffer();
+    const range = heicExifRange(head);
+    if (range && range.length > 8) {
+      // The item opens with where its TIFF header starts, past "Exif\0\0".
+      const item = await file.slice(range.offset, range.offset + range.length).arrayBuffer();
+      const skip = new DataView(item).getUint32(0);
+      const taken = tiffTakenAt(item, 4 + skip);
+      if (taken) return taken;
+    }
+    return exifTakenAt(head);
   } catch {
     return null;
   }

@@ -11,6 +11,9 @@ export const PAGE_PHOTOS_MAX = 40;
 /** Photos one dump takes. */
 export const DUMP_PHOTOS_MAX = 60;
 
+/** What the dump's gallery takes: HEIC by name, so an iPhone hands it over as it is. */
+export const DUMP_ACCEPT = 'image/heic,image/heif,image/jpeg,image/png,image/webp,image/gif';
+
 /** One picked photo, by when it was taken. */
 export type DumpPhoto = {
   key: string;

@@ -7,7 +7,10 @@ import { useRouter } from 'next/navigation';
 import { Monogram } from '@/components/ui/monogram';
 
 import { GroundFoot } from '@/features/home/ground-foot';
-import { byNewest, withEdits, type Card } from '@/features/home/grid';
+import { DumpSheet } from '@/features/photo-dump/dump-sheet';
+import { releaseDump, startDump, type DumpBatch } from '@/features/photo-dump/batch';
+import type { DumpHandoff } from '@/features/photo-dump/handoff';
+import { byNewest, placeCard, withEdits, type Card } from '@/features/home/grid';
 import { DraftCard } from '@/features/home/draft-card';
 import { useShellData } from '@/features/home/shell-data';
 import { seatDraft } from '@/features/home/stack-draft';
@@ -104,7 +107,63 @@ export function GroupGround({
     dropMessage,
     pendingEdits,
     openSheet,
+    markDropped,
+    dropFailed,
   } = useInputSheet();
+
+  // The photo dump from here (H88): every page my record in this group,
+  // seated before the server has them.
+  const [dumpBatch, setDumpBatch] = useState<DumpBatch | null>(null);
+  const [dumped, setDumped] = useState<Card[]>([]);
+  const myInitials = view.members.find((m) => m.userId === me)?.initials ?? '';
+  const openDump = (files: FileList): void => {
+    const batch = startDump(files);
+    if (batch) setDumpBatch(batch);
+  };
+  const closeDump = (dropped: boolean): void => {
+    if (!dumpBatch) return;
+    if (!dropped) dumpBatch.uploader.discard();
+    releaseDump(dumpBatch);
+    setDumpBatch(null);
+  };
+  const commitDump = (handoff: DumpHandoff): void => {
+    closeDump(true);
+    const scope = groupScopeOf(view);
+    const seated: Card[] = handoff.pages.map(({ page, note, categoryId }) => {
+      const category = scope.categories.find((c) => c.id === categoryId);
+      return {
+        ...placeCard(page, note ?? '', timeZone),
+        column: kind === 'members' ? me : (categoryId ?? undefined),
+        ...(category ? { category: { icon: category.icon, name: category.name } } : {}),
+        href: groupPageHref(groupId, page.id),
+        author: myInitials,
+        authorId: me,
+      };
+    });
+    if (seated.length === 0) return;
+    // The newest takes the ring and the top of the stack; the rest are seated with it.
+    const newest = [...seated].sort(byNewest)[0];
+    markDropped({
+      page: newest.page,
+      month: newest.day.slice(0, 7),
+      note: newest.body || null,
+      group: { groupId, card: newest },
+    });
+    setDumped(seated.filter((c) => c !== newest));
+    void handoff.commit().then((result) => {
+      if (!result.ok) {
+        setDumped([]);
+        dropFailed(result.message);
+        return;
+      }
+      window.setTimeout(() => setDumped([]), 1800);
+      if (result.skipped) {
+        dropFailed(
+          `Dropped, but ${result.skipped} ${result.skipped === 1 ? 'photo' : 'photos'} would not upload.`,
+        );
+      }
+    });
+  };
 
   // Opening a group makes it the one the Group tab opens, seen as of now.
   useEffect(() => rememberVisit(groupId), [groupId]);
@@ -127,7 +186,12 @@ export function GroupGround({
         initials: view.members.find((m) => m.userId === me)?.initials ?? '',
       },
     ).filter((c) => !pendingDeletes.includes(c.page.id));
-    if (!dropHere || landed) return kept;
+    // The photo dump's other pages, each until its own row is here.
+    const here = new Set(cards.map((c) => c.page.id));
+    const fromDump = dumped.filter(
+      (c) => !here.has(c.page.id) && !pendingDeletes.includes(c.page.id),
+    );
+    if (!dropHere || landed) return fromDump.length ? [...kept, ...fromDump].sort(byNewest) : kept;
     // In Members my drop sits in my column, and a joint page's first note branches into it.
     const seated: Card =
       kind === 'members'
@@ -138,8 +202,9 @@ export function GroupGround({
           }
         : dropHere;
     // Seated by its date, as the draft it was written in was (H80).
-    return [seated, ...kept].sort(byNewest);
+    return [seated, ...kept, ...fromDump].sort(byNewest);
   }, [
+    dumped,
     cards,
     pendingEdits,
     pendingDeletes,
@@ -518,11 +583,34 @@ export function GroupGround({
               onClose={() => setSheetOpen(false)}
             />
           ) : null}
-          <GroundFoot here="group" groupId={groupId} onCompose={() => composeHere()} />
+          <GroundFoot
+            here="group"
+            groupId={groupId}
+            onCompose={() => composeHere()}
+            onDump={openDump}
+          />
         </div>
 
         {/* Wide: Home, Group and compose stacked at the right edge. */}
-        <GroundFoot slot="wide" here="group" groupId={groupId} onCompose={() => composeHere()} />
+        <GroundFoot
+          slot="wide"
+          here="group"
+          groupId={groupId}
+          onCompose={() => composeHere()}
+          onDump={openDump}
+        />
+        {dumpBatch ? (
+          <DumpSheet
+            key={dumpBatch.id}
+            batch={dumpBatch}
+            categories={[]}
+            group={groupScopeOf(view)}
+            today={today}
+            timeZone={timeZone}
+            onClose={() => closeDump(false)}
+            onCommit={commitDump}
+          />
+        ) : null}
       </div>
 
       {sheet === 'members' ? (
