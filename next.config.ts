@@ -17,10 +17,8 @@ const nextConfig: NextConfig = {
   // allowed so a stray localhost visit still hydrates instead of rendering a
   // page whose buttons silently do nothing.
   allowedDevOrigins: ['127.0.0.1', 'localhost'],
-  // A place or a post I visited paints from the browser's copy for five
-  // minutes instead of waiting on the server; FreshOnArrival reads it again
-  // behind (2026-10-28: only the two places I went to last are prefetched
-  // now, so the copy of the others is what keeps them instant).
+  // A visited page paints from the browser's copy for five minutes instead of
+  // waiting on the server; FreshOnArrival then reads it again behind it.
   experimental: {
     staleTimes: { dynamic: 300 },
   },
@@ -32,10 +30,9 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_SENTRY_ENVIRONMENT: process.env.VERCEL_ENV ?? 'development',
     NEXT_PUBLIC_SENTRY_RELEASE: process.env.VERCEL_GIT_COMMIT_SHA ?? '',
   },
-  // The routes took the plain names (2026-12-03): pool → group, splash →
-  // page, lane → category. A link saved, shared or pushed before that still
-  // lands, on the same place under its new address. Nested first: a
-  // redirect is matched once, so /pool/x/lane/y must not stop at /group/x/lane/y.
+  // Old addresses, kept so saved and shared links still work. Nested paths
+  // come first: only one redirect applies, so /pool/x/lane/y must not stop at
+  // /group/x/lane/y.
   async redirects() {
     return [
       {
@@ -50,7 +47,7 @@ const nextConfig: NextConfig = {
       { source: '/admin/pools/:path*', destination: '/admin/groups/:path*', permanent: true },
     ];
   },
-  // The push service worker (H32): never cached, so an update reaches every
+  // The push service worker: never cached, so an update reaches every
   // browser on its next check; it may load nothing but itself.
   async headers() {
     return [
