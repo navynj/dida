@@ -34,14 +34,14 @@ The app will not run from this repository until every part is in.
 
 ## Tech stack
 
-| Area      | Tools                                                  |
-| --------- | ------------------------------------------------------ |
-| App       | Next.js 16 (App Router), React 19, TypeScript          |
-| UI        | Tailwind CSS 4, Motion                                 |
-| Data      | Supabase (Postgres, Auth, Storage)                     |
-| Client    | TanStack Query, Zod                                    |
-| Testing   | Vitest, Testing Library, Playwright                    |
-| Operation | Vercel, GitHub Actions, Sentry, web push notifications |
+| Area       | Tools                                                  |
+| ---------- | ------------------------------------------------------ |
+| App        | Next.js 16 (App Router), React 19, TypeScript          |
+| UI         | Tailwind CSS 4, Motion                                 |
+| Data       | Supabase (Postgres, Auth, Storage)                     |
+| Validation | Zod                                                    |
+| Testing    | Vitest, Testing Library, Playwright                    |
+| Operation  | Vercel, GitHub Actions, Sentry, web push notifications |
 
 Access rules live in the database as Postgres row-level security policies, and tests check them.
 
