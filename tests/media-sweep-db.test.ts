@@ -1,0 +1,167 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { asAdmin } from './as-user';
+import { photoOf, sweepMedia, sweepSummary } from '@/lib/media-sweep';
+import { createStorage } from '@/lib/storage/backend';
+import type { Bucket } from '@/lib/storage/types';
+
+/**
+ * The daily media sweep (H70) against the real schema and storage: what no
+ * row names and is older than a day goes, copies included; what a row names,
+ * or what is younger, stays. Scoped to this test's own objects: the local
+ * buckets hold other tests' files and real records.
+ *
+ * Needs the local stack; the db project runs it.
+ */
+const storage = createStorage({
+  supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  serviceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY!,
+});
+const DAY = 24 * 60 * 60 * 1000;
+const later = Date.now() + 2 * DAY;
+
+let ana: string;
+let bare: string;
+let group: string;
+let page: string;
+const mine: { bucket: Bucket; path: string }[] = [];
+const scope = (bucket: Bucket, path: string) =>
+  mine.some((o) => o.bucket === bucket && o.path === path);
+
+async function put(bucket: Bucket, path: string): Promise<string> {
+  await storage.put(bucket, path, new Uint8Array([1, 2, 3]), { contentType: 'image/webp' });
+  mine.push({ bucket, path });
+  return path;
+}
+
+async function exists(bucket: Bucket, path: string): Promise<boolean> {
+  const folder = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+  const { objects } = await storage.list(bucket, folder, { cursor: null });
+  return objects.some((o) => o.path === path);
+}
+
+async function person(name: string): Promise<string> {
+  const { data, error } = await asAdmin().auth.admin.createUser({
+    email: `sweep-${name}-${Date.now()}@during.today`,
+    email_confirm: true,
+  });
+  if (error) throw error;
+  await asAdmin()
+    .from('profiles')
+    .insert({ id: data.user.id, display_name: name, timezone: 'Asia/Seoul' });
+  return data.user.id;
+}
+
+let named: string;
+let unnamed: string;
+
+beforeAll(async () => {
+  const admin = asAdmin();
+  ana = await person('Ana');
+  bare = await person('Bare');
+  const category = await admin
+    .from('my_categories')
+    .insert({ user_id: ana, name: 'Walks', icon: '🚶' })
+    .select('id')
+    .single();
+  if (category.error) throw category.error;
+  const made = await admin
+    .from('pages')
+    .insert({
+      owner_id: ana,
+      created_by: ana,
+      title: 'Kept',
+      declared_category_id: category.data.id,
+    })
+    .select('id')
+    .single();
+  if (made.error) throw made.error;
+  page = made.data.id;
+  const created = await admin
+    .from('groups')
+    .insert({ name: 'Sweep', owner_id: ana })
+    .select('id')
+    .single();
+  if (created.error) throw created.error;
+  group = created.data.id;
+
+  // A named photo with both copies; an unnamed one with both copies.
+  named = await put('note-media', `${ana}/${crypto.randomUUID()}.webp`);
+  await put('note-media', named.replace('.webp', '.d.webp'));
+  await put('note-media', named.replace('.webp', '.t.webp'));
+  unnamed = await put('note-media', `${ana}/${crypto.randomUUID()}.webp`);
+  await put('note-media', unnamed.replace('.webp', '.d.webp'));
+  await put('note-media', unnamed.replace('.webp', '.t.webp'));
+  const note = await admin.from('notes').insert({ author_id: ana, page_id: page, media: [named] });
+  if (note.error) throw note.error;
+
+  // A face a profile names, and one nobody's profile does; a group's photo it does not name.
+  await put('avatars', ana);
+  await admin.from('profiles').update({ avatar_path: ana, avatar_version: 1 }).eq('id', ana);
+  await put('avatars', bare);
+  await put('group-photos', group);
+});
+
+afterAll(async () => {
+  const admin = asAdmin();
+  for (const bucket of ['note-media', 'avatars', 'group-photos'] as const) {
+    const left = mine.filter((o) => o.bucket === bucket).map((o) => o.path);
+    if (left.length) await storage.remove(bucket, left);
+  }
+  await admin.from('pages').delete().eq('id', page);
+  await admin.from('groups').delete().eq('id', group);
+  for (const id of [ana, bare]) await admin.auth.admin.deleteUser(id);
+});
+
+describe('the media sweep', () => {
+  it('reads a copy as its photo’s', () => {
+    expect(photoOf('u/a.d.webp')).toBe('u/a.webp');
+    expect(photoOf('u/a.t.png')).toBe('u/a.png');
+    expect(photoOf('u/a.webp')).toBe('u/a.webp');
+    expect(photoOf('6789c88e-20261024_145328.jpg')).toBe('6789c88e-20261024_145328.jpg');
+  });
+
+  it('leaves everything under a day old', async () => {
+    const report = await sweepMedia({ storage, db: asAdmin(), dryRun: true, scope });
+    expect(report.buckets['note-media']).toMatchObject({ orphans: 0, young: 3 });
+    expect(report.buckets.avatars).toMatchObject({ orphans: 0, young: 1 });
+    expect(report.buckets['group-photos']).toMatchObject({ orphans: 0, young: 1 });
+  });
+
+  it('counts in a dry run and removes nothing', async () => {
+    const report = await sweepMedia({ storage, db: asAdmin(), dryRun: true, now: later, scope });
+    expect(report.buckets['note-media']).toMatchObject({ stored: 6, orphans: 3, bytes: 9 });
+    expect(report.buckets.avatars.orphans).toBe(1);
+    expect(report.buckets['group-photos'].orphans).toBe(1);
+    expect(await exists('note-media', unnamed)).toBe(true);
+    // Counts only: nothing in the log names a path or a person.
+    expect(sweepSummary(report)).not.toMatch(new RegExp(`${ana}|${bare}|${group}`));
+  });
+
+  it('removes the unnamed with their copies, and keeps what a row names', async () => {
+    await sweepMedia({ storage, db: asAdmin(), dryRun: false, now: later, scope });
+    expect(await exists('note-media', unnamed)).toBe(false);
+    expect(await exists('note-media', unnamed.replace('.webp', '.t.webp'))).toBe(false);
+    expect(await exists('note-media', named)).toBe(true);
+    expect(await exists('note-media', named.replace('.webp', '.d.webp'))).toBe(true);
+    expect(await exists('avatars', ana)).toBe(true);
+    expect(await exists('avatars', bare)).toBe(false);
+    expect(await exists('group-photos', group)).toBe(false);
+  });
+
+  it('holds a bucket where most of it looks unnamed: a bad read, not orphans', async () => {
+    const folder = crypto.randomUUID();
+    for (let i = 0; i < 21; i++) await put('note-media', `${folder}/${i}.webp`);
+    const inFolder = (bucket: Bucket, path: string) =>
+      bucket === 'note-media' && path.startsWith(`${folder}/`);
+    const report = await sweepMedia({
+      storage,
+      db: asAdmin(),
+      dryRun: false,
+      now: later,
+      scope: inFolder,
+    });
+    expect(report.buckets['note-media']).toMatchObject({ orphans: 21, held: true });
+    expect(await exists('note-media', `${folder}/0.webp`)).toBe(true);
+  });
+});
