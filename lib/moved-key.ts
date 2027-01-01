@@ -1,8 +1,6 @@
 /**
- * A device key renamed in the release after 0079 (pool → group): read under
- * its new name, and the first time it is missing there, taken over from the
- * old one, which is removed, so a device keeps what it remembered. Storage
- * that throws just reads as nothing, as everywhere else in browser storage.
+ * Reads a browser storage key that was renamed. The first read moves the value from the
+ * old key to the new one. Returns null if storage is unavailable.
  */
 export function readMovedKey(key: string, oldKey: string): string | null {
   try {

@@ -1,15 +1,9 @@
 /**
- * When a photo was taken, read from its EXIF before the photo is drawn again
- * (lib/compress-image strips every tag, the date among them). The photo
- * dump (H88) shelves each photo on the day it was taken.
- *
- * DateTimeOriginal is the camera's wall clock, with no zone: the author's
- * local time where the photo was taken, which is the day a diary means.
- * Read from JPEG (APP1) and from HEIC and WebP, whose Exif payload carries
- * the same TIFF structure; only the first bytes are read.
+ * When a photo was taken, from the EXIF in a JPEG, WebP or HEIC. Read it before
+ * lib/compress-image, which strips every tag. The time has no zone: it is the camera's clock.
  */
 
-/** How much of a file is read: EXIF sits near the start of every format here. */
+/** EXIF sits near the start of a file, so the rest is not read. */
 const HEAD_BYTES = 512 * 1024;
 
 const DATE_TIME_ORIGINAL = 0x9003;
@@ -17,7 +11,7 @@ const DATE_TIME_DIGITIZED = 0x9004;
 const DATE_TIME = 0x0132;
 const EXIF_IFD = 0x8769;
 
-/** A photo's moment as the camera wrote it: its local day and clock. */
+/** The camera's local date and time. */
 export type TakenAt = { date: string; time: string };
 
 /** "2026:12:18 09:41:07" → { date: "2026-12-18", time: "09:41:07" }, or null. */
@@ -32,7 +26,7 @@ export function parseExifStamp(stamp: string): TakenAt | null {
   return { date: `${y}-${mo}-${d}`, time: `${h}:${mi}:${s}` };
 }
 
-/** Where a TIFF header ("II*\0" or "MM\0*") starts after an "Exif\0\0" marker, or -1. */
+/** Where the TIFF header ("II*" or "MM*") starts, or -1. In a JPEG it follows "Exif\0\0". */
 function tiffStart(bytes: Uint8Array): number {
   for (let i = 0; i + 10 < bytes.length; i++) {
     if (
@@ -52,7 +46,7 @@ function tiffStart(bytes: Uint8Array): number {
   return webpExif(bytes);
 }
 
-/** A WebP's EXIF chunk holds the TIFF header with no "Exif\0\0" before it. */
+/** A WebP has the TIFF header in an EXIF chunk, without "Exif\0\0" before it. */
 function webpExif(bytes: Uint8Array): number {
   const ascii = (at: number, word: string): boolean =>
     [...word].every((ch, k) => bytes[at + k] === ch.charCodeAt(0));
@@ -67,13 +61,13 @@ function webpExif(bytes: Uint8Array): number {
   return -1;
 }
 
-/** The moment in an image file's bytes, or null when it carries none. */
+/** For JPEG and WebP. Null if the file has no date. */
 export function exifTakenAt(buffer: ArrayBuffer): TakenAt | null {
   const start = tiffStart(new Uint8Array(buffer));
   return start < 0 ? null : tiffTakenAt(buffer, start);
 }
 
-/** The moment in a TIFF structure (EXIF's) starting at `start`, or null. */
+/** Reads the date from the TIFF structure that starts at `start`. */
 export function tiffTakenAt(buffer: ArrayBuffer, start: number): TakenAt | null {
   const bytes = new Uint8Array(buffer);
   if (start < 0 || start + 8 > bytes.length) return null;
@@ -83,7 +77,7 @@ export function tiffTakenAt(buffer: ArrayBuffer, start: number): TakenAt | null 
   const u32 = (at: number): number => view.getUint32(at, little);
   const inside = (at: number, length: number): boolean => at >= 0 && at + length <= bytes.length;
 
-  /** The tags of one IFD, as offsets of their entries. */
+  /** The tags in one directory (IFD), each with the offset of its entry. */
   const entries = (offset: number): Map<number, number> => {
     const found = new Map<number, number>();
     const at = start + offset;
@@ -123,22 +117,20 @@ export function tiffTakenAt(buffer: ArrayBuffer, start: number): TakenAt | null 
     }
     return null;
   } catch {
-    // A truncated or odd file: no date, never a thrown upload.
+    // A broken file has no date, but it must not stop the upload.
     return null;
   }
 }
 
 /**
- * Where a HEIC keeps its Exif item: the item info names an item of type
- * `Exif`, and the item locations say where its bytes are in the file. An
- * iPhone puts them anywhere in `mdat`, so they are found, not scanned for.
- * Read from the file's first bytes, which hold the `meta` box.
+ * Where a HEIC stores its EXIF. The `iinf` box gives the id of the Exif item, and `iloc`
+ * gives the position of its bytes, which can be anywhere in the file.
  */
 export function heicExifRange(buffer: ArrayBuffer): { offset: number; length: number } | null {
   const bytes = new Uint8Array(buffer);
   const view = new DataView(buffer);
   const type = (at: number): string => String.fromCharCode(...bytes.subarray(at + 4, at + 8));
-  /** The boxes between `from` and `to`: each its type, where its content starts, and its end. */
+  /** The boxes between two offsets, with where each one's content starts and ends. */
   const boxes = (from: number, to: number): Array<{ type: string; body: number; end: number }> => {
     const found: Array<{ type: string; body: number; end: number }> = [];
     let at = from;
@@ -159,7 +151,7 @@ export function heicExifRange(buffer: ArrayBuffer): { offset: number; length: nu
   try {
     const meta = boxes(0, bytes.length).find((b) => b.type === 'meta');
     if (!meta) return null;
-    // A full box: version and flags before its children.
+    // Skip the version and flags before the child boxes.
     const inside = boxes(meta.body + 4, meta.end);
     const iinf = inside.find((b) => b.type === 'iinf');
     const iloc = inside.find((b) => b.type === 'iloc');
@@ -205,7 +197,7 @@ export function heicExifRange(buffer: ArrayBuffer): { offset: number; length: nu
         const length = read(lengthSize);
         first ??= { offset: base + offset, length };
       }
-      // In the file itself (method 0); one extent is what every camera writes.
+      // Method 0 means an offset in the file itself. Cameras write a single extent.
       if (id === exifId) return method === 0 && first ? first : null;
     }
     return null;
@@ -214,13 +206,13 @@ export function heicExifRange(buffer: ArrayBuffer): { offset: number; length: nu
   }
 }
 
-/** When the file was taken, from its EXIF; null when it carries none or cannot be read. */
+/** The date a photo was taken, or null if it has none or can't be read. */
 export async function readTakenAt(file: Blob): Promise<TakenAt | null> {
   try {
     const head = await file.slice(0, HEAD_BYTES).arrayBuffer();
     const range = heicExifRange(head);
     if (range && range.length > 8) {
-      // The item opens with where its TIFF header starts, past "Exif\0\0".
+      // The first four bytes say how far the TIFF header is.
       const item = await file.slice(range.offset, range.offset + range.length).arrayBuffer();
       const skip = new DataView(item).getUint32(0);
       const taken = tiffTakenAt(item, 4 + skip);

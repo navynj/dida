@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { safeNext } from '@/lib/next-path';
 
-/** `?next=` accepts a relative path that starts with a single slash, and nothing else (H23). */
 describe('safeNext', () => {
   it('keeps a relative path, query included', () => {
     expect(safeNext('/join/abc')).toBe('/join/abc');

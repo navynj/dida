@@ -4,7 +4,7 @@ import { fromShortId, isShortId, isUuid, toShortId } from '@/lib/short-id';
 
 const UUID = '3f2a9c1e-7b4d-4e8a-9c2f-1a2b3c4d5e6f';
 
-describe('short ids (H62)', () => {
+describe('short ids', () => {
   it('round-trips a uuid through 22 base58 characters', () => {
     const short = toShortId(UUID);
     expect(short).toHaveLength(22);

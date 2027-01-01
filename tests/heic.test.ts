@@ -29,7 +29,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const heic = new File(['x'], 'IMG_0001.HEIC', { type: 'image/heic' });
 
-describe('a HEIC, wherever it is picked (review)', () => {
+describe('HEIC photos', () => {
   it('knows one by its type or its name', () => {
     expect(isHeic(heic)).toBe(true);
     expect(isHeic({ type: '', name: 'photo.heif' })).toBe(true);

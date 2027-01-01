@@ -1,27 +1,16 @@
 import { fromShortId, isUuid, toShortId } from '@/lib/short-id';
 
-/**
- * The URL layer of ids (H62): a link carries a record's short id, a route
- * reads either form back to the uuid every query keys by. Nothing stored
- * changes.
- */
+/** Links carry short ids, and routes read them back to the uuid that queries use. */
 
-/**
- * An id as a link carries it. Anything not a uuid passes as it is: render
- * fixtures name records 'p-ours', and a link must never throw.
- */
+/** Passes through anything that isn't a uuid, such as the ids in render tests. */
 export function urlId(id: string): string {
   return isUuid(id) ? toShortId(id) : id;
 }
 
-/** No record has it, so it reads as one that is gone. */
+/** No record has this id, so a malformed id ends up as not found. */
 const NO_RECORD = '00000000-0000-0000-0000-000000000000';
 
-/**
- * A route segment as the uuid it names: a short id decoded, a uuid (an old
- * link, a shared invite's landing) as it is. Anything else is the uuid of no
- * record, so a malformed id and a missing one are the same not-found.
- */
+/** Accepts a short id or a uuid, which older links still carry. */
 export function idFromUrl(segment: string): string {
   if (isUuid(segment)) return segment.toLowerCase();
   return fromShortId(segment) ?? NO_RECORD;
@@ -47,14 +36,10 @@ export function groupCategoryPath(groupId: string, categoryId: string): string {
   return `${groupPath(groupId)}/category/${urlId(categoryId)}`;
 }
 
-/** Segments whose next segment is an id. */
+/** Segments followed by an id. */
 const KEYED = new Set(['group', 'page', 'category']);
 
-/**
- * The short-id spelling of a path that carries a uuid after group, page or
- * category, for the proxy to redirect an old link to; null when it has none.
- * Says nothing about whether the record exists.
- */
+/** The short-id version of an old path that carries a uuid, or null if it has none. */
 export function canonicalPath(pathname: string): string | null {
   const segments = pathname.split('/');
   let changed = false;

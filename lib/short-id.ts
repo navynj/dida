@@ -1,11 +1,8 @@
 /**
- * A uuid as 22 base58 characters, and back (H62): the URL's form of a key,
- * never a key. Pure, with no imports, so `scripts/id.ts` runs it in Node
- * directly.
+ * A uuid written as 22 base58 characters, for shorter URLs. Short values are padded with
+ * '1' (zero in base58), so each uuid has exactly one spelling.
  *
- * Fixed width: a uuid whose value is small is padded with the alphabet's
- * zero ('1'), so every short id is exactly 22 characters and each uuid has
- * one spelling. The alphabet leaves out 0, O, I and l.
+ * Keep this file free of imports: scripts/id.ts runs it directly in Node.
  */
 const ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 const WIDTH = 22;
@@ -19,12 +16,12 @@ export function isUuid(value: string): boolean {
   return UUID.test(value);
 }
 
-/** The shape only; a 22-character string past 2^128 is still not one (fromShortId). */
+/** Checks the shape only. A value past 2^128 passes here and fails in fromShortId. */
 export function isShortId(value: string): boolean {
   return SHORT.test(value);
 }
 
-/** A uuid, in either case, as its short id. Throws on anything else. */
+/** Throws if the value is not a uuid. */
 export function toShortId(uuid: string): string {
   if (!isUuid(uuid)) throw new Error('toShortId: not a uuid');
   let n = BigInt(`0x${uuid.replace(/-/g, '')}`);
@@ -36,7 +33,7 @@ export function toShortId(uuid: string): string {
   return out.padStart(WIDTH, ALPHABET[0]);
 }
 
-/** A short id as its uuid, lowercase; null for anything that is not one. */
+/** Returns null if the value is not a short id. */
 export function fromShortId(short: string): string | null {
   if (!isShortId(short)) return null;
   let n = BigInt(0);

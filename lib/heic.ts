@@ -1,16 +1,13 @@
 /**
- * An iPhone's HEIC, made drawable wherever it is picked (review: every
- * upload takes HEIC). Safari draws HEIC itself; elsewhere (Chrome, Android)
- * it is decoded to a JPEG here, by heic2any (MIT), loaded only then — no
- * other upload or page pays for it.
+ * Opens iPhone photos (HEIC) in browsers that can't draw them, by converting to JPEG.
+ * heic2any is loaded only when it is needed.
  */
 
-/** A HEIC by its type or its name: some pickers hand one over with no type. */
+/** Checks the name too, because some pickers give no type. */
 export function isHeic(file: Pick<File, 'type' | 'name'>): boolean {
   return /^image\/hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(file.name);
 }
 
-/** Whether this browser can draw the file as it is. */
 async function drawable(file: Blob): Promise<boolean> {
   if (typeof createImageBitmap !== 'function') return false;
   try {
@@ -23,10 +20,8 @@ async function drawable(file: Blob): Promise<boolean> {
 }
 
 /**
- * The file as the browser can draw it: a HEIC it cannot read becomes a JPEG;
- * anything else, and a HEIC it can, comes back as it was. A HEIC that will
- * not decode even so comes back as it was too, for the caller to refuse with
- * a reason.
+ * A file this browser can draw. Returns the original if it needs no conversion, or if the
+ * conversion fails; the caller then refuses it with a reason.
  */
 export async function readableImage(file: File): Promise<File> {
   if (!isHeic(file) || (await drawable(file))) return file;
