@@ -1,11 +1,6 @@
 /**
- * The one canonical origin for this deployment.
- *
- * OAuth return URLs are matched against Supabase's allowlist as strings, and
- * an `additional_redirect_urls` entry matches exactly — so `localhost` and
- * `127.0.0.1` are two different origins to it, and a stray query string is
- * enough to miss. Building every redirect from one configured origin is what
- * keeps the sent URL and the allowlisted URL identical.
+ * This deployment's origin. Supabase matches OAuth return URLs as exact strings, so
+ * `localhost` and `127.0.0.1` are different to it. Build every redirect from here.
  */
 export function siteUrl(): string {
   const configured = resolveSiteUrl(process.env);
@@ -15,12 +10,8 @@ export function siteUrl(): string {
 }
 
 /**
- * The origin a deployment is configured with (review): NEXT_PUBLIC_SITE_URL
- * when set; else, on a Vercel preview, its branch's own URL — so every
- * preview has an origin without a value set per branch. Production has no
- * fallback: without NEXT_PUBLIC_SITE_URL there is no origin, and
- * next.config fails the build. `next.config` bakes the answer into the
- * build as NEXT_PUBLIC_SITE_URL, so the browser reads the same origin.
+ * NEXT_PUBLIC_SITE_URL, or the branch's own URL on a Vercel preview. Production has no
+ * fallback, so a build without it fails. next.config writes the result into the build.
  */
 export function resolveSiteUrl(env: Record<string, string | undefined>): string | null {
   const configured = env.NEXT_PUBLIC_SITE_URL;
@@ -37,16 +28,10 @@ export function authCallbackUrl(): string {
 }
 
 /**
- * Carries the browser's timezone across the OAuth round trip. It travels in a
- * cookie rather than on the callback URL because a query string breaks the
- * allowlist match, and GoTrue's response to that is a silent fallback to
- * site_url rather than an error.
+ * Carries the browser's timezone through sign-in. A cookie, because a query string on the
+ * callback URL breaks the exact match, and Supabase then falls back to site_url silently.
  */
 export const TIMEZONE_COOKIE = 'during-tz';
 
-/**
- * Carries `?next=` across the OAuth round trip for the same reason: a join
- * link opened signed out comes back to itself after sign-in (H23). The
- * callback reads it through `safeNext`, never as given.
- */
+/** Carries `?next=` through sign-in, for the same reason. Read it with `safeNext`. */
 export const NEXT_COOKIE = 'during-next';

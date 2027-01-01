@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { resolveSiteUrl } from '@/lib/site';
 
-describe('the deployment’s origin (review)', () => {
+describe('the deployment’s origin', () => {
   it('is NEXT_PUBLIC_SITE_URL when set, without a trailing slash', () => {
     expect(resolveSiteUrl({ NEXT_PUBLIC_SITE_URL: 'https://example.test/' })).toBe(
       'https://example.test',
