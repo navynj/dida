@@ -1,7 +1,8 @@
-# The gate, in CI: types, lint and format once, and the non-database suite in
-# three shards, all in parallel. It runs on every pull request, on main
-# (reviewed work) and on production (what is live). The database job arrives
-# with the server code its tests cover.
+# The gate, in CI: types, lint and format once, the non-database suite in
+# three shards, and the database tests on a local stack, all in parallel. It
+# runs on every pull request, on main (reviewed work) and on production (what
+# is live). The local push gate runs for a push to production alone
+# (.githooks/pre-push), so this is where RLS is proven before a merge.
 # Vercel waits for this whole run before a production build and skips the
 # build unless every job passed (scripts/vercel-ignore.mjs, vercel.json
 # ignoreCommand); the build itself only builds.
@@ -73,3 +74,45 @@ jobs:
 
       - name: Tests (no database), shard ${{ matrix.shard }} of 3
         run: pnpm test:ci --shard=${{ matrix.shard }}/3
+
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.117.0
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: A local stack with every migration
+        # Google sign-in is configured from the environment; the tests mint
+        # their own sessions and never use it.
+        env:
+          SUPABASE_AUTH_GOOGLE_CLIENT_ID: unused-in-ci
+          SUPABASE_AUTH_GOOGLE_SECRET: unused-in-ci
+        run: supabase start -x studio,logflare,vector,edge-runtime,postgres-meta > /dev/null
+
+      - name: The local stack's keys for the tests (the stack's public demo keys)
+        run: |
+          supabase status -o env > "$RUNNER_TEMP/status.env"
+          . "$RUNNER_TEMP/status.env"
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+            echo "NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3000"
+          } > .env.local
+
+      - name: Database tests
+        run: pnpm test:db
