@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# The push gate: the whole suite — unit, dom and the database tests, then the
+# browser measurements (Playwright on the installed Chrome) when the board is
+# touched. It runs for a push to production, which is a release; every other
+# branch is proven by CI (.github/workflows/ci.yml), database tests included.
+# GATE=1 runs it for any push.
+#
+# The database tests need the local stack (pnpm db:start); a stack that is
+# down fails the push rather than skipping. Bypassing it with --no-verify is
+# not how work lands.
+set -euo pipefail
+
+# What is pushed, read before anything else can take stdin.
+refs="$(cat)"
+
+release=''
+while read -r _local_ref local_sha remote_ref _remote_sha; do
+  [ "$remote_ref" = 'refs/heads/production' ] || continue
+  # The suite reads the files checked out here, so they must be the release.
+  if [ "$local_sha" != "$(git rev-parse HEAD)" ]; then
+    echo '✖ check out the commit you are releasing: the gate tests the files here' >&2
+    exit 1
+  fi
+  release='yes'
+done <<< "$refs"
+if [ -z "$release" ] && [ "${GATE:-}" != '1' ]; then
+  printf '\n→ push gate: not a release, left to CI (GATE=1 runs it)\n'
+  exit 0
+fi
+
+printf '\n→ push gate: the whole suite\n'
+out="$(mktemp)"
+trap 'rm -f "$out"' EXIT
+pnpm -s test > "$out" 2>&1 || {
+  grep -E '×|FAIL|Tests |Error' "$out" | head -20 >&2
+  echo '✖ tests failed: nothing pushed' >&2
+  exit 1
+}
+grep -E 'Tests ' "$out" || true
+
+# Direct manipulation measured in Chrome (e2e/, the /dev/board fixture): it
+# reuses a dev server that is already up, else starts one. Only when the push
+# touches the board or what the measurements run on (review: minutes a push,
+# for nothing, otherwise); E2E=1 runs them anyway. A range git cannot name
+# (a new branch, a remote commit not here) runs them too.
+board_paths='^(features/month-board/|app/dev/|e2e/|patches/|playwright\.config\.ts$|package\.json$|pnpm-lock\.yaml$|next\.config\.ts$|app/globals\.css$)'
+zero='0000000000000000000000000000000000000000'
+touched=''
+while read -r _local_ref local_sha _remote_ref remote_sha; do
+  [ "$local_sha" = "$zero" ] && continue # a deletion pushes no code
+  if [ "$remote_sha" = "$zero" ] || ! git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+    touched='unknown'
+    break
+  fi
+  if git diff --name-only "$remote_sha" "$local_sha" | grep -Eq "$board_paths"; then
+    touched='yes'
+    break
+  fi
+done <<< "$refs"
+if [ "${E2E:-}" != '1' ] && [ -z "$touched" ]; then
+  printf '\n→ push gate: the browser measurements skipped (no board change; E2E=1 runs them)\n'
+  printf '\n✓ push gate passed\n'
+  exit 0
+fi
+printf '\n→ push gate: the browser measurements\n'
+pnpm -s test:e2e > "$out" 2>&1 || {
+  grep -E '✘|failed|Error|expect' "$out" | head -20 >&2
+  echo '✖ browser measurements failed: nothing pushed' >&2
+  exit 1
+}
+grep -E 'passed' "$out" | tail -1 || true
+printf '\n✓ push gate passed\n'

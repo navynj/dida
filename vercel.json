@@ -1,0 +1,21 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "regions": ["sfo1"],
+  "buildCommand": "next build",
+  "ignoreCommand": "node scripts/vercel-ignore.mjs",
+  "crons": [{ "path": "/api/cron/sweep-media", "schedule": "0 11 * * *" }],
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www\\.(?<apex>.*)"
+        }
+      ],
+      "destination": "https://:apex/:path*",
+      "permanent": true
+    }
+  ]
+}
